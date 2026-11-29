@@ -1,0 +1,113 @@
+export const strings = [
+  { name: 'E', number: 1, open: 4 },
+  { name: 'B', number: 2, open: 11 },
+  { name: 'G', number: 3, open: 7 },
+  { name: 'D', number: 4, open: 2 },
+  { name: 'A', number: 5, open: 9 },
+  { name: 'E', number: 6, open: 4 },
+] as const;
+
+export const frets = Array.from({ length: 13 }, (_, fret) => fret);
+export const naturalNotes = [0, 2, 4, 5, 7, 9, 11];
+export const chromaticNotes = Array.from({ length: 12 }, (_, note) => note);
+
+const sharpNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const flatNames = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+export type Notation = 'sharp' | 'flat' | 'both';
+export type Exercise = 'name' | 'find';
+export type CourseMode = 'basic' | 'advanced';
+export type StringNumber = (typeof strings)[number]['number'];
+export type Position = { string: StringNumber; fret: number; note: number };
+export type Settings = {
+  mode: CourseMode;
+  notation: Notation;
+  strings: StringNumber[];
+  first: number;
+  last: number;
+};
+
+export const defaults: Settings = {
+  mode: 'basic',
+  notation: 'sharp',
+  strings: strings.map(({ number }) => number),
+  first: 0,
+  last: 5,
+};
+
+export function noteLabel(note: number, notation: Notation) {
+  const sharp = sharpNames[note];
+  const flat = flatNames[note];
+
+  if (notation === 'flat') return flat;
+  if (notation === 'both' && sharp !== flat) return `${sharp} / ${flat}`;
+  return sharp;
+}
+
+export function positionAt(string: StringNumber, fret: number): Position {
+  return { string, fret, note: (strings[string - 1].open + fret) % 12 };
+}
+
+export function samePosition(left: Position, right: Position) {
+  return left.string === right.string && left.fret === right.fret;
+}
+
+export function availablePositions(settings: Settings) {
+  return settings.strings
+    .flatMap((string) => frets.slice(settings.first, settings.last + 1)
+      .map((fret) => positionAt(string, fret)))
+    .filter(({ note }) => settings.mode === 'advanced' || naturalNotes.includes(note));
+}
+
+export function makeQuestions(
+  settings: Settings,
+  exercise: Exercise,
+  count = 10,
+  random = Math.random,
+): Position[] {
+  const positions = availablePositions(settings);
+  const candidates = exercise === 'find'
+    ? [...new Map(positions.map((position) => [position.note, position])).values()]
+    : positions;
+
+  const questions: Position[] = [];
+  while (questions.length < count && candidates.length > 0) {
+    const shuffled = [...candidates];
+    for (let index = shuffled.length - 1; index > 0; index--) {
+      const swap = Math.floor(random() * (index + 1));
+      [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
+    }
+
+    const previous = questions.at(-1);
+    if (previous && shuffled.length > 1 && samePosition(previous, shuffled[0])) {
+      [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+    }
+
+    questions.push(...shuffled.slice(0, count - questions.length));
+  }
+
+  return questions;
+}
+
+export function readSettings(raw: string | null): Settings {
+  if (!raw) return defaults;
+
+  const value = JSON.parse(raw) as Partial<Settings> | null;
+  if (!value || typeof value !== 'object') return defaults;
+  const selected = strings.map(({ number }) => number)
+    .filter((number) => Array.isArray(value.strings) && value.strings.includes(number));
+  const first = typeof value.first === 'number' && frets.includes(value.first)
+    ? value.first
+    : defaults.first;
+  const last = typeof value.last === 'number' && frets.includes(value.last)
+    ? value.last
+    : defaults.last;
+
+  return {
+    mode: value.mode === 'advanced' ? 'advanced' : 'basic',
+    notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
+    strings: selected.length ? selected : defaults.strings,
+    first: Math.min(first, last),
+    last: Math.max(first, last),
+  };
+}

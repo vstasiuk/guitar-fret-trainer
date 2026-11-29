@@ -1,0 +1,317 @@
+import { useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import type { ReactNode } from 'react';
+
+import { Fretboard } from './Fretboard';
+import {
+  availablePositions, chromaticNotes, defaults, frets, makeQuestions,
+  naturalNotes, noteLabel, readSettings, strings,
+} from './music';
+import type { Exercise, Position, Settings } from './music';
+
+const settingsKey = 'practice-settings.v1';
+const exerciseNames = { name: 'Назви ноту', find: 'Знайди ноту' };
+const notationChoices = [
+  { value: 'sharp', label: 'Дієзи ♯' },
+  { value: 'flat', label: 'Бемолі ♭' },
+  { value: 'both', label: 'Обидва' },
+] as const;
+
+type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number };
+type Answer = { correct: boolean; selected?: Position };
+type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result';
+
+function Button({ children, onPress, secondary, disabled }: {
+  children: ReactNode;
+  onPress: () => void;
+  secondary?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button, secondary && styles.secondaryButton, pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{children}</Text>
+    </Pressable>
+  );
+}
+
+function Choice({ label, selected, onPress }: {
+  label: string; selected: boolean; onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.choice, selected && styles.choiceSelected, pressed && styles.pressed]}
+    >
+      <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
+  return (
+    <>
+      <Text style={styles.heading}>Режим</Text>
+      <View style={styles.choices}>
+        <Choice label="Базовий" selected={settings.mode === 'basic'}
+          onPress={() => update({ ...settings, mode: 'basic' })} />
+        <Choice label="Просунутий" selected={settings.mode === 'advanced'}
+          onPress={() => update({ ...settings, mode: 'advanced' })} />
+      </View>
+      {settings.mode === 'advanced' && (
+        <>
+          <Text style={styles.heading}>Позначення нот</Text>
+          <View style={styles.choices}>
+            {notationChoices.map(({ value, label }) => (
+              <Choice key={value} label={label} selected={settings.notation === value}
+                onPress={() => update({ ...settings, notation: value })} />
+            ))}
+          </View>
+        </>
+      )}
+      <Text style={styles.heading}>Струни</Text>
+      <View style={styles.choices}>
+        {strings.map(({ name, number }) => {
+          const selected = settings.strings.includes(number);
+          return (
+            <Choice key={number} label={`${number} · ${name}`} selected={selected} onPress={() => {
+              if (selected && settings.strings.length === 1) return;
+              const next = selected
+                ? settings.strings.filter((item) => item !== number)
+                : [...settings.strings, number].sort((a, b) => a - b);
+              update({ ...settings, strings: next });
+            }} />
+          );
+        })}
+      </View>
+      <Text style={styles.heading}>Перший лад</Text>
+      <View style={styles.choices}>
+        {frets.map((fret) => (
+          <Choice key={fret} label={String(fret)} selected={settings.first === fret}
+            onPress={() => update({ ...settings, first: fret, last: Math.max(fret, settings.last) })} />
+        ))}
+      </View>
+      <Text style={styles.heading}>Останній лад</Text>
+      <View style={styles.choices}>
+        {frets.map((fret) => (
+          <Choice key={fret} label={String(fret)} selected={settings.last === fret}
+            onPress={() => update({ ...settings, first: Math.min(fret, settings.first), last: fret })} />
+        ))}
+      </View>
+      <Text style={styles.muted}>Лад 0 — відкрита струна.</Text>
+    </>
+  );
+}
+
+function Trainer() {
+  const [page, setPage] = useState<Page>('home');
+  const [settings, setSettings] = useState(defaults);
+  const [ready, setReady] = useState(false);
+  const [storageError, setStorageError] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const writes = useRef(Promise.resolve());
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(settingsKey)
+      .then((raw) => { if (active) setSettings(readSettings(raw)); })
+      .catch(() => { if (active) setStorageError(true); })
+      .finally(() => { if (active) setReady(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (page === 'home') return false;
+      setPage('home');
+      return true;
+    });
+    return () => listener.remove();
+  }, [page]);
+
+  function updateSettings(next: Settings) {
+    setSettings(next);
+    writes.current = writes.current
+      .then(() => AsyncStorage.setItem(settingsKey, JSON.stringify(next)))
+      .then(() => setStorageError(false))
+      .catch(() => setStorageError(true));
+  }
+
+  function start(exercise: Exercise, questions = makeQuestions(settings, exercise)) {
+    if (questions.length === 0) return;
+    setSession({ exercise, questions, answers: [], index: 0 });
+    setPage('quiz');
+  }
+
+  function answer(note: number, selected?: Position) {
+    setSession((current) => {
+      if (!current || current.answers[current.index]) return current;
+      const correct = note === current.questions[current.index].note;
+      return { ...current, answers: [...current.answers, { correct, selected }] };
+    });
+  }
+
+  const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
+  const playable = ready && availablePositions(settings).length > 0;
+  const title = page === 'home' ? 'Ноти на грифі'
+    : page === 'map' ? 'Карта грифа'
+      : page === 'settings' ? 'Налаштування'
+        : page === 'result' ? 'Результат'
+          : session ? exerciseNames[session.exercise] : '';
+
+  function renderSession() {
+    if (!session) return null;
+    const { exercise, questions, answers, index } = session;
+    if (page === 'result') {
+      const wrong = questions.filter((_, item) => !answers[item].correct);
+      return (
+        <>
+          <View style={styles.result}>
+            <Text style={styles.score}>{questions.length - wrong.length} / {questions.length}</Text>
+            <Text style={styles.muted}>Правильні відповіді з першої спроби</Text>
+          </View>
+          {wrong.length > 0 && (
+            <Button onPress={() => start(exercise, wrong)}>Повторити помилки ({wrong.length})</Button>
+          )}
+          <Button secondary onPress={() => start(exercise)}>Нова вправа</Button>
+        </>
+      );
+    }
+
+    const target = questions[index];
+    const feedback = answers[index];
+    const naming = exercise === 'name';
+    const expected = noteLabel(target.note, notation);
+    function advance() {
+      if (index === questions.length - 1) {
+        setPage('result');
+        return;
+      }
+      setSession({ exercise, questions, answers, index: index + 1 });
+    }
+
+    return (
+      <>
+        <View style={styles.progress}>
+          <Text style={styles.muted}>Запитання {index + 1} з {questions.length}</Text>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${100 * ((index + Number(Boolean(feedback))) / questions.length)}%` }]} />
+          </View>
+        </View>
+        <Text style={styles.prompt}>
+          {naming ? 'Яка нота позначена?' : `Знайди ${expected}`}
+        </Text>
+        {settings.last - settings.first > 5 && <Text style={styles.muted}>Гортай гриф убік, щоб побачити інші лади.</Text>}
+        <Fretboard
+          settings={settings}
+          target={naming ? target : undefined}
+          tapped={feedback?.selected}
+          correctNote={feedback ? target.note : undefined}
+          onSelect={!naming && !feedback ? (position) => answer(position.note, position) : undefined}
+        />
+        {naming && !feedback && (
+          <View style={styles.choices}>
+            {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => (
+              <Choice key={note} label={noteLabel(note, notation)} selected={false} onPress={() => answer(note)} />
+            ))}
+          </View>
+        )}
+        {feedback && (
+          <>
+            <Text accessibilityLiveRegion="polite" style={[styles.feedback, !feedback.correct && styles.incorrect]}>
+              {feedback.correct ? `Правильно · ${expected}` : `Правильна відповідь · ${expected}`}
+            </Text>
+            <Button onPress={advance}>{index === questions.length - 1 ? 'До результату' : 'Далі'}</Button>
+          </>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" />
+      <ScrollView key={page} contentContainerStyle={styles.scroll}>
+        <View style={styles.content}>
+          {page !== 'home' && (
+            <Pressable accessibilityRole="button" onPress={() => setPage('home')} hitSlop={8} style={styles.back}>
+              <Text style={styles.backText}>‹  Головна</Text>
+            </Pressable>
+          )}
+          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+          {storageError && <Text style={styles.incorrect}>Не вдалося прочитати або зберегти налаштування.</Text>}
+          {page === 'home' && (
+            <>
+              <View style={styles.summary}>
+                <Text style={styles.summaryTitle}>{settings.mode === 'basic' ? 'Базовий' : 'Просунутий'} · Лади {settings.first}–{settings.last}</Text>
+                <Text style={styles.summaryText}>E–A–D–G–B–E</Text>
+              </View>
+              <Button disabled={!playable} onPress={() => start('name')}>Назви ноту</Button>
+              <Button disabled={!playable} onPress={() => start('find')}>Знайди ноту</Button>
+              {ready && !playable && <Text style={styles.incorrect}>У цьому діапазоні немає нот базового режиму.</Text>}
+              <Button secondary onPress={() => setPage('map')}>Карта грифа</Button>
+              <Button secondary disabled={!ready} onPress={() => setPage('settings')}>Налаштування</Button>
+            </>
+          )}
+          {page === 'settings' && <PracticeSettings settings={settings} update={updateSettings} />}
+          {page === 'map' && (
+            <>
+              <Text style={styles.muted}>Стандартний стрій · Лади 0–12</Text>
+              <Fretboard settings={settings} map />
+              <Text style={styles.muted}>Гортай гриф убік, щоб побачити інші лади.</Text>
+            </>
+          )}
+          {(page === 'quiz' || page === 'result') && renderSession()}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+export default function App() {
+  return <SafeAreaProvider><Trainer /></SafeAreaProvider>;
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: '#F4F1E7' },
+  scroll: { padding: 18, paddingBottom: 32 },
+  content: { width: '100%', maxWidth: 690, alignSelf: 'center', gap: 12 },
+  title: { color: '#1C3127', fontWeight: '800', fontSize: 35, letterSpacing: -1 },
+  back: { alignSelf: 'flex-start', paddingVertical: 8 },
+  backText: { color: '#305D48', fontSize: 16, fontWeight: '700' },
+  summary: { backgroundColor: '#233D30', borderRadius: 20, padding: 22, gap: 8, marginBottom: 8 },
+  summaryTitle: { color: '#F8F2DA', fontSize: 19, fontWeight: '700' },
+  summaryText: { color: '#E1BD83', fontWeight: '700', letterSpacing: 3 },
+  button: { minHeight: 52, justifyContent: 'center', alignItems: 'center', padding: 12, borderRadius: 14, backgroundColor: '#305D48' },
+  buttonText: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
+  secondaryButton: { backgroundColor: '#E5E9DA', borderWidth: 1, borderColor: '#CBD4C3' },
+  secondaryText: { color: '#243E31' },
+  disabled: { opacity: 0.45 },
+  pressed: { opacity: 0.78 },
+  heading: { color: '#263F33', fontSize: 18, fontWeight: '800', marginTop: 6 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3', paddingHorizontal: 10 },
+  choiceSelected: { backgroundColor: '#305D48', borderColor: '#305D48' },
+  choiceText: { color: '#254334', fontWeight: '700', fontSize: 16 },
+  choiceTextSelected: { color: '#FFFFFF' },
+  muted: { color: '#505F53', fontSize: 14 },
+  progress: { gap: 8 },
+  track: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: '#DEDCD0' },
+  fill: { height: 7, backgroundColor: '#3E7759' },
+  prompt: { color: '#1C3127', fontSize: 22, fontWeight: '800' },
+  feedback: { fontSize: 17, color: '#285A41', fontWeight: '700' },
+  incorrect: { color: '#913C30' },
+  result: { padding: 20, borderRadius: 18, backgroundColor: '#E5E9DA', gap: 8 },
+  score: { fontSize: 46, fontWeight: '800', color: '#233D30' },
+});

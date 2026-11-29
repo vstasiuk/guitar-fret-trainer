@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Ноти на грифі",
+    "slug": "guitar-fret-trainer",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "app.frettrainer.guitar",
+      "versionCode": 1,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.INTERNET",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "app.frettrainer.guitar",
+      "supportsTablet": true
+    }
+  }
+}
