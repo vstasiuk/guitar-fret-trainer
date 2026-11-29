@@ -3,7 +3,7 @@ import type { ComponentRef } from 'react';
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { frets, naturalNotes, noteLabel, positionAt, samePosition, strings } from './music';
+import { frets, naturalNotes, noteLabel, positionAt, samePosition, sameStringAndNote, strings } from './music';
 import type { Position, Settings } from './music';
 
 const cellWidth = 48;
@@ -14,11 +14,11 @@ type Props = {
   map?: boolean;
   target?: Position;
   tapped?: Position;
-  correctNote?: number;
+  solution?: Position;
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, target, tapped, correctNote, onSelect }: Props) {
+export function Fretboard({ settings, map, target, tapped, solution, onSelect }: Props) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
   const last = map ? 12 : settings.last;
@@ -50,7 +50,9 @@ export function Fretboard({ settings, map, target, tapped, correctNote, onSelect
               const enabled = map || settings.strings.includes(string.number);
               const highlighted = target && samePosition(target, position);
               const selected = tapped && samePosition(tapped, position);
-              const correct = enabled && correctNote === position.note && (!target || highlighted);
+              const correct = enabled && solution && (
+                target ? samePosition(solution, position) : sameStringAndNote(solution, position)
+              );
               const showNote = correct || (map && (
                 settings.mode === 'advanced' || naturalNotes.includes(position.note)
               ));

@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { Fretboard } from './Fretboard';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions,
-  naturalNotes, noteLabel, readSettings, strings,
+  naturalNotes, noteLabel, readSettings, sameStringAndNote, strings,
 } from './music';
 import type { Exercise, Position, Settings } from './music';
 
@@ -158,10 +158,12 @@ function Trainer() {
     setPage('quiz');
   }
 
-  function answer(note: number, selected?: Position) {
+  function answer(value: number | Position) {
     setSession((current) => {
       if (!current || current.answers[current.index]) return current;
-      const correct = note === current.questions[current.index].note;
+      const target = current.questions[current.index];
+      const selected = typeof value === 'number' ? undefined : value;
+      const correct = selected ? sameStringAndNote(target, selected) : value === target.note;
       return { ...current, answers: [...current.answers, { correct, selected }] };
     });
   }
@@ -197,6 +199,7 @@ function Trainer() {
     const feedback = answers[index];
     const naming = exercise === 'name';
     const expected = noteLabel(target.note, notation);
+    const answerLabel = naming ? expected : `${expected} · струна ${target.string}`;
     function advance() {
       if (index === questions.length - 1) {
         setPage('result');
@@ -214,15 +217,15 @@ function Trainer() {
           </View>
         </View>
         <Text style={styles.prompt}>
-          {naming ? 'Яка нота позначена?' : `Знайди ${expected}`}
+          {naming ? 'Яка нота позначена?' : `Знайди ${expected} на струні ${target.string}`}
         </Text>
         {settings.last - settings.first > 5 && <Text style={styles.muted}>Гортай гриф убік, щоб побачити інші лади.</Text>}
         <Fretboard
           settings={settings}
           target={naming ? target : undefined}
           tapped={feedback?.selected}
-          correctNote={feedback ? target.note : undefined}
-          onSelect={!naming && !feedback ? (position) => answer(position.note, position) : undefined}
+          solution={feedback ? target : undefined}
+          onSelect={!naming && !feedback ? answer : undefined}
         />
         {naming && !feedback && (
           <View style={styles.choices}>
@@ -234,7 +237,7 @@ function Trainer() {
         {feedback && (
           <>
             <Text accessibilityLiveRegion="polite" style={[styles.feedback, !feedback.correct && styles.incorrect]}>
-              {feedback.correct ? `Правильно · ${expected}` : `Правильна відповідь · ${expected}`}
+              {feedback.correct ? `Правильно · ${answerLabel}` : `Правильна відповідь · ${answerLabel}`}
             </Text>
             <Button onPress={advance}>{index === questions.length - 1 ? 'До результату' : 'Далі'}</Button>
           </>

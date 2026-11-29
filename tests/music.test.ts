@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { availablePositions, defaults, makeQuestions, noteLabel, positionAt, readSettings } from '../src/music.ts';
+import {
+  availablePositions, defaults, makeQuestions, noteLabel, positionAt, readSettings, sameStringAndNote,
+} from '../src/music.ts';
 
 test('standard tuning, semitone steps and the octave at fret 12', () => {
   const open = [1, 2, 3, 4, 5, 6] as const;
@@ -23,12 +25,19 @@ test('basic mode excludes accidentals and respects the string and fret filters',
   assert.deepEqual(makeQuestions({ ...settings, first: 2, last: 2 }, 'name'), []);
 });
 
-test('find mode cycles through distinct available pitches before repeating', () => {
+test('find mode cycles through distinct pairs of strings and notes before repeating', () => {
   const settings = { ...defaults, first: 0, last: 0 };
   const questions = makeQuestions(settings, 'find', 10, () => 0.5);
   assert.equal(questions.length, 10);
-  assert.equal(new Set(questions.slice(0, 5).map(({ note }) => note)).size, 5);
-  assert.ok(questions.every((question, index) => question.note !== questions[index - 1]?.note));
+  assert.equal(new Set(questions.slice(0, 6).map(({ string }) => string)).size, 6);
+  assert.ok(questions.slice(1).every((question, index) => !sameStringAndNote(question, questions[index])));
+});
+
+test('find mode accepts an octave on the requested string but rejects the same note elsewhere', () => {
+  const target = positionAt(1, 0);
+  assert.ok(sameStringAndNote(target, positionAt(1, 12)));
+  assert.ok(!sameStringAndNote(target, positionAt(6, 0)));
+  assert.ok(!sameStringAndNote(target, positionAt(1, 1)));
 });
 
 test('settings round-trip and recover from invalid saved values', () => {

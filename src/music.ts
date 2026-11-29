@@ -52,6 +52,10 @@ export function samePosition(left: Position, right: Position) {
   return left.string === right.string && left.fret === right.fret;
 }
 
+export function sameStringAndNote(left: Position, right: Position) {
+  return left.string === right.string && left.note === right.note;
+}
+
 export function availablePositions(settings: Settings) {
   return settings.strings
     .flatMap((string) => frets.slice(settings.first, settings.last + 1)
@@ -67,7 +71,7 @@ export function makeQuestions(
 ): Position[] {
   const positions = availablePositions(settings);
   const candidates = exercise === 'find'
-    ? [...new Map(positions.map((position) => [position.note, position])).values()]
+    ? [...new Map(positions.map((position) => [`${position.string}:${position.note}`, position])).values()]
     : positions;
 
   const questions: Position[] = [];
