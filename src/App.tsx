@@ -44,17 +44,21 @@ function Button({ children, onPress, secondary, disabled }: {
   );
 }
 
-function Choice({ label, selected, onPress }: {
-  label: string; selected: boolean; onPress: () => void;
+function Choice({ label, selected, onPress, large }: {
+  label: string; selected: boolean; onPress: () => void; large?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.choice, selected && styles.choiceSelected, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.choice, large && styles.largeChoice, selected && styles.choiceSelected, pressed && styles.pressed,
+      ]}
     >
-      <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
+      <Text style={[styles.choiceText, large && styles.largeChoiceText, selected && styles.choiceTextSelected]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -223,7 +227,7 @@ function Trainer() {
         {naming && !feedback && (
           <View style={styles.choices}>
             {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => (
-              <Choice key={note} label={noteLabel(note, notation)} selected={false} onPress={() => answer(note)} />
+              <Choice key={note} label={noteLabel(note, notation)} selected={false} large onPress={() => answer(note)} />
             ))}
           </View>
         )}
@@ -302,8 +306,10 @@ const styles = StyleSheet.create({
   heading: { color: '#263F33', fontSize: 18, fontWeight: '800', marginTop: 6 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3', paddingHorizontal: 10 },
+  largeChoice: { minWidth: 48, minHeight: 48 },
   choiceSelected: { backgroundColor: '#305D48', borderColor: '#305D48' },
   choiceText: { color: '#254334', fontWeight: '700', fontSize: 16 },
+  largeChoiceText: { fontSize: 20 },
   choiceTextSelected: { color: '#FFFFFF' },
   muted: { color: '#505F53', fontSize: 14 },
   progress: { gap: 8 },
