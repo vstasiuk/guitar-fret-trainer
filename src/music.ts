@@ -1,10 +1,10 @@
 export const strings = [
-  { name: 'E', number: 1, open: 4 },
-  { name: 'B', number: 2, open: 11 },
-  { name: 'G', number: 3, open: 7 },
-  { name: 'D', number: 4, open: 2 },
-  { name: 'A', number: 5, open: 9 },
-  { name: 'E', number: 6, open: 4 },
+  { name: 'E', number: 1, openPitch: 64 },
+  { name: 'B', number: 2, openPitch: 59 },
+  { name: 'G', number: 3, openPitch: 55 },
+  { name: 'D', number: 4, openPitch: 50 },
+  { name: 'A', number: 5, openPitch: 45 },
+  { name: 'E', number: 6, openPitch: 40 },
 ] as const;
 
 export const frets = Array.from({ length: 13 }, (_, fret) => fret);
@@ -24,14 +24,18 @@ const naturalNoteColors: Partial<Record<number, string>> = {
 };
 
 export type Notation = 'sharp' | 'flat' | 'both';
+export type Clef = 'treble' | 'bass';
+export type NoteDisplay = 'letters' | 'staff';
 export type Exercise = 'name' | 'find' | 'find-all';
 export type CourseMode = 'basic' | 'advanced';
 export type StringNumber = (typeof strings)[number]['number'];
-export type Position = { string: StringNumber; fret: number; note: number };
+export type Position = { string: StringNumber; fret: number; note: number; pitch: number };
 export type NoteSearch = { found: Position[]; mistake?: Position; hadMistake: boolean };
 export type Settings = {
   mode: CourseMode;
   notation: Notation;
+  noteDisplay: NoteDisplay;
+  clef: Clef;
   noteColors: boolean;
   findMode: 'string' | 'all';
   strings: StringNumber[];
@@ -42,6 +46,8 @@ export type Settings = {
 export const defaults: Settings = {
   mode: 'basic',
   notation: 'sharp',
+  noteDisplay: 'letters',
+  clef: 'treble',
   noteColors: false,
   findMode: 'string',
   strings: strings.map(({ number }) => number),
@@ -63,7 +69,8 @@ export function noteColor(note: number) {
 }
 
 export function positionAt(string: StringNumber, fret: number): Position {
-  return { string, fret, note: (strings[string - 1].open + fret) % 12 };
+  const pitch = strings[string - 1].openPitch + fret;
+  return { string, fret, note: pitch % 12, pitch };
 }
 
 export function samePosition(left: Position, right: Position) {
@@ -72,6 +79,13 @@ export function samePosition(left: Position, right: Position) {
 
 export function sameStringAndNote(left: Position, right: Position) {
   return left.string === right.string && left.note === right.note;
+}
+
+export function matchesFindPosition(target: Position, position: Position, exercise: 'find' | 'find-all', display: NoteDisplay) {
+  if (display === 'staff') {
+    return target.pitch === position.pitch && (exercise === 'find-all' || target.string === position.string);
+  }
+  return exercise === 'find-all' ? target.note === position.note : sameStringAndNote(target, position);
 }
 
 export function availablePositions(settings: Settings) {
@@ -98,9 +112,10 @@ export function makeQuestions(
   random = Math.random,
 ): Position[] {
   const positions = availablePositions(settings);
-  const candidates = exercise === 'name' ? positions : [...new Map(positions.map((position) => [
-    exercise === 'find' ? `${position.string}:${position.note}` : position.note, position,
-  ] as const)).values()];
+  const candidates = exercise === 'name' ? positions : [...new Map(positions.map((position) => {
+    const note = settings.noteDisplay === 'staff' ? position.pitch : position.note;
+    return [exercise === 'find' ? `${position.string}:${note}` : note, position] as const;
+  })).values()];
 
   const questions: Position[] = [];
   while (questions.length < count && candidates.length > 0) {
@@ -138,6 +153,8 @@ export function readSettings(raw: string | null): Settings {
   return {
     mode: value.mode === 'advanced' ? 'advanced' : 'basic',
     notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
+    noteDisplay: value.noteDisplay === 'staff' ? 'staff' : defaults.noteDisplay,
+    clef: value.clef === 'bass' ? 'bass' : defaults.clef,
     noteColors: value.noteColors === true,
     findMode: value.findMode === 'all' ? 'all' : defaults.findMode,
     strings: selected.length ? selected : defaults.strings,

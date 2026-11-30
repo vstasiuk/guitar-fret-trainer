@@ -3,7 +3,7 @@ import type { ComponentRef } from 'react';
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { frets, naturalNotes, noteColor, noteLabel, positionAt, samePosition, sameStringAndNote, strings } from './music';
+import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, samePosition, strings } from './music';
 import type { Position, Settings } from './music';
 
 const cellWidth = 48;
@@ -53,7 +53,7 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
               const selected = tapped && samePosition(tapped, position);
               const correct = enabled && (
                 found?.some((item) => samePosition(item, position)) || (solution && (
-                  target ? samePosition(solution, position) : sameStringAndNote(solution, position)
+                  target ? samePosition(solution, position) : matchesFindPosition(solution, position, 'find', settings.noteDisplay)
                 ))
               );
               const showNote = correct || (map && (

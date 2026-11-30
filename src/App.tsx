@@ -5,11 +5,13 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
 import { Fretboard } from './Fretboard';
+import { StaffNote } from './StaffNote';
 import {
-  availablePositions, chromaticNotes, defaults, frets, makeQuestions,
-  naturalNotes, noteColor, noteLabel, readSettings, sameStringAndNote, selectNotePosition, strings,
+  availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
+  naturalNotes, noteColor, noteLabel, readSettings, selectNotePosition, strings,
 } from './music';
 import type { Exercise, NoteSearch, Position, Settings } from './music';
+import { staffPlacement } from './staff';
 
 const settingsKey = 'practice-settings.v1';
 const exerciseNames = { name: 'Назви ноту', find: 'Знайди ноту', 'find-all': 'Знайди всі позиції ноти' };
@@ -85,6 +87,25 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
                 onPress={() => update({ ...settings, notation: value })} />
             ))}
           </View>
+        </>
+      )}
+      <Text style={styles.heading}>Ноти у вправах</Text>
+      <View style={styles.choices}>
+        <Choice label="Букви" selected={settings.noteDisplay === 'letters'}
+          onPress={() => update({ ...settings, noteDisplay: 'letters' })} />
+        <Choice label="Нотний стан" selected={settings.noteDisplay === 'staff'}
+          onPress={() => update({ ...settings, noteDisplay: 'staff' })} />
+      </View>
+      {settings.noteDisplay === 'staff' && (
+        <>
+          <Text style={styles.heading}>Ключ</Text>
+          <View style={styles.choices}>
+            <Choice label="Скрипковий" selected={settings.clef === 'treble'}
+              onPress={() => update({ ...settings, clef: 'treble' })} />
+            <Choice label="Басовий" selected={settings.clef === 'bass'}
+              onPress={() => update({ ...settings, clef: 'bass' })} />
+          </View>
+          <Text style={styles.muted}>Ноти показано на висоті, на якій вони звучать.</Text>
         </>
       )}
       <View style={styles.settingRow}>
@@ -178,7 +199,7 @@ function Trainer() {
       if (!current || current.answers[current.index]) return current;
       const target = current.questions[current.index];
       if (current.exercise === 'find-all' && typeof value !== 'number') {
-        const targets = playablePositions.filter(({ note }) => note === target.note);
+        const targets = playablePositions.filter((position) => matchesFindPosition(target, position, 'find-all', settings.noteDisplay));
         const search = selectNotePosition(current.search, value, targets);
         if (search === current.search) return current;
         const answers = search.found.length === targets.length
@@ -187,12 +208,14 @@ function Trainer() {
         return { ...current, search, answers };
       }
       const selected = typeof value === 'number' ? undefined : value;
-      const correct = selected ? sameStringAndNote(target, selected) : value === target.note;
+      const correct = selected ? matchesFindPosition(target, selected, 'find', settings.noteDisplay)
+        : value === (usingStaff ? target.pitch : target.note);
       return { ...current, answers: [...current.answers, { correct, selected }] };
     });
   }
 
   const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
+  const usingStaff = settings.noteDisplay === 'staff';
   const playablePositions = availablePositions(settings);
   const playable = ready && playablePositions.length > 0;
   const findExercise = settings.findMode === 'all' ? 'find-all' : 'find';
@@ -225,13 +248,17 @@ function Trainer() {
     const feedback = answers[index];
     const naming = exercise === 'name';
     const findingAll = exercise === 'find-all';
+    const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
+    const staffTarget = usingStaff ? staffPlacement(target.pitch, settings.clef, spelling) : undefined;
     const expected = noteLabel(target.note, notation);
-    const answerLabel = naming ? expected : `${expected} · струна ${target.string}`;
+    const pitchLabel = staffTarget?.label ?? expected;
+    const answerLabel = naming ? pitchLabel : `${pitchLabel} · струна ${target.string}`;
     const fretRange = settings.first === settings.last
       ? `на ладу ${settings.first}`
       : `на ладах ${settings.first}–${settings.last}`;
-    const prompt = findingAll ? `Знайди всі позиції ${expected} ${fretRange}`
-      : naming ? 'Яка нота позначена?' : `Знайди ${expected} на струні ${target.string}`;
+    const noteInPrompt = usingStaff ? 'цю ноту' : expected;
+    const prompt = findingAll ? `Знайди всі позиції ${usingStaff ? 'цієї ноти' : expected} ${fretRange}`
+      : naming ? 'Яка нота позначена?' : `Знайди ${noteInPrompt} на струні ${target.string}`;
     function advance() {
       if (index === questions.length - 1) {
         setPage('result');
@@ -249,9 +276,13 @@ function Trainer() {
           </View>
         </View>
         <Text style={styles.prompt}>{prompt}</Text>
+        {staffTarget && !naming && (
+          <StaffNote placement={staffTarget} clef={settings.clef} label={staffTarget.label} />
+        )}
         {findingAll && (
           <Text accessibilityLiveRegion="polite" style={styles.muted}>
-            Знайдено {search.found.length} з {playablePositions.filter(({ note }) => note === target.note).length}
+            Знайдено {search.found.length} з {playablePositions.filter((position) =>
+              matchesFindPosition(target, position, 'find-all', settings.noteDisplay)).length}
           </Text>
         )}
         {settings.last - settings.first > 5 && <Text style={styles.muted}>Гортай гриф убік, щоб побачити інші лади.</Text>}
@@ -270,10 +301,22 @@ function Trainer() {
         )}
         {naming && !feedback && (
           <View style={styles.choices}>
-            {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => (
-              <Choice key={note} label={noteLabel(note, notation)} selected={false} large
-                color={settings.noteColors ? noteColor(note) : undefined} onPress={() => answer(note)} />
-            ))}
+            {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => {
+              const color = settings.noteColors ? noteColor(note) : undefined;
+              if (usingStaff) {
+                const pitch = target.pitch - target.note + note;
+                const placement = staffPlacement(pitch, settings.clef, spelling);
+                return (
+                  <Pressable key={note} accessibilityRole="button" accessibilityLabel={placement.label}
+                    style={({ pressed }) => [styles.staffChoice, pressed && styles.pressed]}
+                    onPress={() => answer(pitch)}>
+                    <StaffNote placement={placement} clef={settings.clef} color={color} />
+                  </Pressable>
+                );
+              }
+              return <Choice key={note} label={noteLabel(note, notation)} selected={false} large
+                color={color} onPress={() => answer(note)} />;
+            })}
           </View>
         )}
         {feedback && (
@@ -282,6 +325,7 @@ function Trainer() {
               {findingAll ? 'Усі позиції знайдено'
                 : feedback.correct ? `Правильно · ${answerLabel}` : `Правильна відповідь · ${answerLabel}`}
             </Text>
+            {staffTarget && naming && <StaffNote placement={staffTarget} clef={settings.clef} />}
             <Button onPress={advance}>{index === questions.length - 1 ? 'До результату' : 'Далі'}</Button>
           </>
         )}
@@ -359,6 +403,7 @@ const styles = StyleSheet.create({
   choiceText: { color: '#254334', fontWeight: '700', fontSize: 16 },
   largeChoiceText: { fontSize: 20 },
   choiceTextLight: { color: '#FFFFFF' },
+  staffChoice: { justifyContent: 'center', alignItems: 'center', padding: 3, borderRadius: 10, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3' },
   muted: { color: '#505F53', fontSize: 14 },
   progress: { gap: 8 },
   track: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: '#DEDCD0' },

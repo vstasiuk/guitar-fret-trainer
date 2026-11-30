@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  availablePositions, chromaticNotes, defaults, makeQuestions, naturalNotes, noteColor,
+  availablePositions, chromaticNotes, defaults, makeQuestions, matchesFindPosition, naturalNotes, noteColor,
   noteLabel, positionAt, readSettings, sameStringAndNote, selectNotePosition,
 } from '../src/music.ts';
+import { staffPlacement } from '../src/staff.ts';
 
 test('standard tuning, semitone steps and the octave at fret 12', () => {
   const open = [1, 2, 3, 4, 5, 6] as const;
   assert.deepEqual(open.map((string) => noteLabel(positionAt(string, 0).note, 'sharp')), ['E', 'B', 'G', 'D', 'A', 'E']);
+  assert.deepEqual(open.map((string) => positionAt(string, 0).pitch), [64, 59, 55, 50, 45, 40]);
   for (const string of open) {
     assert.deepEqual(positionAt(string, 12).note, positionAt(string, 0).note);
+    assert.equal(positionAt(string, 12).pitch, positionAt(string, 0).pitch + 12);
   }
   assert.equal(positionAt(2, 1).note, 0);
   assert.equal(noteLabel(positionAt(6, 2).note, 'both'), 'F♯ / G♭');
@@ -69,15 +72,49 @@ test('find-all counts each selected open or fretted position once and remembers 
   assert.equal(selectNotePosition(complete, otherE, targets), complete);
 });
 
+test('staff exercises distinguish octaves and match every unison in the selected range', () => {
+  const settings = { ...defaults, noteDisplay: 'staff' as const, last: 12 };
+  const target = positionAt(1, 0);
+  const positions = availablePositions(settings);
+  assert.deepEqual(positions.filter((position) => matchesFindPosition(target, position, 'find-all', 'staff')), [
+    target, positionAt(2, 5), positionAt(3, 9),
+  ]);
+  assert.ok(matchesFindPosition(target, positionAt(1, 0), 'find', 'staff'));
+  assert.ok(!matchesFindPosition(target, positionAt(2, 5), 'find', 'staff'));
+  assert.ok(!matchesFindPosition(target, positionAt(1, 12), 'find', 'staff'));
+  assert.ok(matchesFindPosition(target, positionAt(1, 12), 'find', 'letters'));
+  assert.ok(matchesFindPosition(target, positionAt(6, 0), 'find-all', 'letters'));
+
+  const uniquePitches = [...new Set(positions.map(({ pitch }) => pitch))].sort((a, b) => a - b);
+  const questions = makeQuestions(settings, 'find-all', uniquePitches.length, () => 0.5);
+  assert.deepEqual(questions.map(({ pitch }) => pitch).sort((a, b) => a - b), uniquePitches);
+});
+
+test('staff placement respects each clef, spelling and ledger lines', () => {
+  assert.equal(staffPlacement(64, 'treble', 'sharp').step, 0);
+  assert.equal(staffPlacement(43, 'bass', 'sharp').step, 0);
+  assert.deepEqual(staffPlacement(60, 'treble', 'sharp').ledgerLines, [-2]);
+  assert.deepEqual(staffPlacement(60, 'bass', 'sharp').ledgerLines, [10]);
+  assert.deepEqual(staffPlacement(61, 'treble', 'sharp'), {
+    step: -2, ledgerLines: [-2], accidental: '♯', label: 'C♯4',
+  });
+  assert.deepEqual(staffPlacement(61, 'treble', 'flat'), {
+    step: -1, ledgerLines: [], accidental: '♭', label: 'D♭4',
+  });
+});
+
 test('settings round-trip and recover from invalid saved values', () => {
   const settings = {
-    ...defaults, mode: 'advanced', notation: 'both', noteColors: true, findMode: 'all', strings: [3], first: 4, last: 12,
+    ...defaults, mode: 'advanced', notation: 'both', noteDisplay: 'staff', clef: 'bass',
+    noteColors: true, findMode: 'all', strings: [3], first: 4, last: 12,
   };
   assert.deepEqual(readSettings(JSON.stringify(settings)), settings);
   assert.deepEqual(readSettings(null), defaults);
   assert.deepEqual(readSettings('{"strings":[14],"first":7,"last":2}'), { ...defaults, first: 2, last: 7 });
   assert.equal(readSettings('{"findMode":"unknown"}').findMode, 'string');
   assert.equal(readSettings('{"noteColors":"true"}').noteColors, false);
+  assert.equal(readSettings('{"noteDisplay":"text","clef":"unknown"}').noteDisplay, 'letters');
+  assert.equal(readSettings('{"noteDisplay":"text","clef":"unknown"}').clef, 'treble');
 });
 
 test('note colors distinguish all seven natural notes and leave accidentals neutral', () => {
