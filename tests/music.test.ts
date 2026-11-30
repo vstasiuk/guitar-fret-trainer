@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  availablePositions, defaults, makeQuestions, noteLabel, positionAt, readSettings, sameStringAndNote,
-  selectNotePosition,
+  availablePositions, chromaticNotes, defaults, makeQuestions, naturalNotes, noteColor,
+  noteLabel, positionAt, readSettings, sameStringAndNote, selectNotePosition,
 } from '../src/music.ts';
 
 test('standard tuning, semitone steps and the octave at fret 12', () => {
@@ -70,9 +70,21 @@ test('find-all counts each selected open or fretted position once and remembers 
 });
 
 test('settings round-trip and recover from invalid saved values', () => {
-  const settings = { ...defaults, mode: 'advanced', notation: 'both', findMode: 'all', strings: [3], first: 4, last: 12 };
+  const settings = {
+    ...defaults, mode: 'advanced', notation: 'both', noteColors: true, findMode: 'all', strings: [3], first: 4, last: 12,
+  };
   assert.deepEqual(readSettings(JSON.stringify(settings)), settings);
   assert.deepEqual(readSettings(null), defaults);
   assert.deepEqual(readSettings('{"strings":[14],"first":7,"last":2}'), { ...defaults, first: 2, last: 7 });
   assert.equal(readSettings('{"findMode":"unknown"}').findMode, 'string');
+  assert.equal(readSettings('{"noteColors":"true"}').noteColors, false);
+});
+
+test('note colors distinguish all seven natural notes and leave accidentals neutral', () => {
+  const palette = naturalNotes.map(noteColor);
+  assert.ok(palette.every((color) => typeof color === 'string'));
+  assert.equal(new Set(palette).size, 7);
+  for (const note of chromaticNotes.filter((note) => !naturalNotes.includes(note))) {
+    assert.equal(noteColor(note), undefined);
+  }
 });

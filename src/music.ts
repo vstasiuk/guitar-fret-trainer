@@ -13,6 +13,15 @@ export const chromaticNotes = Array.from({ length: 12 }, (_, note) => note);
 
 const sharpNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const flatNames = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+const naturalNoteColors: Partial<Record<number, string>> = {
+  0: '#A52D43',
+  2: '#9A4213',
+  4: '#796000',
+  5: '#2F6B35',
+  7: '#006D74',
+  9: '#2E55A3',
+  11: '#713E96',
+};
 
 export type Notation = 'sharp' | 'flat' | 'both';
 export type Exercise = 'name' | 'find' | 'find-all';
@@ -23,6 +32,7 @@ export type NoteSearch = { found: Position[]; mistake?: Position; hadMistake: bo
 export type Settings = {
   mode: CourseMode;
   notation: Notation;
+  noteColors: boolean;
   findMode: 'string' | 'all';
   strings: StringNumber[];
   first: number;
@@ -32,6 +42,7 @@ export type Settings = {
 export const defaults: Settings = {
   mode: 'basic',
   notation: 'sharp',
+  noteColors: false,
   findMode: 'string',
   strings: strings.map(({ number }) => number),
   first: 0,
@@ -45,6 +56,10 @@ export function noteLabel(note: number, notation: Notation) {
   if (notation === 'flat') return flat;
   if (notation === 'both' && sharp !== flat) return `${sharp} / ${flat}`;
   return sharp;
+}
+
+export function noteColor(note: number) {
+  return naturalNoteColors[note];
 }
 
 export function positionAt(string: StringNumber, fret: number): Position {
@@ -123,6 +138,7 @@ export function readSettings(raw: string | null): Settings {
   return {
     mode: value.mode === 'advanced' ? 'advanced' : 'basic',
     notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
+    noteColors: value.noteColors === true,
     findMode: value.findMode === 'all' ? 'all' : defaults.findMode,
     strings: selected.length ? selected : defaults.strings,
     first: Math.min(first, last),

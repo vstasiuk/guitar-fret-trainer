@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
 import { Fretboard } from './Fretboard';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions,
-  naturalNotes, noteLabel, readSettings, sameStringAndNote, selectNotePosition, strings,
+  naturalNotes, noteColor, noteLabel, readSettings, sameStringAndNote, selectNotePosition, strings,
 } from './music';
 import type { Exercise, NoteSearch, Position, Settings } from './music';
 
@@ -46,8 +46,8 @@ function Button({ children, onPress, secondary, disabled }: {
   );
 }
 
-function Choice({ label, selected, onPress, large }: {
-  label: string; selected: boolean; onPress: () => void; large?: boolean;
+function Choice({ label, selected, onPress, large, color }: {
+  label: string; selected: boolean; onPress: () => void; large?: boolean; color?: string;
 }) {
   return (
     <Pressable
@@ -55,10 +55,11 @@ function Choice({ label, selected, onPress, large }: {
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.choice, large && styles.largeChoice, selected && styles.choiceSelected, pressed && styles.pressed,
+        styles.choice, large && styles.largeChoice, selected && styles.choiceSelected,
+        color && { backgroundColor: color, borderColor: color }, pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.choiceText, large && styles.largeChoiceText, selected && styles.choiceTextSelected]}>
+      <Text style={[styles.choiceText, large && styles.largeChoiceText, (selected || color) && styles.choiceTextLight]}>
         {label}
       </Text>
     </Pressable>
@@ -86,6 +87,11 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
           </View>
         </>
       )}
+      <View style={styles.settingRow}>
+        <Text style={styles.settingLabel}>Кольори нот</Text>
+        <Switch accessibilityLabel="Кольори нот" value={settings.noteColors}
+          onValueChange={(noteColors) => update({ ...settings, noteColors })} />
+      </View>
       <Text style={styles.heading}>Вправа «Знайди ноту»</Text>
       <View style={styles.choices}>
         <Choice label="На вказаній струні" selected={settings.findMode === 'string'}
@@ -265,7 +271,8 @@ function Trainer() {
         {naming && !feedback && (
           <View style={styles.choices}>
             {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => (
-              <Choice key={note} label={noteLabel(note, notation)} selected={false} large onPress={() => answer(note)} />
+              <Choice key={note} label={noteLabel(note, notation)} selected={false} large
+                color={settings.noteColors ? noteColor(note) : undefined} onPress={() => answer(note)} />
             ))}
           </View>
         )}
@@ -343,13 +350,15 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.78 },
   heading: { color: '#263F33', fontSize: 18, fontWeight: '800', marginTop: 6 },
+  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, gap: 8 },
+  settingLabel: { color: '#263F33', fontSize: 18, fontWeight: '800', flexShrink: 1 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3', paddingHorizontal: 10 },
   largeChoice: { minWidth: 48, minHeight: 48 },
   choiceSelected: { backgroundColor: '#305D48', borderColor: '#305D48' },
   choiceText: { color: '#254334', fontWeight: '700', fontSize: 16 },
   largeChoiceText: { fontSize: 20 },
-  choiceTextSelected: { color: '#FFFFFF' },
+  choiceTextLight: { color: '#FFFFFF' },
   muted: { color: '#505F53', fontSize: 14 },
   progress: { gap: 8 },
   track: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: '#DEDCD0' },

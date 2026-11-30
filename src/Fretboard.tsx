@@ -3,7 +3,7 @@ import type { ComponentRef } from 'react';
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { frets, naturalNotes, noteLabel, positionAt, samePosition, sameStringAndNote, strings } from './music';
+import { frets, naturalNotes, noteColor, noteLabel, positionAt, samePosition, sameStringAndNote, strings } from './music';
 import type { Position, Settings } from './music';
 
 const cellWidth = 48;
@@ -60,6 +60,7 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
                 settings.mode === 'advanced' || naturalNotes.includes(position.note)
               ));
               const label = noteLabel(position.note, notation);
+              const color = showNote && settings.noteColors ? noteColor(position.note) : undefined;
               const content = (
                 <>
                   <View style={[styles.wire, { height: 1 + string.number * 0.3 }]} />
@@ -67,10 +68,12 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
                     <View style={[
                       styles.dot,
                       highlighted && styles.target,
+                      highlighted && !showNote && settings.noteColors && styles.neutralTarget,
                       selected && !correct && styles.wrong,
                       correct && styles.correct,
+                      color && { backgroundColor: color },
                     ]}>
-                      <Text style={[styles.note, (selected || correct) && styles.lightNote]}>
+                      <Text style={[styles.note, (selected || correct || color) && styles.lightNote]}>
                         {showNote ? label : highlighted ? '?' : '×'}
                       </Text>
                     </View>
@@ -133,6 +136,7 @@ const styles = StyleSheet.create({
   wire: { position: 'absolute', width: '100%', backgroundColor: '#96A38C' },
   dot: { minWidth: 25, borderRadius: 13, paddingHorizontal: 3, paddingVertical: 4, backgroundColor: '#ECDEB6' },
   target: { backgroundColor: '#D59257' },
+  neutralTarget: { backgroundColor: '#DDDCD4' },
   wrong: { backgroundColor: '#A94738' },
   correct: { backgroundColor: '#326F54' },
   note: { textAlign: 'center', fontWeight: '800', fontSize: 11, color: '#243127' },
