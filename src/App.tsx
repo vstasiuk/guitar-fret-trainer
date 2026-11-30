@@ -154,6 +154,28 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
   );
 }
 
+function FretboardMap({ settings }: { settings: Settings }) {
+  const [position, setPosition] = useState<Position>();
+  const spelling = settings.mode === 'advanced' && settings.notation === 'flat' ? 'flat' : 'sharp';
+  const placement = position && settings.noteDisplay === 'staff'
+    ? staffPlacement(position.pitch, settings.clef, spelling)
+    : undefined;
+
+  return (
+    <>
+      <Text style={styles.muted}>Стандартний стрій · Лади 0–12</Text>
+      <Fretboard settings={settings} map tapped={position} onSelect={setPosition} />
+      {placement && (
+        <View style={styles.mapNote}>
+          <StaffNote placement={placement} clef={settings.clef} />
+          <Text accessibilityLiveRegion="polite" style={styles.heading}>{placement.label}</Text>
+        </View>
+      )}
+      <Text style={styles.muted}>Гортай гриф убік і торкайся підписаних нот.</Text>
+    </>
+  );
+}
+
 function Trainer() {
   const [page, setPage] = useState<Page>('home');
   const [settings, setSettings] = useState(defaults);
@@ -359,13 +381,7 @@ function Trainer() {
             </>
           )}
           {page === 'settings' && <PracticeSettings settings={settings} update={updateSettings} />}
-          {page === 'map' && (
-            <>
-              <Text style={styles.muted}>Стандартний стрій · Лади 0–12</Text>
-              <Fretboard settings={settings} map />
-              <Text style={styles.muted}>Гортай гриф убік, щоб побачити інші лади.</Text>
-            </>
-          )}
+          {page === 'map' && <FretboardMap settings={settings} />}
           {(page === 'quiz' || page === 'result') && renderSession()}
         </View>
       </ScrollView>
@@ -404,6 +420,7 @@ const styles = StyleSheet.create({
   largeChoiceText: { fontSize: 20 },
   choiceTextLight: { color: '#FFFFFF' },
   staffChoice: { justifyContent: 'center', alignItems: 'center', padding: 3, borderRadius: 10, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3' },
+  mapNote: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   muted: { color: '#505F53', fontSize: 14 },
   progress: { gap: 8 },
   track: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: '#DEDCD0' },

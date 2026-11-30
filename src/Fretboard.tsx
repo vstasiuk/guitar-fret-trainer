@@ -69,26 +69,28 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
                       styles.dot,
                       highlighted && styles.target,
                       highlighted && !showNote && settings.noteColors && styles.neutralTarget,
-                      selected && !correct && styles.wrong,
+                      selected && !map && !correct && styles.wrong,
                       correct && styles.correct,
                       color && { backgroundColor: color },
                     ]}>
-                      <Text style={[styles.note, (selected || correct || color) && styles.lightNote]}>
+                      <Text style={[styles.note, ((selected && !map) || correct || color) && styles.lightNote]}>
                         {showNote ? label : highlighted ? '?' : '×'}
                       </Text>
                     </View>
                   )}
                 </>
               );
-              const cell = [styles.cell, fret === 0 && styles.open, !enabled && styles.inactive];
+              const cell = [styles.cell, fret === 0 && styles.open, !enabled && styles.inactive,
+                map && selected && styles.mapSelected];
               const description = `${string.number}-та струна, ${fret === 0 ? 'відкрита' : `${fret}-й лад`}`;
-              if (onSelect && enabled) {
+              if (onSelect && enabled && (!map || showNote)) {
                 return (
                   <Pressable
                     key={string.number}
                     accessibilityRole="button"
                     accessibilityLabel={showNote ? `${description}, ${label}` : description}
-                    accessibilityState={found ? { selected: Boolean(correct) } : undefined}
+                    accessibilityState={map ? { selected: Boolean(selected) }
+                      : found ? { selected: Boolean(correct) } : undefined}
                     style={({ pressed }) => [...cell, pressed && styles.pressed]}
                     onPress={() => onSelect(position)}
                   >
@@ -132,6 +134,7 @@ const styles = StyleSheet.create({
   },
   open: { backgroundColor: '#26342A', borderRightWidth: 3, borderColor: '#B9C4AE' },
   inactive: { opacity: 0.35 },
+  mapSelected: { backgroundColor: '#63785D' },
   pressed: { backgroundColor: '#51654E' },
   wire: { position: 'absolute', width: '100%', backgroundColor: '#96A38C' },
   dot: { minWidth: 25, borderRadius: 13, paddingHorizontal: 3, paddingVertical: 4, backgroundColor: '#ECDEB6' },
