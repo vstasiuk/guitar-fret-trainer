@@ -4,6 +4,8 @@ import { BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
+import { expo as appConfig } from '../app.json';
+import { version } from '../package.json';
 import { Fretboard } from './Fretboard';
 import { StaffNote } from './StaffNote';
 import {
@@ -150,6 +152,7 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
         ))}
       </View>
       <Text style={styles.muted}>Лад 0 — відкрита струна.</Text>
+      <Text style={[styles.muted, styles.version]}>Версія {version}</Text>
     </>
   );
 }
@@ -241,7 +244,7 @@ function Trainer() {
   const playablePositions = availablePositions(settings);
   const playable = ready && playablePositions.length > 0;
   const findExercise = settings.findMode === 'all' ? 'find-all' : 'find';
-  const title = page === 'home' ? 'Ноти на грифі'
+  const title = page === 'home' ? appConfig.name
     : page === 'map' ? 'Карта грифа'
       : page === 'settings' ? 'Налаштування'
         : page === 'result' ? 'Результат'
@@ -422,6 +425,7 @@ const styles = StyleSheet.create({
   staffChoice: { justifyContent: 'center', alignItems: 'center', padding: 3, borderRadius: 10, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3' },
   mapNote: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   muted: { color: '#505F53', fontSize: 14 },
+  version: { marginTop: 8, textAlign: 'center' },
   progress: { gap: 8 },
   track: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: '#DEDCD0' },
   fill: { height: 7, backgroundColor: '#3E7759' },
