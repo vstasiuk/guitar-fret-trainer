@@ -15,10 +15,11 @@ type Props = {
   target?: Position;
   tapped?: Position;
   solution?: Position;
+  found?: readonly Position[];
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, target, tapped, solution, onSelect }: Props) {
+export function Fretboard({ settings, map, target, tapped, solution, found, onSelect }: Props) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
   const last = map ? 12 : settings.last;
@@ -50,8 +51,10 @@ export function Fretboard({ settings, map, target, tapped, solution, onSelect }:
               const enabled = map || settings.strings.includes(string.number);
               const highlighted = target && samePosition(target, position);
               const selected = tapped && samePosition(tapped, position);
-              const correct = enabled && solution && (
-                target ? samePosition(solution, position) : sameStringAndNote(solution, position)
+              const correct = enabled && (
+                found?.some((item) => samePosition(item, position)) || (solution && (
+                  target ? samePosition(solution, position) : sameStringAndNote(solution, position)
+                ))
               );
               const showNote = correct || (map && (
                 settings.mode === 'advanced' || naturalNotes.includes(position.note)
@@ -81,7 +84,8 @@ export function Fretboard({ settings, map, target, tapped, solution, onSelect }:
                   <Pressable
                     key={string.number}
                     accessibilityRole="button"
-                    accessibilityLabel={description}
+                    accessibilityLabel={showNote ? `${description}, ${label}` : description}
+                    accessibilityState={found ? { selected: Boolean(correct) } : undefined}
                     style={({ pressed }) => [...cell, pressed && styles.pressed]}
                     onPress={() => onSelect(position)}
                   >

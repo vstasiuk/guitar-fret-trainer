@@ -7,19 +7,21 @@ import type { ReactNode } from 'react';
 import { Fretboard } from './Fretboard';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions,
-  naturalNotes, noteLabel, readSettings, sameStringAndNote, strings,
+  naturalNotes, noteLabel, readSettings, sameStringAndNote, selectNotePosition, strings,
 } from './music';
-import type { Exercise, Position, Settings } from './music';
+import type { Exercise, NoteSearch, Position, Settings } from './music';
 
 const settingsKey = 'practice-settings.v1';
-const exerciseNames = { name: 'Назви ноту', find: 'Знайди ноту' };
+const exerciseNames = { name: 'Назви ноту', find: 'Знайди ноту', 'find-all': 'Знайди всі позиції ноти' };
 const notationChoices = [
   { value: 'sharp', label: 'Дієзи ♯' },
   { value: 'flat', label: 'Бемолі ♭' },
   { value: 'both', label: 'Обидва' },
 ] as const;
 
-type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number };
+const emptySearch: NoteSearch = { found: [], hadMistake: false };
+
+type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch };
 type Answer = { correct: boolean; selected?: Position };
 type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result';
 
@@ -84,6 +86,13 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
           </View>
         </>
       )}
+      <Text style={styles.heading}>Вправа «Знайди ноту»</Text>
+      <View style={styles.choices}>
+        <Choice label="На вказаній струні" selected={settings.findMode === 'string'}
+          onPress={() => update({ ...settings, findMode: 'string' })} />
+        <Choice label="Усі позиції ноти" selected={settings.findMode === 'all'}
+          onPress={() => update({ ...settings, findMode: 'all' })} />
+      </View>
       <Text style={styles.heading}>Струни</Text>
       <View style={styles.choices}>
         {strings.map(({ name, number }) => {
@@ -154,7 +163,7 @@ function Trainer() {
 
   function start(exercise: Exercise, questions = makeQuestions(settings, exercise)) {
     if (questions.length === 0) return;
-    setSession({ exercise, questions, answers: [], index: 0 });
+    setSession({ exercise, questions, answers: [], index: 0, search: emptySearch });
     setPage('quiz');
   }
 
@@ -162,6 +171,15 @@ function Trainer() {
     setSession((current) => {
       if (!current || current.answers[current.index]) return current;
       const target = current.questions[current.index];
+      if (current.exercise === 'find-all' && typeof value !== 'number') {
+        const targets = playablePositions.filter(({ note }) => note === target.note);
+        const search = selectNotePosition(current.search, value, targets);
+        if (search === current.search) return current;
+        const answers = search.found.length === targets.length
+          ? [...current.answers, { correct: !search.hadMistake }]
+          : current.answers;
+        return { ...current, search, answers };
+      }
       const selected = typeof value === 'number' ? undefined : value;
       const correct = selected ? sameStringAndNote(target, selected) : value === target.note;
       return { ...current, answers: [...current.answers, { correct, selected }] };
@@ -169,7 +187,9 @@ function Trainer() {
   }
 
   const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
-  const playable = ready && availablePositions(settings).length > 0;
+  const playablePositions = availablePositions(settings);
+  const playable = ready && playablePositions.length > 0;
+  const findExercise = settings.findMode === 'all' ? 'find-all' : 'find';
   const title = page === 'home' ? 'Ноти на грифі'
     : page === 'map' ? 'Карта грифа'
       : page === 'settings' ? 'Налаштування'
@@ -178,7 +198,7 @@ function Trainer() {
 
   function renderSession() {
     if (!session) return null;
-    const { exercise, questions, answers, index } = session;
+    const { exercise, questions, answers, index, search } = session;
     if (page === 'result') {
       const wrong = questions.filter((_, item) => !answers[item].correct);
       return (
@@ -198,14 +218,20 @@ function Trainer() {
     const target = questions[index];
     const feedback = answers[index];
     const naming = exercise === 'name';
+    const findingAll = exercise === 'find-all';
     const expected = noteLabel(target.note, notation);
     const answerLabel = naming ? expected : `${expected} · струна ${target.string}`;
+    const fretRange = settings.first === settings.last
+      ? `на ладу ${settings.first}`
+      : `на ладах ${settings.first}–${settings.last}`;
+    const prompt = findingAll ? `Знайди всі позиції ${expected} ${fretRange}`
+      : naming ? 'Яка нота позначена?' : `Знайди ${expected} на струні ${target.string}`;
     function advance() {
       if (index === questions.length - 1) {
         setPage('result');
         return;
       }
-      setSession({ exercise, questions, answers, index: index + 1 });
+      setSession({ exercise, questions, answers, index: index + 1, search: emptySearch });
     }
 
     return (
@@ -216,17 +242,26 @@ function Trainer() {
             <View style={[styles.fill, { width: `${100 * ((index + Number(Boolean(feedback))) / questions.length)}%` }]} />
           </View>
         </View>
-        <Text style={styles.prompt}>
-          {naming ? 'Яка нота позначена?' : `Знайди ${expected} на струні ${target.string}`}
-        </Text>
+        <Text style={styles.prompt}>{prompt}</Text>
+        {findingAll && (
+          <Text accessibilityLiveRegion="polite" style={styles.muted}>
+            Знайдено {search.found.length} з {playablePositions.filter(({ note }) => note === target.note).length}
+          </Text>
+        )}
         {settings.last - settings.first > 5 && <Text style={styles.muted}>Гортай гриф убік, щоб побачити інші лади.</Text>}
         <Fretboard
           settings={settings}
           target={naming ? target : undefined}
-          tapped={feedback?.selected}
-          solution={feedback ? target : undefined}
+          tapped={findingAll ? search.mistake : feedback?.selected}
+          solution={feedback && !findingAll ? target : undefined}
+          found={findingAll ? search.found : undefined}
           onSelect={!naming && !feedback ? answer : undefined}
         />
+        {findingAll && search.mistake && (
+          <Text accessibilityLiveRegion="polite" style={[styles.feedback, styles.incorrect]}>
+            Тут інша нота. Продовжуй пошук.
+          </Text>
+        )}
         {naming && !feedback && (
           <View style={styles.choices}>
             {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => (
@@ -236,8 +271,9 @@ function Trainer() {
         )}
         {feedback && (
           <>
-            <Text accessibilityLiveRegion="polite" style={[styles.feedback, !feedback.correct && styles.incorrect]}>
-              {feedback.correct ? `Правильно · ${answerLabel}` : `Правильна відповідь · ${answerLabel}`}
+            <Text accessibilityLiveRegion="polite" style={[styles.feedback, !findingAll && !feedback.correct && styles.incorrect]}>
+              {findingAll ? 'Усі позиції знайдено'
+                : feedback.correct ? `Правильно · ${answerLabel}` : `Правильна відповідь · ${answerLabel}`}
             </Text>
             <Button onPress={advance}>{index === questions.length - 1 ? 'До результату' : 'Далі'}</Button>
           </>
@@ -265,7 +301,7 @@ function Trainer() {
                 <Text style={styles.summaryText}>E–A–D–G–B–E</Text>
               </View>
               <Button disabled={!playable} onPress={() => start('name')}>Назви ноту</Button>
-              <Button disabled={!playable} onPress={() => start('find')}>Знайди ноту</Button>
+              <Button disabled={!playable} onPress={() => start(findExercise)}>{exerciseNames[findExercise]}</Button>
               {ready && !playable && <Text style={styles.incorrect}>У цьому діапазоні немає нот базового режиму.</Text>}
               <Button secondary onPress={() => setPage('map')}>Карта грифа</Button>
               <Button secondary disabled={!ready} onPress={() => setPage('settings')}>Налаштування</Button>

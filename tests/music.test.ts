@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   availablePositions, defaults, makeQuestions, noteLabel, positionAt, readSettings, sameStringAndNote,
+  selectNotePosition,
 } from '../src/music.ts';
 
 test('standard tuning, semitone steps and the octave at fret 12', () => {
@@ -40,9 +41,38 @@ test('find mode accepts an octave on the requested string but rejects the same n
   assert.ok(!sameStringAndNote(target, positionAt(1, 1)));
 });
 
+test('find-all questions cycle once through the distinct notes in the selected range', () => {
+  const settings = { ...defaults, first: 0, last: 0 };
+  const questions = makeQuestions(settings, 'find-all', 10, () => 0.5);
+  assert.equal(questions.length, 10);
+  assert.deepEqual([...new Set(questions.slice(0, 5).map(({ note }) => note))].sort((a, b) => a - b), [2, 4, 7, 9, 11]);
+  assert.ok(questions.slice(1).every(({ note }, index) => note !== questions[index].note));
+});
+
+test('find-all counts each selected open or fretted position once and remembers a mistake', () => {
+  const openE = positionAt(1, 0);
+  const octaveE = positionAt(1, 12);
+  const otherE = positionAt(6, 0);
+  const targets = availablePositions({ ...defaults, strings: [1], last: 12 })
+    .filter(({ note }) => note === openE.note);
+  assert.deepEqual(targets, [openE, octaveE]);
+
+  const first = selectNotePosition({ found: [], hadMistake: false }, openE, targets);
+  assert.deepEqual(first.found, [openE]);
+  assert.equal(selectNotePosition(first, openE, targets), first);
+
+  const wrong = selectNotePosition(first, otherE, targets);
+  assert.deepEqual(wrong, { found: [openE], mistake: otherE, hadMistake: true });
+
+  const complete = selectNotePosition(wrong, octaveE, targets);
+  assert.deepEqual(complete, { found: targets, hadMistake: true });
+  assert.equal(selectNotePosition(complete, otherE, targets), complete);
+});
+
 test('settings round-trip and recover from invalid saved values', () => {
-  const settings = { ...defaults, mode: 'advanced', notation: 'both', strings: [3], first: 4, last: 12 };
+  const settings = { ...defaults, mode: 'advanced', notation: 'both', findMode: 'all', strings: [3], first: 4, last: 12 };
   assert.deepEqual(readSettings(JSON.stringify(settings)), settings);
   assert.deepEqual(readSettings(null), defaults);
   assert.deepEqual(readSettings('{"strings":[14],"first":7,"last":2}'), { ...defaults, first: 2, last: 7 });
+  assert.equal(readSettings('{"findMode":"unknown"}').findMode, 'string');
 });

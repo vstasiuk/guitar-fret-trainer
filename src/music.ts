@@ -15,13 +15,15 @@ const sharpNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A'
 const flatNames = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 
 export type Notation = 'sharp' | 'flat' | 'both';
-export type Exercise = 'name' | 'find';
+export type Exercise = 'name' | 'find' | 'find-all';
 export type CourseMode = 'basic' | 'advanced';
 export type StringNumber = (typeof strings)[number]['number'];
 export type Position = { string: StringNumber; fret: number; note: number };
+export type NoteSearch = { found: Position[]; mistake?: Position; hadMistake: boolean };
 export type Settings = {
   mode: CourseMode;
   notation: Notation;
+  findMode: 'string' | 'all';
   strings: StringNumber[];
   first: number;
   last: number;
@@ -30,6 +32,7 @@ export type Settings = {
 export const defaults: Settings = {
   mode: 'basic',
   notation: 'sharp',
+  findMode: 'string',
   strings: strings.map(({ number }) => number),
   first: 0,
   last: 5,
@@ -63,6 +66,16 @@ export function availablePositions(settings: Settings) {
     .filter(({ note }) => settings.mode === 'advanced' || naturalNotes.includes(note));
 }
 
+export function selectNotePosition(search: NoteSearch, position: Position, targets: readonly Position[]): NoteSearch {
+  if (search.found.length === targets.length || search.found.some((found) => samePosition(found, position))) {
+    return search;
+  }
+  if (!targets.some((target) => samePosition(target, position))) {
+    return { ...search, mistake: position, hadMistake: true };
+  }
+  return { found: [...search.found, position], hadMistake: search.hadMistake };
+}
+
 export function makeQuestions(
   settings: Settings,
   exercise: Exercise,
@@ -70,9 +83,9 @@ export function makeQuestions(
   random = Math.random,
 ): Position[] {
   const positions = availablePositions(settings);
-  const candidates = exercise === 'find'
-    ? [...new Map(positions.map((position) => [`${position.string}:${position.note}`, position])).values()]
-    : positions;
+  const candidates = exercise === 'name' ? positions : [...new Map(positions.map((position) => [
+    exercise === 'find' ? `${position.string}:${position.note}` : position.note, position,
+  ] as const)).values()];
 
   const questions: Position[] = [];
   while (questions.length < count && candidates.length > 0) {
@@ -110,6 +123,7 @@ export function readSettings(raw: string | null): Settings {
   return {
     mode: value.mode === 'advanced' ? 'advanced' : 'basic',
     notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
+    findMode: value.findMode === 'all' ? 'all' : defaults.findMode,
     strings: selected.length ? selected : defaults.strings,
     first: Math.min(first, last),
     last: Math.max(first, last),
