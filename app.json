@@ -5,7 +5,7 @@
     "orientation": "portrait",
     "android": {
       "package": "app.frettrainer.guitar",
-      "versionCode": 2,
+      "versionCode": 6,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.INTERNET",
@@ -17,8 +17,20 @@
     },
     "ios": {
       "bundleIdentifier": "app.frettrainer.guitar",
-      "buildNumber": "2",
+      "buildNumber": "6",
       "supportsTablet": true
-    }
+    },
+    "icon": "./assets/app-icon.png",
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/app-icon.png",
+          "backgroundColor": "#0F3C2F",
+          "imageWidth": 144,
+          "resizeMode": "contain"
+        }
+      ]
+    ]
   }
 }

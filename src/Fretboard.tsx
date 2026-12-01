@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, samePosition, strings } from './music';
 import type { Position, Settings } from './music';
+import { translations } from './translations';
 
 const cellWidth = 48;
 const markers = [3, 5, 7, 9, 12];
@@ -24,6 +25,7 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
   const first = map ? 0 : settings.first;
   const last = map ? 12 : settings.last;
   const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
+  const text = translations[settings.language];
 
   useEffect(() => {
     const offset = target ? Math.max(0, target.fret - first - 2) * cellWidth : 0;
@@ -33,7 +35,7 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
   return (
     <View style={styles.board}>
       <View style={styles.labels}>
-        <Text style={styles.index}>Лад</Text>
+        <Text style={styles.index}>{text.fret}</Text>
         {strings.map((string) => (
           <View key={string.number} style={styles.label}>
             <Text style={styles.labelNumber}>{string.number}</Text>
@@ -82,7 +84,7 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
               );
               const cell = [styles.cell, fret === 0 && styles.open, !enabled && styles.inactive,
                 map && selected && styles.mapSelected];
-              const description = `${string.number}-та струна, ${fret === 0 ? 'відкрита' : `${fret}-й лад`}`;
+              const description = text.fretPosition(string.number, fret);
               if (onSelect && enabled && (!map || showNote)) {
                 return (
                   <Pressable

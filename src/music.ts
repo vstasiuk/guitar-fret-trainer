@@ -24,19 +24,20 @@ const naturalNoteColors: Partial<Record<number, string>> = {
 };
 
 export type Notation = 'sharp' | 'flat' | 'both';
-export type Clef = 'treble' | 'bass';
 export type NoteDisplay = 'letters' | 'staff';
+export type Language = 'uk' | 'en';
 export type Exercise = 'name' | 'find' | 'find-all';
 export type CourseMode = 'basic' | 'advanced';
 export type StringNumber = (typeof strings)[number]['number'];
 export type Position = { string: StringNumber; fret: number; note: number; pitch: number };
 export type NoteSearch = { found: Position[]; mistake?: Position; hadMistake: boolean };
 export type Settings = {
+  language: Language;
   mode: CourseMode;
   notation: Notation;
   noteDisplay: NoteDisplay;
-  clef: Clef;
   noteColors: boolean;
+  noteSound: boolean;
   findMode: 'string' | 'all';
   strings: StringNumber[];
   first: number;
@@ -44,11 +45,12 @@ export type Settings = {
 };
 
 export const defaults: Settings = {
+  language: 'en',
   mode: 'basic',
   notation: 'sharp',
   noteDisplay: 'letters',
-  clef: 'treble',
   noteColors: false,
+  noteSound: true,
   findMode: 'string',
   strings: strings.map(({ number }) => number),
   first: 0,
@@ -136,11 +138,16 @@ export function makeQuestions(
   return questions;
 }
 
-export function readSettings(raw: string | null): Settings {
-  if (!raw) return defaults;
+export function preferredLanguage(languageCodes: readonly (string | null)[]): Language {
+  return languageCodes.find((code): code is Language => code === 'uk' || code === 'en') ?? defaults.language;
+}
+
+export function readSettings(raw: string | null, fallbackLanguage = defaults.language): Settings {
+  const fallback = { ...defaults, language: fallbackLanguage };
+  if (!raw) return fallback;
 
   const value = JSON.parse(raw) as Partial<Settings> | null;
-  if (!value || typeof value !== 'object') return defaults;
+  if (!value || typeof value !== 'object') return fallback;
   const selected = strings.map(({ number }) => number)
     .filter((number) => Array.isArray(value.strings) && value.strings.includes(number));
   const first = typeof value.first === 'number' && frets.includes(value.first)
@@ -151,11 +158,12 @@ export function readSettings(raw: string | null): Settings {
     : defaults.last;
 
   return {
+    language: value.language === 'uk' || value.language === 'en' ? value.language : fallbackLanguage,
     mode: value.mode === 'advanced' ? 'advanced' : 'basic',
     notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
     noteDisplay: value.noteDisplay === 'staff' ? 'staff' : defaults.noteDisplay,
-    clef: value.clef === 'bass' ? 'bass' : defaults.clef,
     noteColors: value.noteColors === true,
+    noteSound: typeof value.noteSound === 'boolean' ? value.noteSound : defaults.noteSound,
     findMode: value.findMode === 'all' ? 'all' : defaults.findMode,
     strings: selected.length ? selected : defaults.strings,
     first: Math.min(first, last),

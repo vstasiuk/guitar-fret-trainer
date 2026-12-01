@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["GuitarAudioModule"], "podspecPath": "GuitarAudio.podspec" },
+  "android": { "modules": ["expo.modules.guitaraudio.GuitarAudioModule"] }
+}

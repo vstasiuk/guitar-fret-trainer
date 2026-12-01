@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {
   availablePositions, chromaticNotes, defaults, makeQuestions, matchesFindPosition, naturalNotes, noteColor,
-  noteLabel, positionAt, readSettings, sameStringAndNote, selectNotePosition,
+  noteLabel, positionAt, preferredLanguage, readSettings, sameStringAndNote, selectNotePosition,
 } from '../src/music.ts';
 import { staffPlacement } from '../src/staff.ts';
 
@@ -79,6 +79,9 @@ test('staff exercises distinguish octaves and match every unison in the selected
   assert.deepEqual(positions.filter((position) => matchesFindPosition(target, position, 'find-all', 'staff')), [
     target, positionAt(2, 5), positionAt(3, 9),
   ]);
+  assert.equal(staffPlacement(target.pitch, 'sharp').label, 'E5');
+  assert.equal(staffPlacement(positionAt(2, 5).pitch, 'sharp').label, 'E5');
+  assert.equal(staffPlacement(positionAt(1, 12).pitch, 'sharp').label, 'E6');
   assert.ok(matchesFindPosition(target, positionAt(1, 0), 'find', 'staff'));
   assert.ok(!matchesFindPosition(target, positionAt(2, 5), 'find', 'staff'));
   assert.ok(!matchesFindPosition(target, positionAt(1, 12), 'find', 'staff'));
@@ -90,31 +93,53 @@ test('staff exercises distinguish octaves and match every unison in the selected
   assert.deepEqual(questions.map(({ pitch }) => pitch).sort((a, b) => a - b), uniquePitches);
 });
 
-test('staff placement respects each clef, spelling and ledger lines', () => {
-  assert.equal(staffPlacement(64, 'treble', 'sharp').step, 0);
-  assert.equal(staffPlacement(43, 'bass', 'sharp').step, 0);
-  assert.deepEqual(staffPlacement(60, 'treble', 'sharp').ledgerLines, [-2]);
-  assert.deepEqual(staffPlacement(60, 'bass', 'sharp').ledgerLines, [10]);
-  assert.deepEqual(staffPlacement(61, 'treble', 'sharp'), {
+test('guitar treble staff maps open strings and the twelfth fret to written octaves', () => {
+  const openStrings = [1, 2, 3, 4, 5, 6] as const;
+  const placement = (fret: number) => openStrings.map((string) =>
+    staffPlacement(positionAt(string, fret).pitch, 'sharp'));
+  assert.deepEqual(placement(0).map(({ label, step }) => [label, step]), [
+    ['E5', 7], ['B4', 4], ['G4', 2], ['D4', -1], ['A3', -4], ['E3', -7],
+  ]);
+  assert.deepEqual(placement(12).map(({ label }) => label), ['E6', 'B5', 'G5', 'D5', 'A4', 'E4']);
+  assert.deepEqual(placement(0)[5].ledgerLines, [-2, -4, -6]);
+  assert.deepEqual(placement(12)[0].ledgerLines, [10, 12, 14]);
+});
+
+test('guitar treble staff places enharmonic spellings on their respective lines or spaces', () => {
+  assert.deepEqual(staffPlacement(49, 'sharp'), {
     step: -2, ledgerLines: [-2], accidental: '♯', label: 'C♯4',
   });
-  assert.deepEqual(staffPlacement(61, 'treble', 'flat'), {
+  assert.deepEqual(staffPlacement(49, 'flat'), {
     step: -1, ledgerLines: [], accidental: '♭', label: 'D♭4',
   });
 });
 
 test('settings round-trip and recover from invalid saved values', () => {
   const settings = {
-    ...defaults, mode: 'advanced', notation: 'both', noteDisplay: 'staff', clef: 'bass',
+    ...defaults, language: 'en', mode: 'advanced', notation: 'both', noteDisplay: 'staff', noteSound: false,
     noteColors: true, findMode: 'all', strings: [3], first: 4, last: 12,
   };
   assert.deepEqual(readSettings(JSON.stringify(settings)), settings);
   assert.deepEqual(readSettings(null), defaults);
+  assert.equal(readSettings('{"language":"unsupported"}').language, 'en');
+  assert.equal(readSettings('{"noteColors":true}').noteSound, true);
   assert.deepEqual(readSettings('{"strings":[14],"first":7,"last":2}'), { ...defaults, first: 2, last: 7 });
   assert.equal(readSettings('{"findMode":"unknown"}').findMode, 'string');
   assert.equal(readSettings('{"noteColors":"true"}').noteColors, false);
   assert.equal(readSettings('{"noteDisplay":"text","clef":"unknown"}').noteDisplay, 'letters');
-  assert.equal(readSettings('{"noteDisplay":"text","clef":"unknown"}').clef, 'treble');
+  assert.deepEqual(readSettings(JSON.stringify({ ...settings, clef: 'bass' })), settings);
+});
+
+test('new settings select the first supported device language with English as fallback', () => {
+  assert.equal(preferredLanguage(['pl', 'uk', 'en']), 'uk');
+  assert.equal(preferredLanguage(['en', 'uk']), 'en');
+  assert.equal(preferredLanguage(['pl', null]), 'en');
+  assert.equal(preferredLanguage([]), 'en');
+  assert.equal(readSettings(null, 'uk').language, 'uk');
+  assert.equal(readSettings('{"noteSound":false}', 'uk').language, 'uk');
+  assert.equal(readSettings('{"language":"unsupported"}', 'uk').language, 'uk');
+  assert.equal(readSettings('{"language":"en"}', 'uk').language, 'en');
+  assert.equal(readSettings('{"language":"uk"}', 'en').language, 'uk');
 });
 
 test('note colors distinguish all seven natural notes and leave accidentals neutral', () => {
