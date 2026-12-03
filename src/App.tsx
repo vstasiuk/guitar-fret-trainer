@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BackHandler, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, View } from 'react-native';
+import { BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
 import { expo as appConfig } from '../app.json';
 import { version } from '../package.json';
+import { usePlayUpdates } from './usePlayUpdates';
 import { Fretboard } from './Fretboard';
 import { examples, theoryLessons, theoryTopics } from './theory';
 import type { TheoryTopic } from './theory';
@@ -252,6 +253,7 @@ function Trainer() {
   const [deviceLanguage] = useState(() => preferredLanguage(getLocales().map(({ languageCode }) => languageCode)));
   const [settings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
   const [ready, setReady] = useState(false);
+  const updates = usePlayUpdates(settings.language, ready);
   const [storageError, setStorageError] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const writes = useRef(Promise.resolve());
@@ -501,7 +503,17 @@ function Trainer() {
               </>
             )}
             {page === 'settings' && (
+              <>
                 <PracticeSettings settings={settings} update={updateSettings} />
+                {Platform.OS === 'android' && (
+                  <>
+                    <Button secondary disabled={updates.checking || !ready} onPress={updates.check}>
+                      {updates.checking ? text.checkingUpdates : text.checkUpdates}
+                    </Button>
+                    <Button secondary onPress={updates.openTest}>{text.internalTest}</Button>
+                  </>
+                )}
+              </>
             )}
             {page === 'theory' && <TheoryGuide settings={settings} />}
             {page === 'map' && <FretboardMap settings={settings} />}

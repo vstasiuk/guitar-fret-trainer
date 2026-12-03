@@ -1,4 +1,14 @@
 const uk = {
+  checkUpdates: 'Перевірити оновлення',
+  checkingUpdates: 'Перевіряємо оновлення…',
+  upToDate: 'Google Play не пропонує новішої версії для цього пристрою.',
+  updateAvailable: 'Доступне оновлення',
+  updateMessage: 'Хочеш оновити Guitar Note Quest через Google Play?',
+  later: 'Пізніше',
+  updateNow: 'Оновити',
+  checkError: 'Не вдалося перевірити оновлення. Перевір з’єднання та доступ до Google Play і спробуй ще раз.',
+  storeError: 'Не вдалося відкрити Google Play.',
+  internalTest: 'Внутрішнє тестування в Google Play',
   language: 'Мова застосунку',
   settings: 'Налаштування',
   home: '‹  Головна',
@@ -62,6 +72,16 @@ const uk = {
 };
 
 const en: typeof uk = {
+  checkUpdates: 'Check for updates',
+  checkingUpdates: 'Checking for updates…',
+  upToDate: 'Google Play has no newer version for this device.',
+  updateAvailable: 'Update available',
+  updateMessage: 'Update Guitar Note Quest through Google Play?',
+  later: 'Later',
+  updateNow: 'Update',
+  checkError: 'Could not check for updates. Check your connection and access to Google Play, then try again.',
+  storeError: 'Could not open Google Play.',
+  internalTest: 'Internal testing on Google Play',
   language: 'App language',
   settings: 'Settings',
   home: '‹  Home',
