@@ -13,6 +13,7 @@ const markers = [3, 5, 7, 9, 12];
 type Props = {
   settings: Settings;
   map?: boolean;
+  example?: readonly Position[];
   target?: Position;
   tapped?: Position;
   solution?: Position;
@@ -20,7 +21,7 @@ type Props = {
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, target, tapped, solution, found, onSelect }: Props) {
+export function Fretboard({ settings, map, example, target, tapped, solution, found, onSelect }: Props) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
   const last = map ? 12 : settings.last;
@@ -58,7 +59,8 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
                   target ? samePosition(solution, position) : matchesFindPosition(solution, position, 'find', settings.noteDisplay)
                 ))
               );
-              const showNote = correct || (map && (
+              const exampleNote = example?.some((item) => samePosition(item, position));
+              const showNote = exampleNote || correct || (map && (
                 settings.mode === 'advanced' || naturalNotes.includes(position.note)
               ));
               const label = noteLabel(position.note, notation);
@@ -71,11 +73,11 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
                       styles.dot,
                       highlighted && styles.target,
                       highlighted && !showNote && settings.noteColors && styles.neutralTarget,
-                      selected && !map && !correct && styles.wrong,
+                      selected && !example && !map && !correct && styles.wrong,
                       correct && styles.correct,
                       color && { backgroundColor: color },
                     ]}>
-                      <Text style={[styles.note, ((selected && !map) || correct || color) && styles.lightNote]}>
+                      <Text style={[styles.note, ((selected && !map && !example) || correct || color) && styles.lightNote]}>
                         {showNote ? label : highlighted ? '?' : '×'}
                       </Text>
                     </View>
@@ -83,15 +85,15 @@ export function Fretboard({ settings, map, target, tapped, solution, found, onSe
                 </>
               );
               const cell = [styles.cell, fret === 0 && styles.open, !enabled && styles.inactive,
-                map && selected && styles.mapSelected];
+                (map || exampleNote) && selected && styles.mapSelected];
               const description = text.fretPosition(string.number, fret);
-              if (onSelect && enabled && (!map || showNote)) {
+              if (onSelect && enabled && (!(map || example) || showNote)) {
                 return (
                   <Pressable
                     key={string.number}
                     accessibilityRole="button"
                     accessibilityLabel={showNote ? `${description}, ${label}` : description}
-                    accessibilityState={map ? { selected: Boolean(selected) }
+                    accessibilityState={map || example ? { selected: Boolean(selected) }
                       : found ? { selected: Boolean(correct) } : undefined}
                     style={({ pressed }) => [...cell, pressed && styles.pressed]}
                     onPress={() => onSelect(position)}

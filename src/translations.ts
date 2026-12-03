@@ -2,6 +2,8 @@ const uk = {
   language: 'Мова застосунку',
   settings: 'Налаштування',
   home: '‹  Головна',
+  theory: 'Ноти й підказки для грифа',
+  theoryTap: 'Торкнися позначеної ноти, щоб побачити її на нотному стані. Для дальніх ладів гортай гриф убік.',
   map: 'Карта грифа',
   result: 'Результат',
   exercises: {
@@ -63,6 +65,8 @@ const en: typeof uk = {
   language: 'App language',
   settings: 'Settings',
   home: '‹  Home',
+  theory: 'Notes and fretboard tips',
+  theoryTap: 'Tap a marked note to see it on the staff. Swipe across the fretboard to reach higher frets.',
   map: 'Fretboard map',
   result: 'Results',
   exercises: {

@@ -9,6 +9,8 @@ import type { ReactNode } from 'react';
 import { expo as appConfig } from '../app.json';
 import { version } from '../package.json';
 import { Fretboard } from './Fretboard';
+import { examples, theoryLessons, theoryTopics } from './theory';
+import type { TheoryTopic } from './theory';
 import { StaffNote } from './StaffNote';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
@@ -40,7 +42,7 @@ const emptySearch: NoteSearch = { found: [], hadMistake: false };
 
 type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch; hintOpen?: boolean; retrying?: boolean };
 type Answer = { correct: boolean; selected?: Position };
-type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result';
+type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result' | 'theory';
 
 function Button({ children, onPress, secondary, disabled }: {
   children: ReactNode;
@@ -203,6 +205,48 @@ function FretboardMap({ settings }: { settings: Settings }) {
   );
 }
 
+function TheoryGuide({ settings }: { settings: Settings }) {
+  const [topic, setTopic] = useState<TheoryTopic>('notes');
+  const [selected, setSelected] = useState<Position>();
+  const text = translations[settings.language];
+  const lessons = theoryLessons[settings.language];
+  const positions = examples[topic];
+  const fretsShown = positions.map((position) => position.fret);
+  const spellFlats = topic === 'minor' || topic === 'intervals';
+  const spelling = spellFlats || (settings.notation === 'flat' && settings.mode === 'advanced') ? 'flat' : 'sharp';
+  const placement = selected && staffPlacement(selected.pitch, spelling);
+  return (
+    <>
+      <View style={styles.choices}>
+        {theoryTopics.map((item) => (
+          <Choice key={item} label={lessons[item].title} selected={topic === item} onPress={() => {
+            setTopic(item);
+            setSelected(undefined);
+          }} />
+        ))}
+      </View>
+      <Text style={styles.heading}>{lessons[topic].title}</Text>
+      <Text style={styles.lessonText}>{lessons[topic].body}</Text>
+      <Text style={styles.muted}>{text.theoryTap}</Text>
+      <Fretboard key={topic} settings={{ ...settings, mode: spellFlats ? 'advanced' : settings.mode,
+        notation: spellFlats ? 'flat' : settings.notation, first: Math.min(...fretsShown), last: Math.max(...fretsShown),
+        strings: strings.map((string) => string.number) }} example={positions} tapped={selected}
+        onSelect={(position) => {
+          setSelected(position);
+          playNote(position.pitch, settings.noteSound);
+        }} />
+      {selected && placement && (
+        <View style={styles.noteRow}>
+          <StaffNote placement={placement} label={placement.label} />
+          <Text accessibilityLiveRegion="polite" style={styles.heading}>
+            {placement.label} · {text.fretPosition(selected.string, selected.fret)}
+          </Text>
+        </View>
+      )}
+    </>
+  );
+}
+
 function Trainer() {
   const [page, setPage] = useState<Page>('home');
   const [deviceLanguage] = useState(() => preferredLanguage(getLocales().map(({ languageCode }) => languageCode)));
@@ -231,7 +275,7 @@ function Trainer() {
   }, [page]);
 
   useEffect(() => {
-    if (page !== 'map' && page !== 'quiz') return;
+    if (page !== 'map' && page !== 'quiz' && page !== 'theory') return;
     return () => {
       void guitarAudio?.stop().catch((error) => console.warn('Could not stop guitar audio', error));
     };
@@ -282,6 +326,7 @@ function Trainer() {
   const findExercise = settings.findMode === 'all' ? 'find-all' : 'find';
   const text = translations[settings.language];
   const title = page === 'home' ? appConfig.name
+    : page === 'theory' ? text.theory
     : page === 'map' ? text.map
       : page === 'settings' ? text.settings
         : page === 'result' ? text.result
@@ -450,6 +495,7 @@ function Trainer() {
                 <Button disabled={!playable} onPress={() => start('name')}>{text.exercises.name}</Button>
                 <Button disabled={!playable} onPress={() => start(findExercise)}>{text.exercises[findExercise]}</Button>
                 {ready && !playable && <Text style={styles.incorrect}>{text.emptyRange}</Text>}
+                <Button secondary disabled={!ready} onPress={() => setPage('theory')}>{text.theory}</Button>
                 <Button secondary disabled={!ready} onPress={() => setPage('map')}>{text.map}</Button>
                 <Button secondary disabled={!ready} onPress={() => setPage('settings')}>{text.settings}</Button>
               </>
@@ -457,6 +503,7 @@ function Trainer() {
             {page === 'settings' && (
                 <PracticeSettings settings={settings} update={updateSettings} />
             )}
+            {page === 'theory' && <TheoryGuide settings={settings} />}
             {page === 'map' && <FretboardMap settings={settings} />}
             {page === 'result' && renderSession()}
           </View>
@@ -486,6 +533,7 @@ const styles = StyleSheet.create({
   secondaryText: { color: '#243E31' },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.78 },
+  lessonText: { fontSize: 17, lineHeight: 25, color: '#263F33' },
   heading: { color: '#263F33', fontSize: 18, fontWeight: '800', marginTop: 6 },
   settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, gap: 8 },
   settingLabel: { color: '#263F33', fontSize: 18, fontWeight: '800', flexShrink: 1 },
