@@ -136,6 +136,9 @@ test('new settings select the first supported device language with English as fa
   assert.equal(preferredLanguage(['pl', 'de', 'en']), 'de');
   assert.equal(preferredLanguage(['pl', 'fr', 'de']), 'fr');
   assert.equal(readSettings(null, 'fr').language, 'fr');
+  assert.equal(preferredLanguage(['pl', 'es', 'fr']), 'es');
+  assert.equal(readSettings(null, 'es').language, 'es');
+  assert.equal(readSettings(JSON.stringify({ ...defaults, language: 'es' }), 'fr').language, 'es');
   assert.equal(readSettings(JSON.stringify({ ...defaults, language: 'fr' }), 'de').language, 'fr');
   assert.equal(readSettings(null, 'de').language, 'de');
   assert.equal(readSettings(JSON.stringify({ ...defaults, language: 'de' }), 'uk').language, 'de');

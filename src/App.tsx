@@ -42,6 +42,7 @@ const languages = [
   { value: 'en', label: 'English' },
   { value: 'de', label: 'Deutsch' },
   { value: 'fr', label: 'Français' },
+  { value: 'es', label: 'Español' },
 ] as const;
 const notationChoices = ['sharp', 'flat', 'both'] as const;
 
