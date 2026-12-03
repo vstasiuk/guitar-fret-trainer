@@ -40,6 +40,7 @@ const settingsKey = 'practice-settings.v1';
 const languages = [
   { value: 'uk', label: 'Українська' },
   { value: 'en', label: 'English' },
+  { value: 'de', label: 'Deutsch' },
 ] as const;
 const notationChoices = ['sharp', 'flat', 'both'] as const;
 

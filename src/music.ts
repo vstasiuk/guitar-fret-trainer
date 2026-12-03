@@ -25,7 +25,11 @@ const naturalNoteColors: Partial<Record<number, string>> = {
 
 export type Notation = 'sharp' | 'flat' | 'both';
 export type NoteDisplay = 'letters' | 'staff';
-export type Language = 'uk' | 'en';
+export type Language = 'uk' | 'en' | 'de';
+
+function isLanguage(code: unknown): code is Language {
+  return code === 'uk' || code === 'en' || code === 'de';
+}
 export type Exercise = 'name' | 'find' | 'find-all';
 export type CourseMode = 'basic' | 'advanced';
 export type StringNumber = (typeof strings)[number]['number'];
@@ -139,7 +143,7 @@ export function makeQuestions(
 }
 
 export function preferredLanguage(languageCodes: readonly (string | null)[]): Language {
-  return languageCodes.find((code): code is Language => code === 'uk' || code === 'en') ?? defaults.language;
+  return languageCodes.find(isLanguage) ?? defaults.language;
 }
 
 export function readSettings(raw: string | null, fallbackLanguage = defaults.language): Settings {
@@ -158,7 +162,7 @@ export function readSettings(raw: string | null, fallbackLanguage = defaults.lan
     : defaults.last;
 
   return {
-    language: value.language === 'uk' || value.language === 'en' ? value.language : fallbackLanguage,
+    language: isLanguage(value.language) ? value.language : fallbackLanguage,
     mode: value.mode === 'advanced' ? 'advanced' : 'basic',
     notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
     noteDisplay: value.noteDisplay === 'staff' ? 'staff' : defaults.noteDisplay,
