@@ -1,4 +1,5 @@
 const uk = {
+  rateApp: 'Оцінити застосунок',
   checkUpdates: 'Перевірити оновлення',
   checkingUpdates: 'Перевіряємо оновлення…',
   upToDate: 'Google Play не пропонує новішої версії для цього пристрою.',
@@ -72,6 +73,7 @@ const uk = {
 };
 
 const en: typeof uk = {
+  rateApp: 'Rate the app',
   checkUpdates: 'Check for updates',
   checkingUpdates: 'Checking for updates…',
   upToDate: 'Google Play has no newer version for this device.',

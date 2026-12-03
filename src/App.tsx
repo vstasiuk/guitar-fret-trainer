@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
 import { expo as appConfig } from '../app.json';
 import { version } from '../package.json';
+import { openReviewPage, recordFinishedExercise } from './storeReview';
 import { usePlayUpdates } from './usePlayUpdates';
 import { Fretboard } from './Fretboard';
 import { examples, theoryLessons, theoryTopics } from './theory';
@@ -256,6 +257,16 @@ function Trainer() {
   const updates = usePlayUpdates(settings.language, ready);
   const [storageError, setStorageError] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const currentPage = useRef(page);
+  currentPage.current = page;
+  const recordedSession = useRef<Session | null>(null);
+  const updateDialogBusy = updates.isBusy;
+  useEffect(() => {
+    if (Platform.OS !== 'android' || page !== 'result' || !session || recordedSession.current === session) return;
+    recordedSession.current = session;
+    void recordFinishedExercise(() => currentPage.current === 'result' &&
+      recordedSession.current === session && AppState.currentState === 'active' && !updateDialogBusy());
+  }, [page, session, updateDialogBusy]);
   const writes = useRef(Promise.resolve());
 
   useEffect(() => {
@@ -510,6 +521,9 @@ function Trainer() {
                     <Button secondary disabled={updates.checking || !ready} onPress={updates.check}>
                       {updates.checking ? text.checkingUpdates : text.checkUpdates}
                     </Button>
+                    <Button secondary onPress={() => {
+                      void openReviewPage().catch(() => Alert.alert(text.rateApp, text.storeError));
+                    }}>{text.rateApp}</Button>
                     <Button secondary onPress={updates.openTest}>{text.internalTest}</Button>
                   </>
                 )}
