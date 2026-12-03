@@ -5,7 +5,7 @@
     "orientation": "portrait",
     "android": {
       "package": "app.frettrainer.guitar",
-      "versionCode": 7,
+      "versionCode": 8,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.INTERNET",
