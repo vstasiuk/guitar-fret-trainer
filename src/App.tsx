@@ -12,7 +12,7 @@ import { Fretboard } from './Fretboard';
 import { StaffNote } from './StaffNote';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
-  naturalNotes, noteColor, noteLabel, preferredLanguage, readSettings, selectNotePosition, strings,
+  naturalNotes, noteColor, noteLabel, preferredLanguage, readSettings, samePosition, selectNotePosition, strings,
 } from './music';
 import type { Exercise, NoteSearch, Position, Settings } from './music';
 import { staffPlacement } from './staff';
@@ -38,7 +38,7 @@ const notationChoices = ['sharp', 'flat', 'both'] as const;
 
 const emptySearch: NoteSearch = { found: [], hadMistake: false };
 
-type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch };
+type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch; hintOpen?: boolean; retrying?: boolean };
 type Answer = { correct: boolean; selected?: Position };
 type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result';
 
@@ -263,12 +263,15 @@ function Trainer() {
         const answers = search.found.length === targets.length
           ? [...current.answers, { correct: !search.hadMistake }]
           : current.answers;
-        return { ...current, search, answers };
+        return { ...current, search, answers, hintOpen: false };
       }
       const selected = typeof value === 'number' ? undefined : value;
       const correct = selected ? matchesFindPosition(target, selected, 'find', settings.noteDisplay)
         : value === (usingStaff ? target.pitch : target.note);
-      return { ...current, answers: [...current.answers, { correct, selected }] };
+      if (!correct) {
+        return { ...current, retrying: true, hintOpen: false, search: { ...current.search, mistake: selected } };
+      }
+      return { ...current, answers: [...current.answers, { correct: !current.retrying, selected }] };
     });
   }
 
@@ -315,6 +318,17 @@ function Trainer() {
     const shownNote = usingStaff ? undefined : expected;
     const prompt = findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
       : naming ? text.namePrompt : text.findPrompt(shownNote, target.string);
+    const missed = !feedback && (session.retrying || search.mistake);
+    const hintPosition = findingAll
+      ? playablePositions.find((position) => matchesFindPosition(target, position, 'find-all', settings.noteDisplay)
+        && !search.found.some((found) => samePosition(found, position)))
+      : target;
+    function skip() {
+      const updated = [...answers, { correct: false }];
+      setSession({ exercise, questions, answers: updated, index: Math.min(index + 1, questions.length - 1),
+        search: emptySearch, retrying: false, hintOpen: false });
+      if (index === questions.length - 1) setPage('result');
+    }
     function advance() {
       if (index === questions.length - 1) {
         setPage('result');
@@ -345,15 +359,20 @@ function Trainer() {
         <Fretboard
           settings={settings}
           target={naming ? target : undefined}
-          tapped={findingAll ? search.mistake : feedback?.selected}
+          tapped={feedback?.selected ?? search.mistake}
           solution={feedback && !findingAll ? target : undefined}
           found={findingAll ? search.found : undefined}
           onSelect={!naming && !feedback ? (position) => answer(position, position.pitch) : undefined}
         />
-        {findingAll && search.mistake && (
-          <Text accessibilityLiveRegion="polite" style={[styles.feedback, styles.incorrect]}>
-            {text.wrongPosition}
-          </Text>
+        {missed && hintPosition && (
+          <>
+            <Text style={styles.incorrect}>{naming ? text.tryAgain : text.wrongPosition}</Text>
+            {session.hintOpen ? (
+              <Text style={styles.muted}>{naming ? text.nameHint(strings[target.string - 1].name, target.fret)
+                : text.searchHint(hintPosition.string, strings[hintPosition.string - 1].name)}</Text>
+            ) : <Button secondary onPress={() => setSession({ ...session, hintOpen: true })}>{text.hint}</Button>}
+            {session.retrying && <Button secondary onPress={skip}>{text.skip}</Button>}
+          </>
         )}
         {naming && !feedback && (
           <View style={styles.choices}>
@@ -377,9 +396,9 @@ function Trainer() {
         )}
         {feedback && (
           <>
-            <Text accessibilityLiveRegion="polite" style={[styles.feedback, !findingAll && !feedback.correct && styles.incorrect]}>
+            <Text accessibilityLiveRegion="polite" style={styles.feedback}>
               {findingAll ? text.allFound
-                : feedback.correct ? text.correct(answerLabel) : text.correctAnswer(answerLabel)}
+                : text.correct(answerLabel)}
             </Text>
             {staffTarget && naming && <StaffNote placement={staffTarget} />}
             <Button onPress={advance}>{index === questions.length - 1 ? text.showResults : text.next}</Button>
