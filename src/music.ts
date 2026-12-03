@@ -25,10 +25,10 @@ const naturalNoteColors: Partial<Record<number, string>> = {
 
 export type Notation = 'sharp' | 'flat' | 'both';
 export type NoteDisplay = 'letters' | 'staff';
-export type Language = 'uk' | 'en' | 'de';
+export type Language = 'uk' | 'en' | 'de' | 'fr';
 
 function isLanguage(code: unknown): code is Language {
-  return code === 'uk' || code === 'en' || code === 'de';
+  return code === 'uk' || code === 'en' || code === 'de' || code === 'fr';
 }
 export type Exercise = 'name' | 'find' | 'find-all';
 export type CourseMode = 'basic' | 'advanced';

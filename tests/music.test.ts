@@ -133,7 +133,10 @@ test('settings round-trip and recover from invalid saved values', () => {
 test('new settings select the first supported device language with English as fallback', () => {
   assert.equal(preferredLanguage(['pl', 'uk', 'en']), 'uk');
   assert.equal(preferredLanguage(['en', 'uk']), 'en');
-  assert.equal(preferredLanguage(['fr', 'de', 'en']), 'de');
+  assert.equal(preferredLanguage(['pl', 'de', 'en']), 'de');
+  assert.equal(preferredLanguage(['pl', 'fr', 'de']), 'fr');
+  assert.equal(readSettings(null, 'fr').language, 'fr');
+  assert.equal(readSettings(JSON.stringify({ ...defaults, language: 'fr' }), 'de').language, 'fr');
   assert.equal(readSettings(null, 'de').language, 'de');
   assert.equal(readSettings(JSON.stringify({ ...defaults, language: 'de' }), 'uk').language, 'de');
   assert.equal(preferredLanguage(['pl', null]), 'en');
