@@ -9,6 +9,9 @@ import type { ReactNode } from 'react';
 import { expo as appConfig } from '../app.json';
 import { version } from '../package.json';
 import { openReviewPage, recordFinishedExercise } from './storeReview';
+import { practiceDay, practiceStreak } from './practiceHistory';
+import type { PracticeEntry } from './practiceHistory';
+import { loadPractice, savePractice } from './practiceStorage';
 import { usePlayUpdates } from './usePlayUpdates';
 import { Fretboard } from './Fretboard';
 import { examples, theoryLessons, theoryTopics } from './theory';
@@ -44,7 +47,7 @@ const emptySearch: NoteSearch = { found: [], hadMistake: false };
 
 type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch; hintOpen?: boolean; retrying?: boolean };
 type Answer = { correct: boolean; selected?: Position };
-type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result' | 'theory';
+type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history';
 
 function Button({ children, onPress, secondary, disabled }: {
   children: ReactNode;
@@ -249,6 +252,45 @@ function TheoryGuide({ settings }: { settings: Settings }) {
   );
 }
 
+function PracticeHistory({ language }: { language: Settings['language'] }) {
+  const text = translations[language];
+  const [entries, setEntries] = useState<PracticeEntry[]>();
+  const [error, setError] = useState(false);
+  const [limit, setLimit] = useState(30);
+  const [today, setToday] = useState(() => practiceDay(new Date()));
+  useEffect(() => {
+    let active = true;
+    loadPractice().then(items => { if (active) setEntries(items); })
+      .catch(() => { if (active) setError(true); });
+    const refresh = () => setToday(practiceDay(new Date()));
+    const timer = setInterval(refresh, 60000);
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
+    return () => { active = false; clearInterval(timer); listener.remove(); };
+  }, []);
+  if (error) return <Text style={styles.incorrect}>{text.historyError}</Text>;
+  if (!entries) return <Text style={styles.muted}>{text.historyLoading}</Text>;
+  if (!entries.length) return <Text style={styles.lessonText}>{text.historyEmpty}</Text>;
+  const streak = practiceStreak(entries, today);
+  const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return (
+    <>
+      <View style={styles.summary}>
+        <Text style={styles.summaryTitle}>{text.currentStreak(streak.current)}</Text>
+        <Text style={styles.summaryText}>{text.bestStreak(streak.best)}</Text>
+      </View>
+      <Text style={styles.heading}>{text.finishedCount(entries.length)}</Text>
+      {entries.slice(0, limit).map((entry, index) => (
+        <View key={entry.finishedAt + ':' + index} style={styles.result}>
+          <Text style={styles.muted}>{date.format(entry.day * 86400000)}</Text>
+          <Text style={styles.heading}>{text.exercises[entry.exercise]}</Text>
+          <Text style={styles.lessonText}>{text.firstTry} · {entry.correct}/{entry.total}</Text>
+        </View>
+      ))}
+      {entries.length > limit && <Button secondary onPress={() => setLimit(limit + 30)}>{text.showMore}</Button>}
+    </>
+  );
+}
+
 function Trainer() {
   const [page, setPage] = useState<Page>('home');
   const [deviceLanguage] = useState(() => preferredLanguage(getLocales().map(({ languageCode }) => languageCode)));
@@ -257,6 +299,17 @@ function Trainer() {
   const updates = usePlayUpdates(settings.language, ready);
   const [storageError, setStorageError] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const savedResult = useRef<Session | null>(null);
+  const [historySaveFailed, setHistorySaveFailed] = useState(false);
+  useEffect(() => {
+    if (page !== 'result' || !session || savedResult.current === session) return;
+    savedResult.current = session;
+    const finished = new Date();
+    setHistorySaveFailed(false);
+    void savePractice({ finishedAt: finished.getTime(), day: practiceDay(finished), exercise: session.exercise,
+      correct: session.answers.filter(answer => answer.correct).length, total: session.questions.length })
+      .catch(() => setHistorySaveFailed(true));
+  }, [page, session]);
   const currentPage = useRef(page);
   currentPage.current = page;
   const recordedSession = useRef<Session | null>(null);
@@ -339,6 +392,7 @@ function Trainer() {
   const findExercise = settings.findMode === 'all' ? 'find-all' : 'find';
   const text = translations[settings.language];
   const title = page === 'home' ? appConfig.name
+    : page === 'history' ? text.history
     : page === 'theory' ? text.theory
     : page === 'map' ? text.map
       : page === 'settings' ? text.settings
@@ -356,6 +410,7 @@ function Trainer() {
             <Text style={styles.score}>{questions.length - wrong.length} / {questions.length}</Text>
             <Text style={styles.muted}>{text.firstTry}</Text>
           </View>
+          {historySaveFailed && <Text style={styles.incorrect}>{text.historySaveError}</Text>}
           {wrong.length > 0 && (
             <Button onPress={() => start(exercise, wrong)}>{text.repeatMistakes(wrong.length)}</Button>
           )}
@@ -508,6 +563,7 @@ function Trainer() {
                 <Button disabled={!playable} onPress={() => start('name')}>{text.exercises.name}</Button>
                 <Button disabled={!playable} onPress={() => start(findExercise)}>{text.exercises[findExercise]}</Button>
                 {ready && !playable && <Text style={styles.incorrect}>{text.emptyRange}</Text>}
+                <Button secondary onPress={() => setPage('history')}>{text.history}</Button>
                 <Button secondary disabled={!ready} onPress={() => setPage('theory')}>{text.theory}</Button>
                 <Button secondary disabled={!ready} onPress={() => setPage('map')}>{text.map}</Button>
                 <Button secondary disabled={!ready} onPress={() => setPage('settings')}>{text.settings}</Button>
@@ -529,6 +585,7 @@ function Trainer() {
                 )}
               </>
             )}
+            {page === 'history' && <PracticeHistory language={settings.language} />}
             {page === 'theory' && <TheoryGuide settings={settings} />}
             {page === 'map' && <FretboardMap settings={settings} />}
             {page === 'result' && renderSession()}

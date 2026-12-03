@@ -1,4 +1,13 @@
 const uk = {
+  history: 'Історія занять',
+  currentStreak: (days: number) => `Поточна серія · днів поспіль: ${days}`,
+  bestStreak: (days: number) => `Найдовша серія · днів поспіль: ${days}`,
+  finishedCount: (count: number) => `Завершено тренувань: ${count}`,
+  historyEmpty: 'Заверши перше тренування, щоб побачити тут результат і розпочати серію.',
+  historyLoading: 'Завантажуємо історію…',
+  historyError: 'Не вдалося прочитати історію занять.',
+  historySaveError: 'Не вдалося зберегти це заняття в історії.',
+  showMore: 'Показати ще',
   rateApp: 'Оцінити застосунок',
   checkUpdates: 'Перевірити оновлення',
   checkingUpdates: 'Перевіряємо оновлення…',
@@ -73,6 +82,15 @@ const uk = {
 };
 
 const en: typeof uk = {
+  history: 'Practice history',
+  currentStreak: (days) => `Current streak · ${days} ${days === 1 ? 'day' : 'days'}`,
+  bestStreak: (days) => `Longest streak · ${days} ${days === 1 ? 'day' : 'days'}`,
+  finishedCount: (count) => `Completed sessions: ${count}`,
+  historyEmpty: 'Finish your first exercise to see your result here and start a streak.',
+  historyLoading: 'Loading history…',
+  historyError: 'Could not load your practice history.',
+  historySaveError: 'Could not save this session to your history.',
+  showMore: 'Show more',
   rateApp: 'Rate the app',
   checkUpdates: 'Check for updates',
   checkingUpdates: 'Checking for updates…',
