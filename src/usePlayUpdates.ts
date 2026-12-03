@@ -8,7 +8,6 @@ import { translations } from './translations';
 
 const lastCheckKey = 'google-play:last-check:v1';
 const hour = 60 * 60 * 1000;
-const internalTestUrl = 'https://play.google.com/apps/internaltest/4701267192699094033';
 const storeUrl = 'https://play.google.com/store/apps/details?id=' + app.android.package;
 
 export function usePlayUpdates(language: Language, ready: boolean) {
@@ -96,5 +95,5 @@ export function usePlayUpdates(language: Language, ready: boolean) {
   }, [check, ready]);
 
   const isBusy = useCallback(() => busy.current || showPrompt.current, []);
-  return { checking, isBusy, check: () => check(true), openTest: () => openStore(internalTestUrl) };
+  return { checking, isBusy, check: () => check(true) };
 }

@@ -583,7 +583,6 @@ function Trainer() {
                     <Button secondary onPress={() => {
                       void openReviewPage().catch(() => Alert.alert(text.rateApp, text.storeError));
                     }}>{text.rateApp}</Button>
-                    <Button secondary onPress={updates.openTest}>{text.internalTest}</Button>
                   </>
                 )}
               </>
