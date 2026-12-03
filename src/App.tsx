@@ -339,105 +339,129 @@ function Trainer() {
 
     return (
       <>
-        <View style={styles.progress}>
-          <Text style={styles.muted}>{text.question(index + 1, questions.length)}</Text>
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${100 * ((index + Number(Boolean(feedback))) / questions.length)}%` }]} />
+        <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={styles.scroll}>
+          <View style={styles.content}>
+            <View style={styles.quizHeader}>
+              {homeButton}
+              <Text style={styles.muted}>{text.question(index + 1, questions.length)}</Text>
+            </View>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${100 * ((index + Number(Boolean(feedback))) / questions.length)}%` }]} />
+            </View>
+            <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>
+            {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
+            {((staffTarget && !naming) || findingAll) && (
+              <View style={styles.noteRow}>
+                {staffTarget && !naming && <StaffNote placement={staffTarget} label={staffTarget.label} />}
+                {findingAll && (
+                  <Text accessibilityLiveRegion="polite" style={feedback ? styles.feedback : styles.muted}>
+                    {feedback && '✓ '}{text.found(search.found.length, playablePositions.filter((position) =>
+                      matchesFindPosition(target, position, 'find-all', settings.noteDisplay)).length)}
+                  </Text>
+                )}
+              </View>
+            )}
+            {settings.last - settings.first > 5 && <Text style={styles.muted}>{text.scrollHint}</Text>}
+            <Fretboard
+              settings={settings}
+              target={naming ? target : undefined}
+              tapped={feedback?.selected ?? search.mistake}
+              solution={feedback && !findingAll ? target : undefined}
+              found={findingAll ? search.found : undefined}
+              onSelect={!naming && !feedback ? (position) => answer(position, position.pitch) : undefined}
+            />
+            {naming && !feedback && (
+              <View style={styles.choices}>
+                {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => {
+                  const color = settings.noteColors ? noteColor(note) : undefined;
+                  const pitch = target.pitch - target.note + note;
+                  if (usingStaff) {
+                    const placement = staffPlacement(pitch, spelling);
+                    return (
+                      <Pressable key={note} accessibilityRole="button" accessibilityLabel={placement.label}
+                        style={({ pressed }) => [styles.staffChoice, pressed && styles.pressed]}
+                        onPress={() => answer(pitch, pitch)}>
+                        <StaffNote placement={placement} color={color} />
+                      </Pressable>
+                    );
+                  }
+                  return <Choice key={note} label={noteLabel(note, notation)} selected={false} large
+                    color={color} onPress={() => answer(note, pitch)} />;
+                })}
+              </View>
+            )}
+            {feedback && staffTarget && naming && <StaffNote placement={staffTarget} />}
           </View>
-        </View>
-        <Text style={styles.prompt}>{prompt}</Text>
-        {staffTarget && !naming && (
-          <StaffNote placement={staffTarget} label={staffTarget.label} />
-        )}
-        {findingAll && (
-          <Text accessibilityLiveRegion="polite" style={styles.muted}>
-            {text.found(search.found.length, playablePositions.filter((position) =>
-              matchesFindPosition(target, position, 'find-all', settings.noteDisplay)).length)}
-          </Text>
-        )}
-        {settings.last - settings.first > 5 && <Text style={styles.muted}>{text.scrollHint}</Text>}
-        <Fretboard
-          settings={settings}
-          target={naming ? target : undefined}
-          tapped={feedback?.selected ?? search.mistake}
-          solution={feedback && !findingAll ? target : undefined}
-          found={findingAll ? search.found : undefined}
-          onSelect={!naming && !feedback ? (position) => answer(position, position.pitch) : undefined}
-        />
-        {missed && hintPosition && (
-          <>
-            <Text style={styles.incorrect}>{naming ? text.tryAgain : text.wrongPosition}</Text>
-            {session.hintOpen ? (
-              <Text style={styles.muted}>{naming ? text.nameHint(strings[target.string - 1].name, target.fret)
-                : text.searchHint(hintPosition.string, strings[hintPosition.string - 1].name)}</Text>
-            ) : <Button secondary onPress={() => setSession({ ...session, hintOpen: true })}>{text.hint}</Button>}
-            {session.retrying && <Button secondary onPress={skip}>{text.skip}</Button>}
-          </>
-        )}
-        {naming && !feedback && (
-          <View style={styles.choices}>
-            {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => {
-              const color = settings.noteColors ? noteColor(note) : undefined;
-              const pitch = target.pitch - target.note + note;
-              if (usingStaff) {
-                const placement = staffPlacement(pitch, spelling);
-                return (
-                  <Pressable key={note} accessibilityRole="button" accessibilityLabel={placement.label}
-                    style={({ pressed }) => [styles.staffChoice, pressed && styles.pressed]}
-                    onPress={() => answer(pitch, pitch)}>
-                    <StaffNote placement={placement} color={color} />
-                  </Pressable>
-                );
-              }
-              return <Choice key={note} label={noteLabel(note, notation)} selected={false} large
-                color={color} onPress={() => answer(note, pitch)} />;
-            })}
+        </ScrollView>
+        {(feedback || missed) && (
+          <View style={styles.footer}>
+            <ScrollView bounces={false} contentContainerStyle={styles.footerInset}>
+              <View style={styles.content}>
+                {feedback ? (
+                  <>
+                    {!findingAll && <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(answerLabel)}</Text>}
+                    <Button onPress={advance}>{index === questions.length - 1 ? text.showResults : text.next}</Button>
+                  </>
+                ) : hintPosition && (
+                  <>
+                    <Text accessibilityLiveRegion="polite" style={session.hintOpen ? styles.muted : styles.incorrect}>
+                      {session.hintOpen
+                        ? naming ? text.nameHint(strings[target.string - 1].name, target.fret)
+                          : text.searchHint(hintPosition.string, strings[hintPosition.string - 1].name)
+                        : naming ? text.tryAgain : text.wrongPosition}
+                    </Text>
+                    <View style={styles.actionRow}>
+                      {session.retrying && <Button secondary onPress={skip}>{text.skip}</Button>}
+                      {!session.hintOpen && <View style={styles.hintAction}>
+                        <Button onPress={() => setSession({ ...session, hintOpen: true })}>{text.hint}</Button>
+                      </View>}
+                    </View>
+                  </>
+                )}
+              </View>
+            </ScrollView>
           </View>
-        )}
-        {feedback && (
-          <>
-            <Text accessibilityLiveRegion="polite" style={styles.feedback}>
-              {findingAll ? text.allFound
-                : text.correct(answerLabel)}
-            </Text>
-            {staffTarget && naming && <StaffNote placement={staffTarget} />}
-            <Button onPress={advance}>{index === questions.length - 1 ? text.showResults : text.next}</Button>
-          </>
         )}
       </>
     );
   }
 
+  const homeButton = (
+    <Pressable accessibilityRole="button" onPress={() => setPage('home')} hitSlop={8} style={styles.back}>
+      <Text style={styles.backText}>{text.home}</Text>
+    </Pressable>
+  );
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" />
-      <ScrollView key={page} contentContainerStyle={styles.scroll}>
-        <View style={styles.content}>
-          {page !== 'home' && (
-            <Pressable accessibilityRole="button" onPress={() => setPage('home')} hitSlop={8} style={styles.back}>
-              <Text style={styles.backText}>{text.home}</Text>
-            </Pressable>
-          )}
-          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-          {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
-          {page === 'home' && (
-            <>
-              <View style={styles.summary}>
-                <Text style={styles.summaryTitle}>{text.modes[settings.mode]} · {text.fretRange(settings.first, settings.last)}</Text>
-                <Text style={styles.summaryText}>E–A–D–G–B–E</Text>
-              </View>
-              <Button disabled={!playable} onPress={() => start('name')}>{text.exercises.name}</Button>
-              <Button disabled={!playable} onPress={() => start(findExercise)}>{text.exercises[findExercise]}</Button>
-              {ready && !playable && <Text style={styles.incorrect}>{text.emptyRange}</Text>}
-              <Button secondary disabled={!ready} onPress={() => setPage('map')}>{text.map}</Button>
-              <Button secondary disabled={!ready} onPress={() => setPage('settings')}>{text.settings}</Button>
-            </>
-          )}
-          {page === 'settings' && <PracticeSettings settings={settings} update={updateSettings} />}
-          {page === 'map' && <FretboardMap settings={settings} />}
-          {(page === 'quiz' || page === 'result') && renderSession()}
-        </View>
-      </ScrollView>
+      {page === 'quiz' ? renderSession() : (
+        <ScrollView key={page} contentContainerStyle={styles.scroll}>
+          <View style={styles.content}>
+            {page !== 'home' && homeButton}
+            <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+            {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
+            {page === 'home' && (
+              <>
+                <View style={styles.summary}>
+                  <Text style={styles.summaryTitle}>{text.modes[settings.mode]} · {text.fretRange(settings.first, settings.last)}</Text>
+                  <Text style={styles.summaryText}>E–A–D–G–B–E</Text>
+                </View>
+                <Button disabled={!playable} onPress={() => start('name')}>{text.exercises.name}</Button>
+                <Button disabled={!playable} onPress={() => start(findExercise)}>{text.exercises[findExercise]}</Button>
+                {ready && !playable && <Text style={styles.incorrect}>{text.emptyRange}</Text>}
+                <Button secondary disabled={!ready} onPress={() => setPage('map')}>{text.map}</Button>
+                <Button secondary disabled={!ready} onPress={() => setPage('settings')}>{text.settings}</Button>
+              </>
+            )}
+            {page === 'settings' && (
+                <PracticeSettings settings={settings} update={updateSettings} />
+            )}
+            {page === 'map' && <FretboardMap settings={settings} />}
+            {page === 'result' && renderSession()}
+          </View>
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
@@ -476,7 +500,13 @@ const styles = StyleSheet.create({
   mapNote: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   muted: { color: '#505F53', fontSize: 14 },
   version: { marginTop: 8, textAlign: 'center' },
-  progress: { gap: 8 },
+  quizScroll: { flex: 1 },
+  quizHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  noteRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  footer: { maxHeight: '50%', flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#CBD4C3' },
+  footerInset: { paddingHorizontal: 18, paddingVertical: 8 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  hintAction: { flexGrow: 1 },
   track: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: '#DEDCD0' },
   fill: { height: 7, backgroundColor: '#3E7759' },
   prompt: { color: '#1C3127', fontSize: 22, fontWeight: '800' },

@@ -39,7 +39,7 @@ const uk = {
   findPrompt: (note: string | undefined, string: number) => `Знайди ${note ?? 'цю ноту'} на струні ${string}`,
   findAllPrompt: (note: string | undefined, first: number, last: number) =>
     `Знайди всі позиції ${note ?? 'цієї ноти'} ${first === last ? `на ладу ${first}` : `на ладах ${first}–${last}`}`,
-  question: (current: number, total: number) => `Запитання ${current} з ${total}`,
+  question: (current: number, total: number) => `${current} із ${total}`,
   found: (current: number, total: number) => `Знайдено ${current} з ${total}`,
   scrollHint: 'Гортай гриф убік, щоб побачити інші лади.',
   hint: 'Підказка',
@@ -100,7 +100,7 @@ const en: typeof uk = {
   findPrompt: (note, string) => `Find ${note ?? 'this note'} on string ${string}`,
   findAllPrompt: (note, first, last) =>
     `Find all positions of ${note ?? 'this note'} ${first === last ? `at fret ${first}` : `on frets ${first}–${last}`}`,
-  question: (current, total) => `Question ${current} of ${total}`,
+  question: (current, total) => `${current} of ${total}`,
   found: (current, total) => `Found ${current} of ${total}`,
   scrollHint: 'Swipe across the fretboard to see more frets.',
   hint: 'Hint',
