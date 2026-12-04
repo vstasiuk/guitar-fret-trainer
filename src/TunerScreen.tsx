@@ -13,6 +13,7 @@ type TunerModule = {
   addListener(event: 'onPitch', callback: (event: { frequency: number; level?: number; failed?: boolean }) => void): { remove(): void };
 };
 const tuner = requireOptionalNativeModule<TunerModule>('GuitarTuner');
+const isForeground = () => AppState.currentState === 'active';
 const audio = requireOptionalNativeModule<{play(pitch: number): Promise<void>; stop(): Promise<void>}>('GuitarAudio');
 
 export function TunerScreen({ language }: { language: Language }) {
@@ -29,34 +30,91 @@ export function TunerScreen({ language }: { language: Language }) {
   const mounted = useRef(false);
   const listening = useRef(false);
   const requesting = useRef(false);
+  const starting = useRef(false);
+  const wantsListening = useRef(true);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   const reading = tuningReading(frequency, selected);
   const target = reading?.target ?? tuning.find(s => s.number === selected);
-  const stop = async () => {
+  const stop = async (pause = false) => {
+    if (pause) wantsListening.current = false;
     generation.current++;
     listening.current = false;
     stabilizer.current.reset();
     if (mounted.current) { setActive(false); setFrequency(0); setLevel(null); setBusy(false); }
-    await tuner?.stop().catch(() => {});
-    await audio?.stop().catch(() => {});
+    await Promise.all([tuner?.stop().catch(() => {}), audio?.stop().catch(() => {})]);
+  };
+  const start = async () => {
+    if (!tuner || starting.current || listening.current || !mounted.current ||
+        !isForeground()) return;
+    wantsListening.current = true;
+    starting.current = true;
+    const token = ++generation.current;
+    const isCurrent = () => token === generation.current && mounted.current;
+    setBusy(true); setError(undefined);
+    try {
+      await audio?.stop();
+      if (!isCurrent() || !isForeground()) return;
+      requesting.current = true;
+      const allowed = Platform.OS === 'android'
+        ? await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO) === PermissionsAndroid.RESULTS.GRANTED
+        : await tuner.requestPermission();
+      requesting.current = false;
+      if (!allowed) {
+        if (mounted.current && wantsListening.current) {
+          wantsListening.current = false;
+          setError('denied');
+        }
+        return;
+      }
+      if (!isCurrent()) return;
+      if (!isForeground()) return;
+      lastFrame.current = Date.now();
+      stabilizer.current.reset();
+      await tuner.setTarget(tuning.find(s => s.number === selectedRef.current)?.frequency ?? 0);
+      if (!isCurrent() || !isForeground()) return;
+      listening.current = true;
+      await tuner.start();
+      // If a stop was requested during native startup, it was queued after start.
+      // Do not issue a second stop that could interrupt a newer screen instance.
+      if (isCurrent() && listening.current) setActive(true);
+    } catch {
+      if (isCurrent()) {
+        void stop(true);
+        setError('error');
+      }
+    } finally {
+      requesting.current = false;
+      starting.current = false;
+      if (isCurrent()) setBusy(false);
+      else if (mounted.current && wantsListening.current && isForeground()) {
+        void start();
+      }
+    }
   };
   useEffect(() => {
     mounted.current = true;
     const subscription = tuner?.addListener('onPitch', ({ frequency, level, failed }) => {
       if (!listening.current) return;
-      if (failed) { void stop(); setError('error'); return; }
+      if (failed) { void stop(true); setError('error'); return; }
       lastFrame.current = Date.now();
       setFrequency(stabilizer.current.push(frequency));
       setLevel(typeof level === 'number' && Number.isFinite(level) ? Math.max(0, level) : null);
     });
     const lifecycle = AppState.addEventListener('change', state => {
-      if (state !== 'active' && !requesting.current) void stop();
+      if (state === 'active') {
+        if (wantsListening.current) void start();
+      } else if (state === 'background' || !requesting.current) {
+        void stop();
+      }
     });
     const watchdog = setInterval(() => {
       if (listening.current && Date.now() - lastFrame.current > 2500) {
-        void stop();
+        void stop(true);
         setError('error');
       }
     }, 500);
+    if (wantsListening.current) void start();
     return () => {
       clearInterval(watchdog);
       mounted.current = false;
@@ -68,34 +126,10 @@ export function TunerScreen({ language }: { language: Language }) {
     setFrequency(0);
     void tuner?.setTarget(tuning.find(s => s.number === selected)?.frequency ?? 0).catch(() => {});
   }, [selected]);
-  const start = async () => {
-    if (!tuner) return;
-    const token = ++generation.current;
-    setBusy(true); setError(undefined);
-    try {
-      await audio?.stop();
-      requesting.current = true;
-      const allowed = Platform.OS === 'android'
-        ? await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO) === PermissionsAndroid.RESULTS.GRANTED
-        : await tuner.requestPermission();
-      requesting.current = false;
-      if (token !== generation.current || !mounted.current || AppState.currentState === 'background') return;
-      if (!allowed) { setError('denied'); return; }
-      lastFrame.current = Date.now();
-      listening.current = true;
-      stabilizer.current.reset();
-      await tuner.setTarget(tuning.find(s => s.number === selected)?.frequency ?? 0);
-      if (token !== generation.current || !mounted.current) return;
-      await tuner.start();
-      if (token !== generation.current || !mounted.current) { await tuner.stop(); return; }
-      if (listening.current) setActive(true);
-    } catch { if (mounted.current && token === generation.current) { listening.current = false; setError('error'); } }
-    finally { requesting.current = false; if (mounted.current && token === generation.current) setBusy(false); }
-  };
   const reference = async () => {
     if (!target) return;
-    await stop();
-    if (mounted.current) await audio?.play(target.openPitch).catch(() => setError('error'));
+    await stop(true);
+    if (mounted.current && isForeground()) await audio?.play(target.openPitch).catch(() => setError('error'));
   };
   const offset = Math.max(-50, Math.min(50, reading?.cents ?? 0));
   const accent = reading?.tuned ? '#83E5A8' : '#F1C36E';
@@ -116,7 +150,7 @@ export function TunerScreen({ language }: { language: Language }) {
     <View style={styles.scaleLabels}>{['−50','−25','0','+25','+50'].map(n => <Text key={n} style={styles.muted}>{n}</Text>)}</View>
     <Text style={[styles.status, {color: reading ? accent : '#F4F0DC'}]}>{reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${reading.tuned ? text.tuned : reading.cents < 0 ? text.low : text.high}` : text.waiting}</Text>
     <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected]}><Text style={styles.muted}>{s.number}</Text><Text style={styles.label}>{s.name}{s.octave}</Text></Pressable>)}</View>
-    <Pressable disabled={!tuner || busy} accessibilityRole="button" onPress={() => void (active ? stop() : start())} style={[styles.action, (!tuner || busy) && {opacity: 0.5}]}><Text style={styles.label}>{active ? text.stop : text.start}</Text></Pressable>
+    <Pressable disabled={!tuner || busy} accessibilityRole="button" onPress={() => void (active ? stop(true) : start())} style={[styles.action, (!tuner || busy) && {opacity: 0.5}]}><Text style={styles.label}>{active ? text.stop : text.start}</Text></Pressable>
     <Pressable disabled={!target || !audio || busy} accessibilityRole="button" onPress={() => void reference()} style={[styles.choice, (!target || !audio || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
     {active && <View style={{gap: 6}}>
       <Text style={styles.muted}>{text.signal} · {level === null ? '—' : `${Math.round(db)} dBFS`}</Text>
