@@ -5,3 +5,7 @@ ios/
 dist/
 *.apk
 .DS_Store
+*.aab
+*.jks
+*.keystore
+*.p12

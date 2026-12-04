@@ -63,3 +63,15 @@ APK з вбудованим JavaScript з'явиться в `android/app/build/o
 
 Якщо Gradle Sync не знаходить Node.js (`Exec failed, error: 2`), повністю закрий Android Studio (Cmd+Q), а потім із кореня проєкту виконай `pnpm android:studio`.
 Скрипт запускає IDE з PATH поточного термінала і відкриває Android-проєкт. Це також охоплює виклики Node у плагінах Expo та React Native, а не лише в app/build.gradle.
+
+## AAB для Google Play
+
+З кореня проєкту виконай `pnpm build:aab`. За замовчуванням скрипт використовує
+`~/Documents/key/GuitarNoteQ.jks` (інший шлях можна задати змінною GNQ_KEYSTORE).
+Введи alias і паролі інтерактивно; паролі не записуються у файли або аргументи команд.
+Скрипт перевіряє SHA1 ключа перед збіркою і сертифікат готового AAB після неї.
+Результат: `android/app/build/outputs/bundle/release/app-release.aab`.
+
+Для локального тестування використовуй `pnpm build:apk` (Debug-підпис, не для Google Play).
+Не завантажуй AAB, створений звичайним `./gradlew :app:bundleRelease` без release-ключа.
+`pnpm android:prepare` відновлює конфігурацію підпису після Expo prebuild.
