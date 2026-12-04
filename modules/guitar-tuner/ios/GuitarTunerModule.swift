@@ -38,9 +38,10 @@ public final class GuitarTunerModule: Module {
             let frame = Array(accumulator.pending.prefix(4096))
             accumulator.pending.removeFirst(4096)
             let pitch = detectPitch(frame, rate: format.sampleRate)
+            let level = signalLevel(frame)
             DispatchQueue.main.async { [weak self, weak engine] in
               guard let self, let engine, self.engine === engine else { return }
-              self.sendEvent("onPitch", ["frequency": pitch])
+              self.sendEvent("onPitch", ["frequency": pitch, "level": level])
             }
           }
         }
@@ -63,8 +64,13 @@ public final class GuitarTunerModule: Module {
   }
 }
 
+func signalLevel(_ samples: [Float]) -> Double {
+  let mean = samples.reduce(0.0) { $0 + Double($1) } / Double(samples.count)
+  return sqrt(samples.reduce(0.0) { $0 + pow(Double($1) - mean, 2) } / Double(samples.count))
+}
+
 func detectPitch(_ samples: [Float], rate: Double) -> Double {
-  guard sqrt(samples.reduce(0.0) { $0 + Double($1 * $1) } / Double(samples.count)) >= 0.008 else { return 0 }
+  guard signalLevel(samples) >= 0.0005 else { return 0 }
   let minLag = Int(rate / 450)
   let maxLag = Int(rate / 55)
   let window = samples.count - maxLag
@@ -82,7 +88,7 @@ func detectPitch(_ samples: [Float], rate: Double) -> Double {
   }
   var lag = minLag
   while lag < maxLag {
-    if curve[lag] < 0.15 {
+    if curve[lag] < 0.25 {
       while lag < maxLag && curve[lag + 1] < curve[lag] { lag += 1 }
       guard lag < maxLag else { return 0 }
       let a = curve[lag - 1], b = curve[lag], c = curve[lag + 1]
