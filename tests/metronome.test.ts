@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beatsInBar, initialMetronome, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from '../src/metronome.ts';
+import { beatsInBar, exerciseSettings, initialMetronome, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from '../src/metronome.ts';
 
 test('tempo range and defaults', () => {
   assert.equal(tempo(10), 30);
@@ -25,4 +25,15 @@ test('tap tempo averages recent valid intervals', () => {
 test('exercise patterns match four beats and subdivision', () => {
   for (const p of rhythmPresets) assert.equal(p.pattern.length,4*p.subdivision);
   assert.deepEqual(rhythmPresets[2].nextPattern,['Em','—','—','—']);
+});
+
+test('exercise tempo can change without losing the rhythm or accent', () => {
+  const base = normalizeMetronome({bpm:100,meter:'6/8',subdivision:3,accent:false});
+  for (const [index, preset] of rhythmPresets.entries()) {
+    const applied = exerciseSettings(base,index);
+    assert.deepEqual(applied,{bpm:preset.bpm,meter:'4/4',subdivision:preset.subdivision,accent:false});
+    assert.deepEqual(exerciseSettings(applied,index,85),{...applied,bpm:85});
+    assert.equal(exerciseSettings(applied,index,10).bpm,30);
+    assert.equal(exerciseSettings(applied,index,300).bpm,240);
+  }
 });

@@ -23,3 +23,9 @@ export const rhythmPresets = [
   { id: 'chords', bpm: 50, subdivision: 1, pattern: ['Am','—','—','—'], nextPattern: ['Em','—','—','—'] },
   { id: 'strum', bpm: 70, subdivision: 2, pattern: ['↓','—','↓','↑','—','↑','↓','↑'] },
 ] as const;
+
+export function exerciseSettings(settings: MetronomeSettings, index: number, bpm?: number): MetronomeSettings {
+  const preset = rhythmPresets[index];
+  if (!preset) throw new RangeError('Unknown rhythm exercise');
+  return normalizeMetronome({...settings, bpm: bpm ?? preset.bpm, meter:'4/4', subdivision:preset.subdivision});
+}

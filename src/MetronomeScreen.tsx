@@ -3,7 +3,7 @@ import { requireOptionalNativeModule } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { Language } from './music';
-import { beatsInBar, initialMetronome, meters, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
+import { beatsInBar, exerciseSettings, initialMetronome, meters, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
 import type { MetronomeSettings, Subdivision } from './metronome';
 import { metronomeTranslations } from './metronomeTranslations';
 
@@ -26,6 +26,7 @@ export function MetronomeScreen({language}: {language: Language}) {
   const [ready, setReady] = useState(false);
   const [practice, setPractice] = useState(false);
   const [exercise, setExercise] = useState<number>();
+  const [exerciseTempos, setExerciseTempos] = useState<Record<number, number>>({});
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -34,11 +35,19 @@ export function MetronomeScreen({language}: {language: Language}) {
   const generation = useRef(0);
   const active = useRef(false);
   const taps = useRef<number[]>([]);
+  const pending = useRef(false);
+  const operations = useRef<Promise<void>>(Promise.resolve());
+  const enqueue = (operation: () => Promise<void>) => {
+    const result = operations.current.then(operation);
+    operations.current = result.catch(() => {});
+    return result;
+  };
   const stop = async () => {
     generation.current++;
     active.current = false;
+    pending.current = false;
     if (mounted.current) { setPlaying(false); setBusy(false); setBeat({beat:-1, subdivision:-1, bar:0}); }
-    await native?.stop().catch(() => {});
+    await enqueue(async () => { await native?.stop(); }).catch(() => {});
   };
 
   useEffect(() => {
@@ -54,20 +63,30 @@ export function MetronomeScreen({language}: {language: Language}) {
 
   const locked = !ready || playing || busy;
   const change = (next: Partial<MetronomeSettings>) => {
-    if (locked) return;
+    if (locked || pending.current) return;
+    if (next.bpm !== undefined && exercise !== undefined) {
+      setExerciseTempo(exercise, next.bpm);
+      return;
+    }
     setExercise(undefined);
     setSettings(value => normalizeMetronome({...value, ...next}));
   };
-  const start = async (next: MetronomeSettings = settings) => {
-    if (!native || locked || active.current) return;
+  const start = async (next: MetronomeSettings = settings, restart = false) => {
+    if (!native || !ready || pending.current || (!restart && active.current)) return;
     const token = ++generation.current;
-    setBusy(true); setError(false); active.current = true;
+    pending.current = true;
+    setBusy(true); setError(false); active.current = false;
+    setPlaying(false); setBeat({beat:-1, subdivision:-1, bar:0});
     try {
-      await native.start(next.bpm, beatsInBar(next.meter), next.subdivision, next.accent);
-      if (token !== generation.current || !mounted.current) { await native.stop(); return; }
+      await enqueue(async () => {
+        if (token !== generation.current || !mounted.current) return;
+        active.current = true;
+        await native.start(next.bpm, beatsInBar(next.meter), next.subdivision, next.accent);
+      });
+      if (token !== generation.current || !mounted.current) return;
       setPlaying(true);
     } catch { if (mounted.current && token === generation.current) { active.current = false; setError(true); } }
-    finally { if (mounted.current && token === generation.current) setBusy(false); }
+    finally { if (mounted.current && token === generation.current) { pending.current = false; setBusy(false); } }
   };
   const tap = () => {
     const now = Date.now();
@@ -76,13 +95,23 @@ export function MetronomeScreen({language}: {language: Language}) {
     const value = tappedTempo(taps.current);
     if (value !== null) change({bpm:value});
   };
+  const setExerciseTempo = (index: number, value: number) => {
+    if (!ready || busy || pending.current) return;
+    const bpm = tempo(value);
+    if (bpm === (exerciseTempos[index] ?? rhythmPresets[index].bpm) && (exercise !== index || bpm === settings.bpm)) return;
+    setExerciseTempos(old => ({...old, [index]:bpm}));
+    if (exercise === index) {
+      const next = exerciseSettings(settings, index, bpm);
+      setSettings(next);
+      if (active.current) void start(next, true);
+    }
+  };
   const apply = (index: number) => {
-    if (locked) return;
-    const preset = rhythmPresets[index];
-    const next = normalizeMetronome({...settings, bpm:preset.bpm, meter:'4/4', subdivision:preset.subdivision});
+    if (!ready || busy || pending.current || !native) return;
+    const next = exerciseSettings(settings, index, exerciseTempos[index]);
     setSettings(next);
     setExercise(index);
-    void start(next);
+    void start(next, active.current);
   };
   const preset = exercise === undefined ? undefined : rhythmPresets[exercise];
   const pattern = preset && ('nextPattern' in preset && beat.bar % 2 === 1 ? preset.nextPattern : preset.pattern);
@@ -133,11 +162,18 @@ export function MetronomeScreen({language}: {language: Language}) {
     {practice && <>
       <Text style={styles.label}>{t.choose}</Text>
       {rhythmPresets.map((item,i)=><View key={item.id} style={styles.exercise}>
-        <Text style={styles.label}>{t.exercises[i][0]} · {item.bpm} BPM</Text>
+        <Text style={styles.label}>{t.exercises[i][0]} · {exerciseTempos[i] ?? item.bpm} BPM</Text>
         <Text style={styles.muted}>{t.exercises[i][1]}</Text>
+        <Text style={styles.muted}>{t.speed}</Text>
+        <View style={styles.row}>
+          <Button label="−5" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)<=30} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-5)}/>
+          <Button label="−1" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)<=30} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-1)}/>
+          <Button label="+1" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)>=240} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+1)}/>
+          <Button label="+5" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)>=240} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+5)}/>
+        </View>
         <View style={styles.row}>{item.pattern.map((stroke,j)=><View key={j} style={[styles.stroke, exercise===i && playing && beat.beat*settings.subdivision+beat.subdivision===j && styles.selected]}><Text style={styles.muted}>{j%item.subdivision===0?Math.floor(j/item.subdivision)+1:'+'}</Text><Text style={styles.buttonText}>{exercise===i && pattern?pattern[j]:stroke}</Text></View>)}</View>
         {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
-        <Button label={t.apply} selected={exercise===i} disabled={locked || !native} onPress={()=>apply(i)}/>
+        <Button label={t.apply} selected={exercise===i} disabled={!ready || busy || !native} onPress={()=>apply(i)}/>
       </View>)}
       <Text style={styles.muted}>{t.count}</Text>
     </>}
