@@ -1,4 +1,5 @@
 import AVFoundation
+import Accelerate
 import ExpoModulesCore
 
 public final class GuitarTunerModule: Module {
@@ -32,15 +33,19 @@ public final class GuitarTunerModule: Module {
         self.stop()
         throw NSError(domain: "GuitarTuner", code: 2)
       }
+      // Keep the observation duration consistent across microphone routes.
+      let windowSize = Int((format.sampleRate * 0.18).rounded())
+      let hopSize = Int((format.sampleRate * 0.045).rounded())
       let accumulator = PitchAccumulator()
-      input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self, weak engine] buffer, _ in
+      input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(hopSize), format: format) { [weak self, weak engine] buffer, _ in
         guard let samples = buffer.floatChannelData?[0] else { return }
         let copy = Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
         self?.processing.async {
           accumulator.pending.append(contentsOf: copy)
-          while accumulator.pending.count >= 8192 {
-            let frame = Array(accumulator.pending.prefix(8192))
-            accumulator.pending.removeFirst(2048)
+          if accumulator.pending.count >= windowSize {
+            // Analyze the most recent samples once per callback; never publish a burst of old readings.
+            let frame = Array(accumulator.pending.suffix(windowSize))
+            accumulator.pending = Array(frame.suffix(windowSize - hopSize))
             let pitch = detectPitch(frame, rate: format.sampleRate, targetHz: self?.targetHz ?? 0)
             let level = signalLevel(frame)
             DispatchQueue.main.async { [weak self, weak engine] in
@@ -75,7 +80,7 @@ func signalLevel(_ samples: [Float]) -> Double {
 
 func detectPitch(_ samples: [Float], rate: Double, targetHz: Double = 0) -> Double {
   guard signalLevel(samples) >= 0.0005 else { return 0 }
-  if rate >= 40000 && samples.count >= 8192 {
+  if rate >= 40000 && samples.count >= 2 {
     let reduced = stride(from: 0, to: samples.count - 1, by: 2).map { (samples[$0] + samples[$0 + 1]) / 2 }
     return detectPitch(reduced, rate: rate / 2, targetHz: targetHz)
   }
@@ -85,30 +90,40 @@ func detectPitch(_ samples: [Float], rate: Double, targetHz: Double = 0) -> Doub
   guard minLag > 0, window > 0 else { return 0 }
   var curve = Array(repeating: 0.0, count: maxLag + 1)
   var sum = 0.0
-  for lag in 1...maxLag {
-    var diff = 0.0
-    for i in 0..<window {
-      let delta = samples[i] - samples[i + lag]
-      diff += Double(delta * delta)
+  samples.withUnsafeBufferPointer { buffer in
+    guard let base = buffer.baseAddress else { return }
+    for lag in 1...maxLag {
+      var squaredDistance: Float = 0
+      vDSP_distancesq(base, 1, base.advanced(by: lag), 1, &squaredDistance, vDSP_Length(window))
+      let diff = Double(squaredDistance)
+      sum += diff
+      curve[lag] = sum > 0 ? diff * Double(lag) / sum : 1
     }
-    sum += diff
-    curve[lag] = sum > 0 ? diff * Double(lag) / sum : 1
   }
   let candidates = (minLag..<maxLag).filter { curve[$0] < 0.25 && curve[$0] <= curve[$0 - 1] && curve[$0] < curve[$0 + 1] }
   guard let first = candidates.first else { return 0 }
-  func spectralPower(_ lag: Int) -> Double {
-    let omega = 2 * Double.pi / Double(lag)
+  let weighted = samples.enumerated().map { i, sample in
+    Double(sample) * (0.5 - 0.5 * cos(2 * Double.pi * Double(i) / Double(samples.count - 1)))
+  }
+  func spectralPower(_ lag: Int, harmonic: Int = 1) -> Double {
+    let omega = 2 * Double.pi * Double(harmonic) / Double(lag)
     var real = 0.0, imag = 0.0
-    for i in samples.indices {
-      let weight = 0.5 - 0.5 * cos(2 * Double.pi * Double(i) / Double(samples.count - 1))
-      let value = Double(samples[i]) * weight
-      real += value * cos(omega * Double(i))
-      imag += value * sin(omega * Double(i))
+    for i in weighted.indices {
+      real += weighted[i] * cos(omega * Double(i))
+      imag += weighted[i] * sin(omega * Double(i))
     }
     return real * real + imag * imag
   }
   let firstPower = spectralPower(first)
-  func hasFundamental(_ candidate: Int) -> Bool { spectralPower(candidate) >= firstPower * 0.0036 }
+  func hasFundamental(_ candidate: Int) -> Bool {
+    if spectralPower(candidate) >= firstPower * 0.0036 { return true }
+    // A weak fundamental can still be established by consecutive harmonics.
+    // In particular, the third harmonic distinguishes a low string from its second harmonic.
+    let multiple = Int((Double(candidate) / Double(first)).rounded())
+    guard multiple >= 2, multiple <= 4 else { return false }
+    let adjacent = multiple + 1
+    return spectralPower(candidate, harmonic: adjacent) >= firstPower * 0.01
+  }
   var lag = first
   for candidate in candidates.dropFirst() {
     let ratio = Double(candidate) / Double(first)
