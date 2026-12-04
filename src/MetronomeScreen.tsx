@@ -100,7 +100,13 @@ export function MetronomeScreen({language}: {language: Language}) {
       <Button label="+5" disabled={locked} onPress={()=>change({bpm:tempo(settings.bpm+5)})}/>
     </View>
     <View style={styles.row}>{[40,60,80,100,120].map(bpm=><Button key={bpm} label={String(bpm)} selected={settings.bpm===bpm} disabled={locked} onPress={()=>change({bpm})}/>)}</View>
-    <Button label={t.tap} disabled={locked} onPress={tap}/>
+    <Pressable accessibilityRole="button" accessibilityLabel={t.tap} accessibilityHint={t.tapHint}
+      accessibilityState={{disabled:locked}} disabled={locked} onPress={tap}
+      style={({pressed})=>[styles.tapArea, pressed && styles.tapPressed, locked && styles.disabled]}>
+      <View style={styles.tapIcon}><Text style={styles.tapIconText}>◎</Text></View>
+      <Text style={styles.tapTitle}>{t.tap}</Text>
+      <Text style={styles.tapHint}>{t.tapHint}</Text>
+    </Pressable>
     <Text style={styles.label}>{t.meter}</Text>
     <View style={styles.row}>{meters.map(meter=><Button key={meter} label={meter} selected={settings.meter===meter} disabled={locked} onPress={()=>change({meter,subdivision:meter==='6/8'?3:settings.subdivision})}/>)}</View>
     <Text style={styles.muted}>{t.meters[meters.indexOf(settings.meter)]}</Text>
@@ -134,6 +140,12 @@ const styles = StyleSheet.create({
   panel:{backgroundColor:'#102E25',borderRadius:20,padding:16,gap:12},
   row:{flexDirection:'row',gap:6,alignItems:'stretch'},
   button:{flexGrow:1,flexBasis:0,minHeight:46,padding:6,borderRadius:10,backgroundColor:'#24463A',justifyContent:'center',alignItems:'center'},
+  tapArea:{minHeight:144,borderWidth:2,borderStyle:'dashed',borderColor:'#79A98D',borderRadius:16,backgroundColor:'#24463A',alignItems:'center',justifyContent:'center',padding:12,gap:6},
+  tapPressed:{backgroundColor:'#327D5B',borderColor:'#E5BC7D'},
+  tapIcon:{width:40,height:40,alignItems:'center',justifyContent:'center'},
+  tapIconText:{color:'#E5BC7D',fontSize:34,lineHeight:40},
+  tapTitle:{color:'#F5F0DA',fontSize:19,fontWeight:'700',textAlign:'center'},
+  tapHint:{color:'#C0D3C5',fontSize:14,textAlign:'center'},
   selected:{backgroundColor:'#327D5B'},disabled:{opacity:0.6},
   buttonText:{color:'#F5F0DA',fontSize:15,fontWeight:'700',textAlign:'center'},
   label:{color:'#F5F0DA',fontSize:17,fontWeight:'700'},
