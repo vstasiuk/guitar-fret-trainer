@@ -53,7 +53,7 @@ public final class MetronomeModule: Module {
         if index != last {
           last = index
           let tick = Int(index % Int64(ticks))
-          self.sendEvent("onBeat", ["beat": tick / subdivision, "subdivision": tick % subdivision])
+          self.sendEvent("onBeat", ["beat": tick / subdivision, "subdivision": tick % subdivision, "bar": Int(index / Int64(ticks))])
         }
       }
     }.runOnQueue(.main)

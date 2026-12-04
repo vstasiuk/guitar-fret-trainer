@@ -55,7 +55,7 @@ class MetronomeModule : Module() {
             if (index != last) {
               last = index
               val tick = (index % ticks).toInt()
-              sendEvent("onBeat", mapOf("beat" to tick / subdivision, "subdivision" to tick % subdivision))
+              sendEvent("onBeat", mapOf("beat" to tick / subdivision, "subdivision" to tick % subdivision, "bar" to (index / ticks).toInt()))
             }
             main.postDelayed(this, 12)
           }
