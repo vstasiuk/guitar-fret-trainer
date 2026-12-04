@@ -15,9 +15,9 @@ const native = requireOptionalNativeModule<{
 }>('Metronome');
 const key = 'metronome-settings.v1';
 
-function Button({ label, selected, disabled, onPress }: {label: string; selected?: boolean; disabled?: boolean; onPress(): void}) {
+function Button({ label, selected, disabled, stopping, onPress }: {label: string; selected?: boolean; disabled?: boolean; stopping?: boolean; onPress(): void}) {
   return <Pressable accessibilityRole="button" accessibilityState={{selected, disabled}} disabled={disabled} onPress={onPress}
-    style={[styles.button, selected && styles.selected, disabled && styles.disabled]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
+    style={[styles.button, selected && styles.selected, stopping && styles.stopButton, disabled && styles.disabled]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
 }
 
 export function MetronomeScreen({language}: {language: Language}) {
@@ -173,7 +173,7 @@ export function MetronomeScreen({language}: {language: Language}) {
         </View>
         <View style={styles.row}>{item.pattern.map((stroke,j)=><View key={j} style={[styles.stroke, exercise===i && playing && beat.beat*settings.subdivision+beat.subdivision===j && styles.selected]}><Text style={styles.muted}>{j%item.subdivision===0?Math.floor(j/item.subdivision)+1:'+'}</Text><Text style={styles.buttonText}>{exercise===i && pattern?pattern[j]:stroke}</Text></View>)}</View>
         {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
-        <Button label={t.apply} selected={exercise===i} disabled={!ready || busy || !native} onPress={()=>apply(i)}/>
+        <Button label={exercise===i && playing ? t.stop : t.apply} selected={exercise===i} stopping={exercise===i && playing} disabled={!ready || busy || !native} onPress={()=>{ if (exercise===i && playing) void stop(); else apply(i); }}/>
       </View>)}
       <Text style={styles.muted}>{t.count}</Text>
     </>}
