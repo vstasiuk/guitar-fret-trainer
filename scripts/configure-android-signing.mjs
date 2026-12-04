@@ -20,6 +20,6 @@ if (!source.includes('// Guitar Note Quest upload signing')) {
         }`);
   const index = source.indexOf('        release {');
   source = source.slice(0, index) + source.slice(index).replace(release,
-    "            signingConfig System.getenv('GNQ_KEYSTORE') ? signingConfigs.upload : signingConfigs.debug");
+    "            signingConfig = System.getenv('GNQ_KEYSTORE') ? signingConfigs.upload : signingConfigs.debug");
   writeFileSync(path, source);
 }
