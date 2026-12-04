@@ -23,6 +23,8 @@ import {
 } from './music';
 import type { Exercise, NoteSearch, Position, Settings } from './music';
 import { staffPlacement } from './staff';
+import { TunerScreen } from './TunerScreen';
+import { tunerTranslations } from './tunerTranslations';
 import { translations } from './translations';
 
 const guitarAudio = requireOptionalNativeModule<{
@@ -50,7 +52,7 @@ const emptySearch: NoteSearch = { found: [], hadMistake: false };
 
 type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch; hintOpen?: boolean; retrying?: boolean };
 type Answer = { correct: boolean; selected?: Position };
-type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history';
+type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner';
 
 function Button({ children, onPress, secondary, disabled }: {
   children: ReactNode;
@@ -395,6 +397,7 @@ function Trainer() {
   const findExercise = settings.findMode === 'all' ? 'find-all' : 'find';
   const text = translations[settings.language];
   const title = page === 'home' ? appConfig.name
+    : page === 'tuner' ? tunerTranslations[settings.language].title
     : page === 'history' ? text.history
     : page === 'theory' ? text.theory
     : page === 'map' ? text.map
@@ -566,6 +569,7 @@ function Trainer() {
                 <Button disabled={!playable} onPress={() => start('name')}>{text.exercises.name}</Button>
                 <Button disabled={!playable} onPress={() => start(findExercise)}>{text.exercises[findExercise]}</Button>
                 {ready && !playable && <Text style={styles.incorrect}>{text.emptyRange}</Text>}
+                <Button secondary onPress={() => setPage('tuner')}>{tunerTranslations[settings.language].title}</Button>
                 <Button secondary onPress={() => setPage('history')}>{text.history}</Button>
                 <Button secondary disabled={!ready} onPress={() => setPage('theory')}>{text.theory}</Button>
                 <Button secondary disabled={!ready} onPress={() => setPage('map')}>{text.map}</Button>
@@ -587,6 +591,7 @@ function Trainer() {
                 )}
               </>
             )}
+            {page === 'tuner' && <TunerScreen language={settings.language} />}
             {page === 'history' && <PracticeHistory language={settings.language} />}
             {page === 'theory' && <TheoryGuide settings={settings} />}
             {page === 'map' && <FretboardMap settings={settings} />}
