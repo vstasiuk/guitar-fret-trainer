@@ -20,7 +20,7 @@
     },
     "ios": {
       "bundleIdentifier": "app.frettrainer.guitar",
-      "buildNumber": "11",
+      "buildNumber": "12",
       "supportsTablet": true,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Guitar Note Quest uses the microphone to tune your guitar. Audio is processed locally and is not recorded or transmitted."
