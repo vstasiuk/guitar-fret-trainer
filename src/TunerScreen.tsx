@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { AppState, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
-import { PitchStabilizer, TUNED_TOLERANCE_CENTS, tuning, tuningReading } from './tuner';
+import { PitchStabilizer, TuningProgress, TUNED_TOLERANCE_CENTS, tuning, tuningReading } from './tuner';
 import { tunerTranslations } from './tunerTranslations';
 
 type TunerModule = {
@@ -23,6 +23,8 @@ export function TunerScreen({ language }: { language: Language }) {
   const [level, setLevel] = useState<number | null>(null);
   const lastFrame = useRef(0);
   const stabilizer = useRef(new PitchStabilizer());
+  const progress = useRef(new TuningProgress());
+  const [confirmed, setConfirmed] = useState<number[]>([]);
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'denied'|'error'>();
@@ -41,6 +43,7 @@ export function TunerScreen({ language }: { language: Language }) {
     generation.current++;
     listening.current = false;
     stabilizer.current.reset();
+    progress.current.resetCandidate();
     if (mounted.current) { setActive(false); setFrequency(0); setLevel(null); setBusy(false); }
     await Promise.all([tuner?.stop().catch(() => {}), audio?.stop().catch(() => {})]);
   };
@@ -71,6 +74,7 @@ export function TunerScreen({ language }: { language: Language }) {
       if (!isForeground()) return;
       lastFrame.current = Date.now();
       stabilizer.current.reset();
+      progress.current.resetCandidate();
       await tuner.setTarget(tuning.find(s => s.number === selectedRef.current)?.frequency ?? 0);
       if (!isCurrent() || !isForeground()) return;
       listening.current = true;
@@ -98,7 +102,10 @@ export function TunerScreen({ language }: { language: Language }) {
       if (!listening.current) return;
       if (failed) { void stop(true); setError('error'); return; }
       lastFrame.current = Date.now();
-      setFrequency(stabilizer.current.push(frequency));
+      const stabilized = stabilizer.current.push(frequency);
+      setFrequency(stabilized);
+      const updated = progress.current.push(frequency, stabilized, selectedRef.current, lastFrame.current);
+      if (updated) setConfirmed(updated);
       setLevel(typeof level === 'number' && Number.isFinite(level) ? Math.max(0, level) : null);
     });
     const lifecycle = AppState.addEventListener('change', state => {
@@ -123,6 +130,7 @@ export function TunerScreen({ language }: { language: Language }) {
   }, []);
   useEffect(() => {
     stabilizer.current.reset();
+    progress.current.resetCandidate();
     setFrequency(0);
     void tuner?.setTarget(tuning.find(s => s.number === selected)?.frequency ?? 0).catch(() => {});
   }, [selected]);
@@ -149,7 +157,8 @@ export function TunerScreen({ language }: { language: Language }) {
     </View>
     <View style={styles.scaleLabels}>{['−50','−25','0','+25','+50'].map(n => <Text key={n} style={styles.muted}>{n}</Text>)}</View>
     <Text style={[styles.status, {color: reading ? accent : '#F4F0DC'}]}>{reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${reading.tuned ? text.tuned : reading.cents < 0 ? text.low : text.high}` : text.waiting}</Text>
-    <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected]}><Text style={styles.muted}>{s.number}</Text><Text style={styles.label}>{s.name}{s.octave}</Text></Pressable>)}</View>
+    <View style={styles.progressRow}><Text accessibilityLiveRegion="polite" style={[styles.muted, confirmed.length === tuning.length && styles.confirmedText]}>{confirmed.length === tuning.length ? text.allTuned : text.tunedProgress + ` ${confirmed.length}/${tuning.length}`}</Text><Pressable accessibilityRole="button" disabled={!confirmed.length} onPress={() => { progress.current.reset(); setConfirmed([]); }} style={styles.reset}><Text style={[styles.muted, !confirmed.length && {opacity: 0.5}]}>{text.resetProgress}</Text></Pressable></View>
+    <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}${confirmed.includes(s.number) ? " · " + text.tuned : ""}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected, confirmed.includes(s.number) && styles.confirmedString]}><Text style={[styles.muted, confirmed.includes(s.number) && styles.confirmedText]}>{confirmed.includes(s.number) ? "✓" : s.number}</Text><Text style={[styles.label, confirmed.includes(s.number) && styles.confirmedText]}>{s.name}{s.octave}</Text></Pressable>)}</View>
     <Pressable disabled={!tuner || busy} accessibilityRole="button" onPress={() => void (active ? stop(true) : start())} style={[styles.action, (!tuner || busy) && {opacity: 0.5}]}><Text style={styles.label}>{active ? text.stop : text.start}</Text></Pressable>
     <Pressable disabled={!target || !audio || busy} accessibilityRole="button" onPress={() => void reference()} style={[styles.choice, (!target || !audio || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
     {active && <View style={{gap: 6}}>
@@ -170,6 +179,8 @@ const styles = StyleSheet.create({
   scale:{height:48,marginHorizontal:8,backgroundColor:'#24463A',borderRadius:8}, centerBand:{position:'absolute',left:`${50 - TUNED_TOLERANCE_CENTS}%`,width:`${2 * TUNED_TOLERANCE_CENTS}%`,height:'100%',backgroundColor:'#327D5B'},
   tick:{position:'absolute',bottom:0,width:1,backgroundColor:'#BACCBF'}, needle:{position:'absolute',height:48,width:4,borderRadius:2,marginLeft:-2},
   scaleLabels:{flexDirection:'row',justifyContent:'space-between'}, status:{fontSize:18,fontWeight:'700',textAlign:'center',minHeight:48},
+  progressRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}, reset:{minHeight:44,justifyContent:"center",paddingHorizontal:8},
+  confirmedText:{color:"#83E5A8",fontWeight:"700"}, confirmedString:{borderColor:"#83E5A8",borderWidth:1},
   string:{flex:1,minHeight:52,alignItems:'center',justifyContent:'center',backgroundColor:'#24463A',borderRadius:10},
   action:{minHeight:52,backgroundColor:'#327D5B',borderRadius:12,alignItems:'center',justifyContent:'center',padding:10}
 });

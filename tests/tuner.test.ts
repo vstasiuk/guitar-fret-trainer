@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tuning, tuningReading, centsFrom, PitchStabilizer } from '../src/tuner.ts';
+import { tuning, tuningReading, centsFrom, PitchStabilizer, TuningProgress } from '../src/tuner.ts';
 
 test('standard tuning distinguishes both E strings', () => {
   for (const string of tuning) {
@@ -40,4 +40,33 @@ test('green tuning zone accepts deviations up to five cents', () => {
   for (const cents of [-5.1, 5.1]) {
     assert.equal(tuningReading(target.frequency * 2 ** (cents / 1200), target.number)?.tuned, false);
   }
+});
+
+test('tuning progress confirms stable live pitch only and preserves completed strings', () => {
+  const progress = new TuningProgress();
+  const e = tuning.find(s => s.number === 6)!.frequency;
+  const a = tuning.find(s => s.number === 5)!.frequency;
+  for (let t = 0; t < 650; t += 50) assert.equal(progress.push(e, e, undefined, t), undefined);
+  assert.deepEqual(progress.push(e, e, undefined, 650), [6]);
+  assert.equal(progress.push(0, e, undefined, 700), undefined);
+  for (let t = 800; t < 1450; t += 50) assert.equal(progress.push(a, a, 5, t), undefined);
+  assert.deepEqual(progress.push(a, a, 5, 1450), [6, 5]);
+  progress.reset();
+  for (let t = 1500; t < 2150; t += 50) assert.equal(progress.push(e, e, 6, t), undefined);
+  assert.deepEqual(progress.push(e, e, 6, 2150), [6]);
+});
+
+test('silence, pitch changes, mismatched strings and frame gaps interrupt confirmation', () => {
+  const progress = new TuningProgress();
+  const e = tuning.find(s => s.number === 6)!.frequency;
+  const a = tuning.find(s => s.number === 5)!.frequency;
+  for (let t = 0; t < 600; t += 50) progress.push(e, e, undefined, t);
+  assert.equal(progress.push(0, e, undefined, 600), undefined);
+  assert.equal(progress.push(e, e, undefined, 650), undefined);
+  assert.equal(progress.push(e, e, undefined, 1400), undefined);
+  assert.equal(progress.push(a, e, undefined, 1450), undefined);
+  assert.equal(progress.push(e, e, 5, 1500), undefined);
+  for (let t = 1550; t < 2150; t += 50) progress.push(e, e, 6, t);
+  progress.resetCandidate();
+  assert.equal(progress.push(e, e, 6, 2200), undefined);
 });

@@ -61,3 +61,47 @@ export class PitchStabilizer {
     return sorted[Math.floor(sorted.length / 2)];
   }
 }
+
+/** Confirm a string from continuous live readings, never from the held display alone. */
+export class TuningProgress {
+  private confirmed = new Set<number>();
+  private candidate?: number;
+  private since = 0;
+  private last = 0;
+  private frames = 0;
+
+  resetCandidate() {
+    this.candidate = undefined;
+    this.frames = 0;
+  }
+
+  reset() {
+    this.confirmed.clear();
+    this.resetCandidate();
+  }
+
+  push(frequency: number, stabilized: number, selected: number | undefined, now: number): number[] | undefined {
+    const raw = tuningReading(frequency, selected);
+    const display = tuningReading(stabilized, selected);
+    if (!raw?.tuned || !display?.tuned || raw.target.number !== display.target.number) {
+      this.resetCandidate();
+      return;
+    }
+    const number = raw.target.number;
+    if (this.confirmed.has(number)) {
+      this.resetCandidate();
+      return;
+    }
+    if (this.candidate !== number || now - this.last > 250 || now < this.last) {
+      this.candidate = number;
+      this.since = now;
+      this.frames = 0;
+    }
+    this.last = now;
+    this.frames++;
+    if (now - this.since < 650 || this.frames < 4) return;
+    this.confirmed.add(number);
+    this.resetCandidate();
+    return [...this.confirmed];
+  }
+}
