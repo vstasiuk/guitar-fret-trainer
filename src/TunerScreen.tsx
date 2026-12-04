@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { AppState, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
-import { tuning, tuningReading } from './tuner';
+import { PitchStabilizer, tuning, tuningReading } from './tuner';
 import { tunerTranslations } from './tunerTranslations';
 
 type TunerModule = {
   start(): Promise<void>;
+  setTarget(frequency: number): Promise<void>;
   stop(): Promise<void>;
   requestPermission(): Promise<boolean>;
   addListener(event: 'onPitch', callback: (event: { frequency: number; level?: number; failed?: boolean }) => void): { remove(): void };
@@ -20,6 +21,7 @@ export function TunerScreen({ language }: { language: Language }) {
   const [frequency, setFrequency] = useState(0);
   const [level, setLevel] = useState<number | null>(null);
   const lastFrame = useRef(0);
+  const stabilizer = useRef(new PitchStabilizer());
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'denied'|'error'>();
@@ -32,6 +34,7 @@ export function TunerScreen({ language }: { language: Language }) {
   const stop = async () => {
     generation.current++;
     listening.current = false;
+    stabilizer.current.reset();
     if (mounted.current) { setActive(false); setFrequency(0); setLevel(null); setBusy(false); }
     await tuner?.stop().catch(() => {});
     await audio?.stop().catch(() => {});
@@ -42,7 +45,7 @@ export function TunerScreen({ language }: { language: Language }) {
       if (!listening.current) return;
       if (failed) { void stop(); setError('error'); return; }
       lastFrame.current = Date.now();
-      setFrequency(frequency);
+      setFrequency(stabilizer.current.push(frequency));
       setLevel(typeof level === 'number' && Number.isFinite(level) ? Math.max(0, level) : null);
     });
     const lifecycle = AppState.addEventListener('change', state => {
@@ -60,6 +63,11 @@ export function TunerScreen({ language }: { language: Language }) {
       subscription?.remove(); lifecycle.remove(); void stop();
     };
   }, []);
+  useEffect(() => {
+    stabilizer.current.reset();
+    setFrequency(0);
+    void tuner?.setTarget(tuning.find(s => s.number === selected)?.frequency ?? 0).catch(() => {});
+  }, [selected]);
   const start = async () => {
     if (!tuner) return;
     const token = ++generation.current;
@@ -75,6 +83,9 @@ export function TunerScreen({ language }: { language: Language }) {
       if (!allowed) { setError('denied'); return; }
       lastFrame.current = Date.now();
       listening.current = true;
+      stabilizer.current.reset();
+      await tuner.setTarget(tuning.find(s => s.number === selected)?.frequency ?? 0);
+      if (token !== generation.current || !mounted.current) return;
       await tuner.start();
       if (token !== generation.current || !mounted.current) { await tuner.stop(); return; }
       if (listening.current) setActive(true);

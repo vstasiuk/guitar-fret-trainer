@@ -18,3 +18,44 @@ export function tuningReading(frequency: number, selected?: number) {
   const cents = centsFrom(frequency, target.frequency);
   return { target, cents, tuned: Math.abs(cents) <= 3 };
 }
+
+/** Stabilize readings without averaging across different strings or holding silent notes. */
+export class PitchStabilizer {
+  private history: number[] = [];
+  private pending: number[] = [];
+  private missing = 0;
+
+  reset() {
+    this.history = [];
+    this.pending = [];
+    this.missing = 0;
+  }
+
+  push(frequency: number): number {
+    if (!Number.isFinite(frequency) || frequency < 55 || frequency > 450) {
+      this.pending = [];
+      if (++this.missing >= 3) this.history = [];
+      return this.median();
+    }
+    this.missing = 0;
+    const current = this.median();
+    if (!current || Math.abs(centsFrom(frequency, current)) > 65) {
+      if (this.pending.length && Math.abs(centsFrom(frequency, this.pending[0])) > 65) this.pending = [];
+      this.pending.push(frequency);
+      if (this.pending.length >= 3) {
+        this.history = this.pending.slice(-3);
+        this.pending = [];
+      }
+    } else {
+      this.pending = [];
+      this.history = [...this.history, frequency].slice(-5);
+    }
+    return this.median();
+  }
+
+  private median(): number {
+    if (!this.history.length) return 0;
+    const sorted = [...this.history].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  }
+}

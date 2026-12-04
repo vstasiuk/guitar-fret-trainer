@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tuning, tuningReading, centsFrom } from '../src/tuner.ts';
+import { tuning, tuningReading, centsFrom, PitchStabilizer } from '../src/tuner.ts';
 
 test('standard tuning distinguishes both E strings', () => {
   for (const string of tuning) {
@@ -15,4 +15,19 @@ test('signed cents and manual mode', () => {
   assert.equal(tuningReading(110, 6)?.tuned, false);
   assert.equal(tuningReading(0), null);
   assert.equal(tuningReading(NaN), null);
+});
+
+test('pitch stabilizer rejects isolated harmonic jumps and follows a confirmed new string', () => {
+  const filter = new PitchStabilizer();
+  assert.equal(filter.push(82.4), 0);
+  assert.equal(filter.push(82.5), 0);
+  assert.equal(filter.push(82.4), 82.4);
+  assert.equal(filter.push(164.8), 82.4);
+  assert.equal(filter.push(82.4), 82.4);
+  assert.equal(filter.push(110), 82.4);
+  assert.equal(filter.push(110.1), 82.4);
+  assert.equal(filter.push(110), 110);
+  assert.equal(filter.push(0), 110);
+  assert.equal(filter.push(0), 110);
+  assert.equal(filter.push(0), 0);
 });
