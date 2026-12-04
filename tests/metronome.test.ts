@@ -1,0 +1,28 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { beatsInBar, initialMetronome, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from '../src/metronome.ts';
+
+test('tempo range and defaults', () => {
+  assert.equal(tempo(10), 30);
+  assert.equal(tempo(300), 240);
+  assert.equal(tempo(NaN), 60);
+  assert.deepEqual(normalizeMetronome(null), initialMetronome);
+  assert.deepEqual(normalizeMetronome({bpm: 80, meter:'6/8', subdivision:2, accent:false}), {bpm:80,meter:'6/8',subdivision:3,accent:false});
+});
+test('compound meter has two dotted-quarter beats', () => {
+  assert.equal(beatsInBar('6/8'), 2);
+  assert.equal(beatsInBar('2/4'), 2);
+  assert.equal(beatsInBar('3/4'), 3);
+  assert.equal(beatsInBar('4/4'), 4);
+});
+test('tap tempo averages recent valid intervals', () => {
+  assert.equal(tappedTempo([0,1000,2000,3000]),60);
+  assert.equal(tappedTempo([0,500,1000]),120);
+  assert.equal(tappedTempo([0,100]),null);
+  assert.equal(tappedTempo([0,3000]),null);
+  assert.equal(tappedTempo([0]),null);
+});
+test('exercise patterns match four beats and subdivision', () => {
+  for (const p of rhythmPresets) assert.equal(p.pattern.length,4*p.subdivision);
+  assert.deepEqual(rhythmPresets[2].nextPattern,['Em','—','—','—']);
+});
