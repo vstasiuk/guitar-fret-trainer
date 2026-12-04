@@ -1,0 +1,1 @@
+{"platforms":["apple","android"],"apple":{"modules":["MetronomeModule"],"podspecPath":"Metronome.podspec"},"android":{"modules":["expo.modules.metronome.MetronomeModule"]}}
