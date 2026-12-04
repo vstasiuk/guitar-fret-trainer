@@ -96,18 +96,31 @@ func detectPitch(_ samples: [Float], rate: Double, targetHz: Double = 0) -> Doub
   }
   let candidates = (minLag..<maxLag).filter { curve[$0] < 0.25 && curve[$0] <= curve[$0 - 1] && curve[$0] < curve[$0 + 1] }
   guard let first = candidates.first else { return 0 }
+  func spectralPower(_ lag: Int) -> Double {
+    let omega = 2 * Double.pi / Double(lag)
+    var real = 0.0, imag = 0.0
+    for i in samples.indices {
+      let weight = 0.5 - 0.5 * cos(2 * Double.pi * Double(i) / Double(samples.count - 1))
+      let value = Double(samples[i]) * weight
+      real += value * cos(omega * Double(i))
+      imag += value * sin(omega * Double(i))
+    }
+    return real * real + imag * imag
+  }
+  let firstPower = spectralPower(first)
+  func hasFundamental(_ candidate: Int) -> Bool { spectralPower(candidate) >= firstPower * 0.0036 }
   var lag = first
   for candidate in candidates.dropFirst() {
     let ratio = Double(candidate) / Double(first)
     let harmonic = ratio.rounded()
     guard harmonic >= 2, abs(ratio - harmonic) <= 0.06 else { continue }
-    if curve[candidate] + max(0.008, curve[lag] * 0.15) < curve[lag] { lag = candidate }
+    if curve[candidate] + max(0.008, curve[lag] * 0.15) < curve[lag] && hasFundamental(candidate) { lag = candidate }
   }
   if targetHz > 0 {
     let preferred = candidates.filter {
       abs(1200 * log2(rate / Double($0) / targetHz)) < 250 &&
       curve[$0] <= curve[lag] + 0.025 &&
-      ($0 <= lag || curve[$0] + 0.004 < curve[first])
+      ($0 <= lag || (curve[$0] + 0.004 < curve[first] && hasFundamental($0)))
     }.min { abs(log2(rate / Double($0) / targetHz)) < abs(log2(rate / Double($1) / targetHz)) }
     if let preferred { lag = preferred }
   }

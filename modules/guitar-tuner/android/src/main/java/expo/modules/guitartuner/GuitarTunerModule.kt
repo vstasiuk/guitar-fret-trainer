@@ -134,18 +134,31 @@ internal fun detectPitch(samples: FloatArray, rate: Int, targetHz: Double = 0.0)
     curve[it] < 0.25 && curve[it] <= curve[it - 1] && curve[it] < curve[it + 1]
   }
   val first = candidates.firstOrNull() ?: return 0.0
+  fun spectralPower(lag: Int): Double {
+    val omega = 2 * Math.PI / lag
+    var real = 0.0; var imag = 0.0
+    for (i in samples.indices) {
+      val weight = 0.5 - 0.5 * kotlin.math.cos(2 * Math.PI * i / (samples.size - 1))
+      val value = samples[i] * weight
+      real += value * kotlin.math.cos(omega * i)
+      imag += value * kotlin.math.sin(omega * i)
+    }
+    return real * real + imag * imag
+  }
+  val firstPower = spectralPower(first)
+  fun hasFundamental(candidate: Int) = spectralPower(candidate) >= firstPower * 0.0036
   var lag = first
   for (candidate in candidates.drop(1)) {
     val ratio = candidate.toDouble() / first
     val harmonic = kotlin.math.round(ratio)
     if (harmonic < 2 || kotlin.math.abs(ratio - harmonic) > 0.06) continue
-    if (curve[candidate] + maxOf(0.008, curve[lag] * 0.15) < curve[lag]) lag = candidate
+    if (curve[candidate] + maxOf(0.008, curve[lag] * 0.15) < curve[lag] && hasFundamental(candidate)) lag = candidate
   }
   if (targetHz > 0) {
     val preferred = candidates.filter {
       kotlin.math.abs(1200 * kotlin.math.log2(rate / it.toDouble() / targetHz)) < 250 &&
         curve[it] <= curve[lag] + 0.025 &&
-        (it <= lag || curve[it] + 0.004 < curve[first])
+        (it <= lag || (curve[it] + 0.004 < curve[first] && hasFundamental(it)))
     }.minByOrNull { kotlin.math.abs(kotlin.math.log2(rate / it.toDouble() / targetHz)) }
     if (preferred != null) lag = preferred
   }
