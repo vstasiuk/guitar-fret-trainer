@@ -58,12 +58,12 @@ export function MetronomeScreen({language}: {language: Language}) {
     setExercise(undefined);
     setSettings(value => normalizeMetronome({...value, ...next}));
   };
-  const start = async () => {
-    if (!native || locked) return;
+  const start = async (next: MetronomeSettings = settings) => {
+    if (!native || locked || active.current) return;
     const token = ++generation.current;
     setBusy(true); setError(false); active.current = true;
     try {
-      await native.start(settings.bpm, beatsInBar(settings.meter), settings.subdivision, settings.accent);
+      await native.start(next.bpm, beatsInBar(next.meter), next.subdivision, next.accent);
       if (token !== generation.current || !mounted.current) { await native.stop(); return; }
       setPlaying(true);
     } catch { if (mounted.current && token === generation.current) { active.current = false; setError(true); } }
@@ -79,8 +79,10 @@ export function MetronomeScreen({language}: {language: Language}) {
   const apply = (index: number) => {
     if (locked) return;
     const preset = rhythmPresets[index];
-    setSettings({...settings, bpm:preset.bpm, meter:'4/4', subdivision:preset.subdivision});
+    const next = normalizeMetronome({...settings, bpm:preset.bpm, meter:'4/4', subdivision:preset.subdivision});
+    setSettings(next);
     setExercise(index);
+    void start(next);
   };
   const preset = exercise === undefined ? undefined : rhythmPresets[exercise];
   const pattern = preset && ('nextPattern' in preset && beat.bar % 2 === 1 ? preset.nextPattern : preset.pattern);
@@ -135,7 +137,7 @@ export function MetronomeScreen({language}: {language: Language}) {
         <Text style={styles.muted}>{t.exercises[i][1]}</Text>
         <View style={styles.row}>{item.pattern.map((stroke,j)=><View key={j} style={[styles.stroke, exercise===i && playing && beat.beat*settings.subdivision+beat.subdivision===j && styles.selected]}><Text style={styles.muted}>{j%item.subdivision===0?Math.floor(j/item.subdivision)+1:'+'}</Text><Text style={styles.buttonText}>{exercise===i && pattern?pattern[j]:stroke}</Text></View>)}</View>
         {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
-        <Button label={t.apply} selected={exercise===i} disabled={locked} onPress={()=>apply(i)}/>
+        <Button label={t.apply} selected={exercise===i} disabled={locked || !native} onPress={()=>apply(i)}/>
       </View>)}
       <Text style={styles.muted}>{t.count}</Text>
     </>}
