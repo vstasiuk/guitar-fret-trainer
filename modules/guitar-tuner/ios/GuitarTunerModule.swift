@@ -3,6 +3,7 @@ import ExpoModulesCore
 
 public final class GuitarTunerModule: Module {
   private var engine: AVAudioEngine?
+  private var tapInstalled = false
   private let processing = DispatchQueue(label: "guitar.tuner.pitch")
 
   public func definition() -> ModuleDefinition {
@@ -27,15 +28,15 @@ public final class GuitarTunerModule: Module {
         self.stop()
         throw NSError(domain: "GuitarTuner", code: 2)
       }
-      var pending = [Float]()
+      let accumulator = PitchAccumulator()
       input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self, weak engine] buffer, _ in
         guard let samples = buffer.floatChannelData?[0] else { return }
         let copy = Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
         self?.processing.async {
-          pending.append(contentsOf: copy)
-          while pending.count >= 4096 {
-            let frame = Array(pending.prefix(4096))
-            pending.removeFirst(4096)
+          accumulator.pending.append(contentsOf: copy)
+          while accumulator.pending.count >= 4096 {
+            let frame = Array(accumulator.pending.prefix(4096))
+            accumulator.pending.removeFirst(4096)
             let pitch = detectPitch(frame, rate: format.sampleRate)
             DispatchQueue.main.async { [weak self, weak engine] in
               guard let self, let engine, self.engine === engine else { return }
@@ -44,6 +45,7 @@ public final class GuitarTunerModule: Module {
           }
         }
       }
+      self.tapInstalled = true
       do { try engine.start() } catch { self.stop(); throw error }
     }.runOnQueue(.main)
     AsyncFunction("stop") { self.stop() }.runOnQueue(.main)
@@ -54,7 +56,8 @@ public final class GuitarTunerModule: Module {
     guard let engine else { return }
     self.engine = nil
     engine.stop()
-    engine.inputNode.removeTap(onBus: 0)
+    if tapInstalled { engine.inputNode.removeTap(onBus: 0) }
+    tapInstalled = false
     try? AVAudioSession.sharedInstance().setCategory(.playback)
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
@@ -91,3 +94,5 @@ func detectPitch(_ samples: [Float], rate: Double) -> Double {
   }
   return 0
 }
+
+private final class PitchAccumulator: @unchecked Sendable { var pending = [Float]() }

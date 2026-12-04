@@ -24,6 +24,7 @@ export function TunerScreen({ language }: { language: Language }) {
   const generation = useRef(0);
   const mounted = useRef(false);
   const listening = useRef(false);
+  const requesting = useRef(false);
   const reading = tuningReading(frequency, selected);
   const target = reading?.target ?? tuning.find(s => s.number === selected);
   const stop = async () => {
@@ -39,7 +40,7 @@ export function TunerScreen({ language }: { language: Language }) {
       if (listening.current) setFrequency(frequency);
     });
     const lifecycle = AppState.addEventListener('change', state => {
-      if (state !== 'active') void stop();
+      if (state !== 'active' && !requesting.current) void stop();
     });
     return () => {
       mounted.current = false;
@@ -52,16 +53,18 @@ export function TunerScreen({ language }: { language: Language }) {
     setBusy(true); setError(undefined);
     try {
       await audio?.stop();
+      requesting.current = true;
       const allowed = Platform.OS === 'android'
         ? await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO) === PermissionsAndroid.RESULTS.GRANTED
         : await tuner.requestPermission();
-      if (token !== generation.current || !mounted.current) return;
+      requesting.current = false;
+      if (token !== generation.current || !mounted.current || AppState.currentState === 'background') return;
       if (!allowed) { setError('denied'); return; }
       await tuner.start();
       if (token !== generation.current || !mounted.current) { await tuner.stop(); return; }
       listening.current = true; setActive(true);
     } catch { if (mounted.current && token === generation.current) setError('error'); }
-    finally { if (mounted.current && token === generation.current) setBusy(false); }
+    finally { requesting.current = false; if (mounted.current && token === generation.current) setBusy(false); }
   };
   const reference = async () => {
     if (!target) return;
