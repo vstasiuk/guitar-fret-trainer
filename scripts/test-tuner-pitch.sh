@@ -5,6 +5,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 {
   echo 'import Foundation'
+  echo 'import Accelerate'
   sed -n '/^func signalLevel/,/^}/p; /^func detectPitch/,/^}/p' modules/guitar-tuner/ios/GuitarTunerModule.swift
   cat <<'SWIFT'
 for rate in [44100.0, 48000.0] {
@@ -35,6 +36,25 @@ for rate in [44100.0, 48000.0] {
       }
     }
   }
+  for fundamental in [82.4069, 110.0] {
+    var seed: UInt32 = 12345
+    let faint = (0..<8192).map { i -> Float in
+      let phase = 2 * Double.pi * fundamental * Double(i) / rate
+      seed = seed &* 1664525 &+ 1013904223
+      let noise = Double(seed) / Double(UInt32.max) - 0.5
+      return Float(0.00015 * sin(phase) + 0.0003 * sin(2 * phase) + 0.00012 * sin(3 * phase) + 0.00008 * noise)
+    }
+    for target in [0.0, fundamental] {
+      let measured = detectPitch(faint, rate: rate, targetHz: target)
+      precondition(measured > 0 && abs(1200 * log2(measured / fundamental)) < 5, "Quiet bass pitch not detected: rate=\(rate), fundamental=\(fundamental), target=\(target), measured=\(measured), level=\(signalLevel(faint))")
+    }
+  }
+  var noiseSeed: UInt32 = 12345
+  let faintNoise = (0..<8192).map { _ -> Float in
+    noiseSeed = noiseSeed &* 1664525 &+ 1013904223
+    return (Float(noiseSeed) / Float(UInt32.max) - 0.5) * 0.0008
+  }
+  precondition(detectPitch(faintNoise, rate: rate) == 0, "Quiet noise should not trigger tuner")
   let pureUpper = (0..<8192).map { Float(0.2 * sin(2 * Double.pi * 329.628 * Double($0) / rate)) }
   precondition(abs(1200 * log2(detectPitch(pureUpper, rate: rate) / 329.628)) < 3)
   precondition(abs(1200 * log2(detectPitch(pureUpper, rate: rate, targetHz: 82.4069) / 329.628)) < 3)
@@ -43,7 +63,11 @@ struct GuitarFrame: Decodable { let midi: Int; let rate: Double; let samples: [F
 let frames = try JSONDecoder().decode([GuitarFrame].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 for frame in frames {
   let expected = 440 * pow(2.0, Double(frame.midi - 69) / 12)
-  for scale: Float in [1, 0.03] {
+  var scales: [Float] = [1, 0.03]
+  if frame.midi == 40 || frame.midi == 45 {
+    scales.append(Float(0.00025 / signalLevel(frame.samples)))
+  }
+  for scale in scales {
     let measured = detectPitch(frame.samples.map {$0 * scale}, rate: frame.rate)
     let cents = 1200 * log2(measured / expected)
     print("WAV MIDI", frame.midi, "scale", scale, "Hz", measured, "cents", cents)

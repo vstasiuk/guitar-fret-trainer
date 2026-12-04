@@ -79,7 +79,9 @@ func signalLevel(_ samples: [Float]) -> Double {
 }
 
 func detectPitch(_ samples: [Float], rate: Double, targetHz: Double = 0) -> Double {
-  guard signalLevel(samples) >= 0.0005 else { return 0 }
+  let level = signalLevel(samples)
+  // Low strings can be attenuated by the microphone even in measurement mode.
+  guard level >= 0.00015 else { return 0 }
   if rate >= 40000 && samples.count >= 2 {
     let reduced = stride(from: 0, to: samples.count - 1, by: 2).map { (samples[$0] + samples[$0 + 1]) / 2 }
     return detectPitch(reduced, rate: rate / 2, targetHz: targetHz)
@@ -142,7 +144,12 @@ func detectPitch(_ samples: [Float], rate: Double, targetHz: Double = 0) -> Doub
   let a = curve[lag - 1], b = curve[lag], c = curve[lag + 1]
   let denom = a - 2 * b + c
   let correction = denom != 0 ? 0.5 * (a - c) / denom : 0
-  return rate / (Double(lag) + correction)
+  let frequency = rate / (Double(lag) + correction)
+  if level < 0.0005 {
+    // Require a clear periodic signal in the bass range before accepting quiet input.
+    guard frequency <= 130, curve[lag] < 0.15 else { return 0 }
+  }
+  return frequency
 }
 
 private final class PitchAccumulator: @unchecked Sendable { var pending = [Float]() }

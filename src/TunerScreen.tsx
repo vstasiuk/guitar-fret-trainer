@@ -155,7 +155,7 @@ export function TunerScreen({ language }: { language: Language }) {
     {active && <View style={{gap: 6}}>
       <Text style={styles.muted}>{text.signal} · {level === null ? '—' : `${Math.round(db)} dBFS`}</Text>
       <View style={styles.meter}><View style={[styles.meterFill, {width: `${meter}%`}]}/></View>
-      <Text style={styles.muted}>{level === null ? text.connecting : level < 0.0005 ? text.quiet : !reading ? text.noPitch : text.signalFound}</Text>
+      <Text style={styles.muted}>{level === null ? text.connecting : reading ? text.signalFound : level < 0.0005 ? text.quiet : text.noPitch}</Text>
     </View>}
     <Text style={styles.muted}>{!tuner ? text.unavailable : error ? text[error] : text.privacy}</Text>
   </View>;
