@@ -40,7 +40,15 @@ APK з вбудованим JavaScript з'явиться в `android/app/build/o
 
 ## Версії
 
-Видиму версію задає поле `version` у `package.json`. Expo використовує її для Android та iOS, і вона відображається в налаштуваннях. Номери збірок `android.versionCode` та `ios.buildNumber` задано в `app.json`. Перед новим випуском підвищ їх разом із версією та повтори підготовку відповідної платформи через `expo prebuild`.
+Видиму версію задає поле `version` у `package.json`. Expo використовує її для Android та iOS, і вона відображається в налаштуваннях. Номери збірок `android.versionCode` та `ios.buildNumber` задано в `app.json`. Перед новим випуском виконай:
+
+```sh
+pnpm version:bump        # patch (наприклад, 0.4.0 → 0.4.1)
+pnpm version:bump minor  # minor
+pnpm version:bump major  # major
+```
+
+Кожен виклик підвищує версію та обидва номери збірок на 1 (для версії — відповідно до SemVer). Команда не створює коміт або Git-тег. Перед збіркою перевір зміни та закоміть їх. Android-команди збірки вже виконують prebuild; для iOS повтори `expo prebuild --platform ios --no-install` перед архівуванням.
 
 ## Гітарний тюнер
 

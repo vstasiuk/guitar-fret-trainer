@@ -11,7 +11,8 @@
     "android:prepare": "expo prebuild --platform android --no-install && node scripts/configure-android-signing.mjs",
     "android:studio": "zsh scripts/android-studio.zsh",
     "build:apk": "zsh scripts/build-android.zsh apk",
-    "build:aab": "zsh scripts/build-android.zsh aab"
+    "build:aab": "zsh scripts/build-android.zsh aab",
+    "version:bump": "node scripts/version-bump.mjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
