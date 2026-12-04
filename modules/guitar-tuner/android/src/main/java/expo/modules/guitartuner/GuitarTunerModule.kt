@@ -15,16 +15,19 @@ import kotlin.math.sqrt
 class GuitarTunerModule : Module() {
   @Volatile private var recorder: AudioRecord? = null
   private var worker: Thread? = null
+  @Volatile private var targetHz = 0.0
   private val main = Handler(Looper.getMainLooper())
 
   override fun definition() = ModuleDefinition {
     Name("GuitarTuner")
     Events("onPitch")
+    AsyncFunction("setTarget") { frequency: Double -> targetHz = frequency }
     AsyncFunction("start") {
       stop()
       val context = appContext.reactContext ?: error("No context")
       check(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-      val size = 4096
+      val size = 8192
+      val hop = 2048
       val input = openInput()
       val rate = input.sampleRate
       Log.i("GuitarTuner", "Capture started: rate=$rate")
@@ -33,9 +36,9 @@ class GuitarTunerModule : Module() {
       worker = Thread {
         val buffer = ShortArray(size)
         var frames = 0
+        var count = 0
         try {
           while (recorder === input) {
-            var count = 0
             while (count < size && recorder === input) {
               val read = input.read(buffer, count, size - count)
               if (read <= 0) {
@@ -47,8 +50,10 @@ class GuitarTunerModule : Module() {
             if (count != size) break
             val samples = FloatArray(size) { buffer[it] / 32768f }
             val level = signalLevel(samples)
-            val pitch = detectPitch(samples, rate)
+            val pitch = detectPitch(samples, rate, targetHz)
             if (++frames % 10 == 1) Log.d("GuitarTuner", "level=$level frequency=$pitch")
+            buffer.copyInto(buffer, 0, hop, size)
+            count = size - hop
             main.post {
               if (recorder === input) sendEvent("onPitch", mapOf("frequency" to pitch, "level" to level))
             }
@@ -77,7 +82,7 @@ class GuitarTunerModule : Module() {
         var input: AudioRecord? = null
         try {
           val candidate = AudioRecord(source, rate, AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 16384))
+            AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 32768))
           input = candidate
           check(candidate.state == AudioRecord.STATE_INITIALIZED)
           candidate.startRecording()
@@ -107,8 +112,9 @@ internal fun signalLevel(samples: FloatArray): Double {
   return sqrt(samples.sumOf { (it - mean) * (it - mean) } / samples.size)
 }
 
-internal fun detectPitch(samples: FloatArray, rate: Int): Double {
+internal fun detectPitch(samples: FloatArray, rate: Int, targetHz: Double = 0.0): Double {
   if (signalLevel(samples) < 0.0005) return 0.0
+  if (rate >= 40000 && samples.size >= 8192) return detectPitch(FloatArray(samples.size / 2) { (samples[2 * it] + samples[2 * it + 1]) / 2 }, rate / 2, targetHz)
   val minLag = rate / 450
   val maxLag = rate / 55
   val window = samples.size - maxLag
@@ -124,17 +130,27 @@ internal fun detectPitch(samples: FloatArray, rate: Int): Double {
     sum += diff
     curve[lag] = if (sum > 0) diff * lag / sum else 1.0
   }
-  var lag = minLag
-  while (lag < maxLag) {
-    if (curve[lag] < 0.25) {
-      while (lag < maxLag && curve[lag + 1] < curve[lag]) lag++
-      if (lag >= maxLag) return 0.0
-      val a = curve[lag - 1]; val b = curve[lag]; val c = curve[lag + 1]
-      val denom = a - 2 * b + c
-      val correction = if (denom != 0.0) 0.5 * (a - c) / denom else 0.0
-      return rate / (lag + correction)
-    }
-    lag++
+  val candidates = (minLag until maxLag).filter {
+    curve[it] < 0.25 && curve[it] <= curve[it - 1] && curve[it] < curve[it + 1]
   }
-  return 0.0
+  val first = candidates.firstOrNull() ?: return 0.0
+  var lag = first
+  for (candidate in candidates.drop(1)) {
+    val ratio = candidate.toDouble() / first
+    val harmonic = kotlin.math.round(ratio)
+    if (harmonic < 2 || kotlin.math.abs(ratio - harmonic) > 0.06) continue
+    if (curve[candidate] + maxOf(0.008, curve[lag] * 0.15) < curve[lag]) lag = candidate
+  }
+  if (targetHz > 0) {
+    val preferred = candidates.filter {
+      kotlin.math.abs(1200 * kotlin.math.log2(rate / it.toDouble() / targetHz)) < 250 &&
+        curve[it] <= curve[lag] + 0.025 &&
+        (it <= lag || curve[it] + 0.004 < curve[first])
+    }.minByOrNull { kotlin.math.abs(kotlin.math.log2(rate / it.toDouble() / targetHz)) }
+    if (preferred != null) lag = preferred
+  }
+  val a = curve[lag - 1]; val b = curve[lag]; val c = curve[lag + 1]
+  val denom = a - 2 * b + c
+  val correction = if (denom != 0.0) 0.5 * (a - c) / denom else 0.0
+  return rate / (lag + correction)
 }

@@ -4,6 +4,7 @@ import ExpoModulesCore
 public final class GuitarTunerModule: Module {
   private var engine: AVAudioEngine?
   private var tapInstalled = false
+  private var targetHz = 0.0
   private let processing = DispatchQueue(label: "guitar.tuner.pitch")
 
   public func definition() -> ModuleDefinition {
@@ -14,6 +15,9 @@ public final class GuitarTunerModule: Module {
         promise.resolve(granted)
       }
     }
+    AsyncFunction("setTarget") { (frequency: Double) in
+      self.processing.async { self.targetHz = frequency }
+    }.runOnQueue(.main)
     AsyncFunction("start") {
       self.stop()
       let session = AVAudioSession.sharedInstance()
@@ -34,10 +38,10 @@ public final class GuitarTunerModule: Module {
         let copy = Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
         self?.processing.async {
           accumulator.pending.append(contentsOf: copy)
-          while accumulator.pending.count >= 4096 {
-            let frame = Array(accumulator.pending.prefix(4096))
-            accumulator.pending.removeFirst(4096)
-            let pitch = detectPitch(frame, rate: format.sampleRate)
+          while accumulator.pending.count >= 8192 {
+            let frame = Array(accumulator.pending.prefix(8192))
+            accumulator.pending.removeFirst(2048)
+            let pitch = detectPitch(frame, rate: format.sampleRate, targetHz: self?.targetHz ?? 0)
             let level = signalLevel(frame)
             DispatchQueue.main.async { [weak self, weak engine] in
               guard let self, let engine, self.engine === engine else { return }
@@ -69,8 +73,12 @@ func signalLevel(_ samples: [Float]) -> Double {
   return sqrt(samples.reduce(0.0) { $0 + pow(Double($1) - mean, 2) } / Double(samples.count))
 }
 
-func detectPitch(_ samples: [Float], rate: Double) -> Double {
+func detectPitch(_ samples: [Float], rate: Double, targetHz: Double = 0) -> Double {
   guard signalLevel(samples) >= 0.0005 else { return 0 }
+  if rate >= 40000 && samples.count >= 8192 {
+    let reduced = stride(from: 0, to: samples.count - 1, by: 2).map { (samples[$0] + samples[$0 + 1]) / 2 }
+    return detectPitch(reduced, rate: rate / 2, targetHz: targetHz)
+  }
   let minLag = Int(rate / 450)
   let maxLag = Int(rate / 55)
   let window = samples.count - maxLag
@@ -86,19 +94,27 @@ func detectPitch(_ samples: [Float], rate: Double) -> Double {
     sum += diff
     curve[lag] = sum > 0 ? diff * Double(lag) / sum : 1
   }
-  var lag = minLag
-  while lag < maxLag {
-    if curve[lag] < 0.25 {
-      while lag < maxLag && curve[lag + 1] < curve[lag] { lag += 1 }
-      guard lag < maxLag else { return 0 }
-      let a = curve[lag - 1], b = curve[lag], c = curve[lag + 1]
-      let denom = a - 2 * b + c
-      let correction = denom != 0 ? 0.5 * (a - c) / denom : 0
-      return rate / (Double(lag) + correction)
-    }
-    lag += 1
+  let candidates = (minLag..<maxLag).filter { curve[$0] < 0.25 && curve[$0] <= curve[$0 - 1] && curve[$0] < curve[$0 + 1] }
+  guard let first = candidates.first else { return 0 }
+  var lag = first
+  for candidate in candidates.dropFirst() {
+    let ratio = Double(candidate) / Double(first)
+    let harmonic = ratio.rounded()
+    guard harmonic >= 2, abs(ratio - harmonic) <= 0.06 else { continue }
+    if curve[candidate] + max(0.008, curve[lag] * 0.15) < curve[lag] { lag = candidate }
   }
-  return 0
+  if targetHz > 0 {
+    let preferred = candidates.filter {
+      abs(1200 * log2(rate / Double($0) / targetHz)) < 250 &&
+      curve[$0] <= curve[lag] + 0.025 &&
+      ($0 <= lag || curve[$0] + 0.004 < curve[first])
+    }.min { abs(log2(rate / Double($0) / targetHz)) < abs(log2(rate / Double($1) / targetHz)) }
+    if let preferred { lag = preferred }
+  }
+  let a = curve[lag - 1], b = curve[lag], c = curve[lag + 1]
+  let denom = a - 2 * b + c
+  let correction = denom != 0 ? 0.5 * (a - c) / denom : 0
+  return rate / (Double(lag) + correction)
 }
 
 private final class PitchAccumulator: @unchecked Sendable { var pending = [Float]() }
