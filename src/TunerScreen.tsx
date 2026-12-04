@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { AppState, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
-import { PitchStabilizer, tuning, tuningReading } from './tuner';
+import { PitchStabilizer, TUNED_TOLERANCE_CENTS, tuning, tuningReading } from './tuner';
 import { tunerTranslations } from './tunerTranslations';
 
 type TunerModule = {
@@ -140,7 +140,7 @@ export function TunerScreen({ language }: { language: Language }) {
     <View style={styles.row}>
       {[true,false].map(auto => <Pressable key={String(auto)} accessibilityRole="button" accessibilityState={{selected: auto === (selected === undefined)}} onPress={() => setSelected(auto ? undefined : target?.number ?? 6)} style={[styles.choice, auto === (selected === undefined) && styles.selected]}><Text style={styles.label}>{auto ? text.auto : text.manual}</Text></Pressable>)}
     </View>
-    <Text style={styles.note}>{target ? target.name + target.octave : '—'}</Text>
+    <Text style={[styles.note, reading?.tuned && {color: accent}]}>{target ? target.name + target.octave : '—'}</Text>
     <Text style={styles.muted}>{reading ? frequency.toFixed(2) + ' Hz' : target ? target.frequency.toFixed(2) + ' Hz' : '— Hz'}</Text>
     <View style={styles.scale}>
       <View style={styles.centerBand}/>
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   row:{flexDirection:'row',gap:6}, choice:{flexGrow:1, flexBasis:0, minHeight:48, padding:8, borderRadius:12, backgroundColor:'#24463A', alignItems:'center',justifyContent:'center'},
   selected:{backgroundColor:'#327D5B'}, label:{color:'#F5F0DA',fontSize:16,fontWeight:'700',textAlign:'center'},
   muted:{color:'#BACCBF',fontSize:13,textAlign:'center'}, note:{color:'#F5F0DA',fontWeight:'800',fontSize:64,textAlign:'center'},
-  scale:{height:48,marginHorizontal:8,backgroundColor:'#24463A',borderRadius:8}, centerBand:{position:'absolute',left:'47%',width:'6%',height:'100%',backgroundColor:'#327D5B'},
+  scale:{height:48,marginHorizontal:8,backgroundColor:'#24463A',borderRadius:8}, centerBand:{position:'absolute',left:`${50 - TUNED_TOLERANCE_CENTS}%`,width:`${2 * TUNED_TOLERANCE_CENTS}%`,height:'100%',backgroundColor:'#327D5B'},
   tick:{position:'absolute',bottom:0,width:1,backgroundColor:'#BACCBF'}, needle:{position:'absolute',height:48,width:4,borderRadius:2,marginLeft:-2},
   scaleLabels:{flexDirection:'row',justifyContent:'space-between'}, status:{fontSize:18,fontWeight:'700',textAlign:'center',minHeight:48},
   string:{flex:1,minHeight:52,alignItems:'center',justifyContent:'center',backgroundColor:'#24463A',borderRadius:10},

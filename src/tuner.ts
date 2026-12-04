@@ -9,6 +9,8 @@ export function centsFrom(frequency: number, target: number) {
   return 1200 * Math.log2(frequency / target);
 }
 
+export const TUNED_TOLERANCE_CENTS = 5;
+
 export function tuningReading(frequency: number, selected?: number) {
   if (!Number.isFinite(frequency) || frequency < 55 || frequency > 450) return null;
   const target = selected === undefined
@@ -16,7 +18,7 @@ export function tuningReading(frequency: number, selected?: number) {
     : tuning.find(item => item.number === selected);
   if (!target) return null;
   const cents = centsFrom(frequency, target.frequency);
-  return { target, cents, tuned: Math.abs(cents) <= 3 };
+  return { target, cents, tuned: Math.abs(cents) <= TUNED_TOLERANCE_CENTS };
 }
 
 /** Stabilize readings without averaging across different strings or holding silent notes. */

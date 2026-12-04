@@ -31,3 +31,13 @@ test('pitch stabilizer rejects isolated harmonic jumps and follows a confirmed n
   assert.equal(filter.push(0), 110);
   assert.equal(filter.push(0), 0);
 });
+
+test('green tuning zone accepts deviations up to five cents', () => {
+  const target = tuning.find(string => string.number === 5)!;
+  for (const cents of [-4.9, -3.5, 0, 3.5, 4.9]) {
+    assert.equal(tuningReading(target.frequency * 2 ** (cents / 1200), target.number)?.tuned, true);
+  }
+  for (const cents of [-5.1, 5.1]) {
+    assert.equal(tuningReading(target.frequency * 2 ** (cents / 1200), target.number)?.tuned, false);
+  }
+});
