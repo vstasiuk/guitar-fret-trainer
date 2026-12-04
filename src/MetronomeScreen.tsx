@@ -118,7 +118,13 @@ export function MetronomeScreen({language}: {language: Language}) {
     <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
     <Text style={styles.muted}>{t.divisions[settings.subdivision-1]}</Text>
     <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><Switch accessibilityLabel={t.accent} value={settings.accent} disabled={locked} onValueChange={accent=>change({accent})}/></View>
-    <Button label={playing?t.stop:t.start} selected disabled={!native || busy || !ready} onPress={()=>void(playing?stop():start())}/>
+    <Pressable accessibilityRole="button" accessibilityLabel={playing?t.stop:t.start}
+      accessibilityState={{disabled:!native || busy || !ready}} disabled={!native || busy || !ready}
+      onPress={()=>void(playing?stop():start())}
+      style={({pressed})=>[styles.transport, playing ? styles.stopButton : styles.selected, (!native || busy || !ready) && styles.disabled, pressed && styles.transportPressed]}>
+      <View style={playing ? styles.stopIcon : styles.playIcon}/>
+      <Text style={styles.transportText}>{playing?t.stop:t.start}</Text>
+    </Pressable>
     {!native && <Text style={styles.muted}>{t.unavailable}</Text>}
     {error && <Text style={styles.muted}>{t.error}</Text>}
     <Text style={styles.muted}>{t.hint}</Text>
@@ -140,6 +146,12 @@ const styles = StyleSheet.create({
   panel:{backgroundColor:'#102E25',borderRadius:20,padding:16,gap:12},
   row:{flexDirection:'row',gap:6,alignItems:'stretch'},
   button:{flexGrow:1,flexBasis:0,minHeight:46,padding:6,borderRadius:10,backgroundColor:'#24463A',justifyContent:'center',alignItems:'center'},
+  transport:{minHeight:54,borderRadius:12,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10,padding:10},
+  transportPressed:{opacity:0.8},
+  stopButton:{backgroundColor:'#9E4444'},
+  transportText:{color:'#F5F0DA',fontSize:18,fontWeight:'700'},
+  playIcon:{width:0,height:0,borderTopWidth:10,borderBottomWidth:10,borderLeftWidth:17,borderTopColor:'transparent',borderBottomColor:'transparent',borderLeftColor:'#F5F0DA'},
+  stopIcon:{width:18,height:18,borderRadius:2,backgroundColor:'#F5F0DA'},
   tapArea:{minHeight:144,borderWidth:2,borderStyle:'dashed',borderColor:'#79A98D',borderRadius:16,backgroundColor:'#24463A',alignItems:'center',justifyContent:'center',padding:12,gap:6},
   tapPressed:{backgroundColor:'#327D5B',borderColor:'#E5BC7D'},
   tapIcon:{width:40,height:40,alignItems:'center',justifyContent:'center'},
