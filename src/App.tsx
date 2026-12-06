@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
@@ -14,6 +14,8 @@ import type { PracticeEntry } from './practiceHistory';
 import { loadPractice, savePractice } from './practiceStorage';
 import { usePlayUpdates } from './usePlayUpdates';
 import { Fretboard } from './Fretboard';
+import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
+import { shouldSuggestLandscape } from './fretboardLayout';
 import { examples, theoryLessons, theoryTopics } from './theory';
 import type { TheoryTopic } from './theory';
 import { StaffNote } from './StaffNote';
@@ -78,6 +80,14 @@ function Button({ children, onPress, secondary, disabled }: {
       <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{children}</Text>
     </Pressable>
   );
+}
+
+function AnswerChoices({ wide, children }: { wide: boolean; children: ReactNode }) {
+  return wide ? (
+    <ScrollView horizontal style={styles.wideChoicesScroll} contentContainerStyle={[styles.choices, styles.wideChoices]}>
+      {children}
+    </ScrollView>
+  ) : <View style={styles.choices}>{children}</View>;
 }
 
 function Choice({ label, selected, onPress, large, color }: {
@@ -168,7 +178,7 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
   </>;
 }
 
-function FretboardMap({ settings }: { settings: Settings }) {
+function FretboardMap({ settings, wide }: { settings: Settings; wide: boolean }) {
   const [position, setPosition] = useState<Position>();
   const text = translations[settings.language];
   function selectPosition(next: Position) {
@@ -183,15 +193,17 @@ function FretboardMap({ settings }: { settings: Settings }) {
 
   return (
     <>
-      <Text style={styles.muted}>{text.mapRange}</Text>
-      <Fretboard settings={settings} map tapped={position} onSelect={selectPosition} />
+      {!wide && <Text style={styles.muted}>{text.mapRange}</Text>}
+      <View style={wide ? styles.wideBoardRow : undefined}>
+      <Fretboard settings={settings} map wide={wide} tapped={position} onSelect={selectPosition} />
       {placement && (
-        <View style={styles.mapNote}>
+        <View style={[styles.mapNote, wide && styles.wideMapNote]}>
           <StaffNote placement={placement} />
           <Text accessibilityLiveRegion="polite" style={styles.heading}>{placement.label}</Text>
         </View>
       )}
-      <Text style={styles.muted}>{text.mapHint}</Text>
+      </View>
+      {!wide && <Text style={styles.muted}>{text.mapHint}</Text>}
     </>
   );
 }
@@ -282,6 +294,42 @@ function Trainer() {
   const [deviceLanguage] = useState(() => preferredLanguage(getLocales().map(({ languageCode }) => languageCode)));
   const [settings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
   const [ready, setReady] = useState(false);
+  const [preferLandscape, setPreferLandscape] = useState(false);
+  const [orientationFailed, setOrientationFailed] = useState(false);
+  const [orientationReady, setOrientationReady] = useState(false);
+  const { width, height } = useWindowDimensions();
+  const orientationPage = page === 'quiz' || page === 'map';
+  const desiredLandscape = orientationPage && preferLandscape && hasFretboardOrientation;
+  const wide = orientationPage && width > height;
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('fretboard-landscape.v1').then(value => {
+      if (active) setPreferLandscape(value === 'true');
+    }).catch(() => undefined).finally(() => { if (active) setOrientationReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!orientationReady || !hasFretboardOrientation) return;
+    let active = true;
+    setOrientationFailed(false);
+    void setFretboardLandscape(desiredLandscape).catch(() => {
+      if (active) setOrientationFailed(true);
+    });
+    return () => { active = false; };
+  }, [desiredLandscape, orientationReady]);
+  useEffect(() => {
+    if (!orientationPage || !orientationReady || !hasFretboardOrientation || desiredLandscape === wide) return;
+    const timer = setTimeout(() => setOrientationFailed(true), 1800);
+    return () => clearTimeout(timer);
+  }, [orientationPage, orientationReady, desiredLandscape, wide]);
+  useEffect(() => {
+    if (desiredLandscape === wide) setOrientationFailed(false);
+  }, [desiredLandscape, wide]);
+  function toggleOrientation() {
+    const next = !desiredLandscape;
+    setPreferLandscape(next);
+    void AsyncStorage.setItem('fretboard-landscape.v1', String(next)).catch(() => undefined);
+  }
   const updates = usePlayUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
   const reminders = usePracticeReminders(settings.language, ready, practiceRevision, () => setPage('home'));
@@ -380,6 +428,17 @@ function Trainer() {
   const playable = ready && playablePositions.length > 0;
   const findExercise = settings.findMode === 'all' ? 'find-all' : 'find';
   const text = translations[settings.language];
+  const orientationButton = hasFretboardOrientation && (
+    <Pressable accessibilityRole="button" accessibilityLabel={desiredLandscape ? text.portrait : text.landscape}
+      onPress={toggleOrientation} style={styles.rotateButton}>
+      <Text style={styles.rotateIcon}>{desiredLandscape ? '▯' : '▭'} ↻</Text>
+      {!wide && <Text style={styles.backText}>{desiredLandscape ? text.portrait : text.landscape}</Text>}
+    </Pressable>
+  );
+  const orientationHint = !wide && !desiredLandscape && hasFretboardOrientation &&
+    shouldSuggestLandscape(page === 'map' ? 0 : settings.first, page === 'map' ? 12 : settings.last) &&
+    <Text style={styles.muted}>{text.landscapeHint}</Text>;
+  const orientationError = orientationFailed && <Text style={styles.incorrect}>{text.orientationError}</Text>;
   const title = page === 'home' ? appConfig.name
     : page === 'metronome' ? metronomeTranslations[settings.language].title
     : page === 'tuner' ? tunerTranslations[settings.language].title
@@ -444,19 +503,23 @@ function Trainer() {
 
     return (
       <>
-        <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={styles.scroll}>
-          <View style={styles.content}>
+        <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={wide ? styles.wideScroll : styles.scroll}>
+          <View style={[styles.content, wide && styles.wideContent]}>
             <View style={styles.quizHeader}>
               {homeButton}
+              {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
               <Text style={styles.muted}>{text.question(index + 1, questions.length)}</Text>
+              {orientationButton}
             </View>
             <View style={styles.track}>
               <View style={[styles.fill, { width: `${100 * ((index + Number(Boolean(feedback))) / questions.length)}%` }]} />
             </View>
-            <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>
+            {!wide && <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>}
+            {orientationHint}{orientationError}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
+            <View style={wide ? styles.wideBoardRow : undefined}>
             {((staffTarget && !naming) || findingAll) && (
-              <View style={styles.noteRow}>
+              <View style={[styles.noteRow, wide && styles.wideMapNote]}>
                 {staffTarget && !naming && <StaffNote placement={staffTarget} label={staffTarget.label} />}
                 {findingAll && (
                   <Text accessibilityLiveRegion="polite" style={feedback ? styles.feedback : styles.muted}>
@@ -466,17 +529,20 @@ function Trainer() {
                 )}
               </View>
             )}
-            {settings.last - settings.first > 5 && <Text style={styles.muted}>{text.scrollHint}</Text>}
+            {!wide && settings.last - settings.first > 5 && <Text style={styles.muted}>{text.scrollHint}</Text>}
             <Fretboard
               settings={settings}
+              wide={wide}
               target={naming ? target : undefined}
               tapped={feedback?.selected ?? search.mistake}
               solution={feedback && !findingAll ? target : undefined}
               found={findingAll ? search.found : undefined}
               onSelect={!naming && !feedback ? (position) => answer(position, position.pitch) : undefined}
             />
+            {feedback && staffTarget && naming && <StaffNote placement={staffTarget} />}
+            </View>
             {naming && !feedback && (
-              <View style={styles.choices}>
+              <AnswerChoices wide={wide}>
                 {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => {
                   const color = settings.noteColors ? noteColor(note) : undefined;
                   const pitch = target.pitch - target.note + note;
@@ -493,15 +559,14 @@ function Trainer() {
                   return <Choice key={note} label={noteLabel(note, notation)} selected={false} large
                     color={color} onPress={() => answer(note, pitch)} />;
                 })}
-              </View>
+              </AnswerChoices>
             )}
-            {feedback && staffTarget && naming && <StaffNote placement={staffTarget} />}
           </View>
         </ScrollView>
         {(feedback || missed) && (
-          <View style={styles.footer}>
+          <View style={[styles.footer, wide && styles.wideFooter]}>
             <ScrollView bounces={false} contentContainerStyle={styles.footerInset}>
-              <View style={styles.content}>
+              <View style={[styles.content, wide && styles.wideActions]}>
                 {feedback ? (
                   <>
                     {!findingAll && <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(answerLabel)}</Text>}
@@ -539,12 +604,19 @@ function Trainer() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle="dark-content" hidden={wide} />
       {page === 'quiz' ? renderSession() : (
-        <ScrollView key={page} contentContainerStyle={styles.scroll}>
-          <View style={styles.content}>
-            {page !== 'home' && homeButton}
-            <Text accessibilityRole="header" style={styles.title} onPress={page === 'home' ? reminders.tapTitle : undefined}>{title}</Text>
+        <ScrollView key={page} contentContainerStyle={wide ? styles.wideScroll : styles.scroll}>
+          <View style={[styles.content, wide && styles.wideContent]}>
+            {page === 'map' ? <View style={styles.quizHeader}>
+              {homeButton}
+              <Text accessibilityRole="header" style={wide ? styles.widePrompt : styles.heading}>{title}</Text>
+              {orientationButton}
+            </View> : <>
+              {page !== 'home' && homeButton}
+              <Text accessibilityRole="header" style={styles.title} onPress={page === 'home' ? reminders.tapTitle : undefined}>{title}</Text>
+            </>}
+            {page === 'map' && <>{orientationHint}{orientationError}</>}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && (
               <>
@@ -584,7 +656,7 @@ function Trainer() {
             {page === 'tuner' && <TunerScreen language={settings.language} />}
             {page === 'history' && <PracticeHistory language={settings.language} />}
             {page === 'theory' && <TheoryGuide settings={settings} />}
-            {page === 'map' && <FretboardMap settings={settings} />}
+            {page === 'map' && <FretboardMap settings={settings} wide={wide} />}
             {page === 'result' && renderSession()}
           </View>
         </ScrollView>
@@ -598,6 +670,17 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  rotateButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 8, borderRadius: 10, backgroundColor: '#E5E9DA' },
+  rotateIcon: { color: '#305D48', fontSize: 19, fontWeight: '700' },
+  wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
+  wideContent: { flex: 1, maxWidth: '100%', gap: 4 },
+  widePrompt: { flex: 1, fontSize: 16, color: '#1C3127', fontWeight: '800', textAlign: 'center' },
+  wideBoardRow: { flex: 1, minHeight: 208, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
+  wideMapNote: { flexDirection: 'column', justifyContent: 'center', alignItems: 'center', maxWidth: 110, gap: 4 },
+  wideChoicesScroll: { flexGrow: 0, flexShrink: 0 },
+  wideChoices: { flexWrap: 'nowrap', alignItems: 'center', gap: 4 },
+  wideFooter: { maxHeight: '35%' },
+  wideActions: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   safe: { flex: 1, backgroundColor: '#F4F1E7' },
   scroll: { padding: 18, paddingBottom: 32 },
   content: { width: '100%', maxWidth: 690, alignSelf: 'center', gap: 12 },
