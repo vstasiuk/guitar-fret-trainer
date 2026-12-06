@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
@@ -30,6 +30,7 @@ import { tunerTranslations } from './tunerTranslations';
 import { translations } from './translations';
 import { usePracticeReminders } from './usePracticeReminders';
 import { ReminderSettings, ReminderInvitation } from './ReminderSettings';
+import { SettingsGroup, SettingsDivider, SettingsLabel, SettingsSwitch, SettingsRow, SettingsSegments, ui } from './settingsUI';
 
 const guitarAudio = requireOptionalNativeModule<{
   play(pitch: number): Promise<void>;
@@ -101,62 +102,39 @@ function Choice({ label, selected, onPress, large, color }: {
 
 function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
   const text = translations[settings.language];
-
-  return (
-    <>
-      <Text style={styles.heading}>{text.language}</Text>
-      <View style={styles.choices}>
-        {languages.map(({ value, label }) => (
-          <Choice key={value} label={label} selected={settings.language === value}
-            onPress={() => update({ ...settings, language: value })} />
-        ))}
-      </View>
-      <Text style={styles.heading}>{text.mode}</Text>
-      <View style={styles.choices}>
-        <Choice label={text.modes.basic} selected={settings.mode === 'basic'}
-          onPress={() => update({ ...settings, mode: 'basic' })} />
-        <Choice label={text.modes.advanced} selected={settings.mode === 'advanced'}
-          onPress={() => update({ ...settings, mode: 'advanced' })} />
-      </View>
-      {settings.mode === 'advanced' && (
-        <>
-          <Text style={styles.heading}>{text.notationHeading}</Text>
-          <View style={styles.choices}>
-            {notationChoices.map((value) => (
-              <Choice key={value} label={text.notation[value]} selected={settings.notation === value}
-                onPress={() => update({ ...settings, notation: value })} />
-            ))}
-          </View>
-        </>
-      )}
-      <Text style={styles.heading}>{text.exerciseNotes}</Text>
-      <View style={styles.choices}>
-        <Choice label={text.letters} selected={settings.noteDisplay === 'letters'}
-          onPress={() => update({ ...settings, noteDisplay: 'letters' })} />
-        <Choice label={text.staff} selected={settings.noteDisplay === 'staff'}
-          onPress={() => update({ ...settings, noteDisplay: 'staff' })} />
-      </View>
-      {settings.noteDisplay === 'staff' && (
-        <Text style={styles.muted}>{text.staffHint}</Text>
-      )}
-      <View style={styles.settingRow}>
-        <Text style={styles.settingLabel}>{text.noteColors}</Text>
-        <Switch accessibilityLabel={text.noteColors} value={settings.noteColors}
-          onValueChange={(noteColors) => update({ ...settings, noteColors })} />
-      </View>
-      <View style={styles.settingRow}>
-        <Text style={styles.settingLabel}>{text.noteSound}</Text>
-        <Switch accessibilityLabel={text.noteSound} value={settings.noteSound}
-          onValueChange={(noteSound) => update({ ...settings, noteSound })} />
-      </View>
-      <Text style={styles.heading}>{text.findSettings}</Text>
-      <View style={styles.choices}>
-        <Choice label={text.findOnString} selected={settings.findMode === 'string'}
-          onPress={() => update({ ...settings, findMode: 'string' })} />
-        <Choice label={text.findAll} selected={settings.findMode === 'all'}
-          onPress={() => update({ ...settings, findMode: 'all' })} />
-      </View>
-      <Text style={styles.heading}>{text.strings}</Text>
+  const [languageExpanded, setLanguageExpanded] = useState(false);
+  const currentLanguage = languages.find(item => item.value === settings.language)?.label;
+  return <>
+    <SettingsGroup title={text.settingsGeneral}>
+      <SettingsRow icon="A" label={text.language} value={currentLanguage} expanded={languageExpanded} onPress={() => setLanguageExpanded(!languageExpanded)} />
+      {languageExpanded && <View>{languages.map(({ value, label }) => (
+        <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: settings.language === value }} onPress={() => { update({ ...settings, language: value }); setLanguageExpanded(false); }} style={styles.languageOption}>
+          <Text style={ui.label}>{label}</Text><Text style={styles.languageCheck}>{settings.language === value ? '✓' : '○'}</Text>
+        </Pressable>
+      ))}</View>}
+    </SettingsGroup>
+    <SettingsGroup title={text.settingsLearning}>
+      <SettingsLabel icon="◇" label={text.mode} />
+      <SettingsSegments options={[{ value: 'basic', label: text.modes.basic }, { value: 'advanced', label: text.modes.advanced }]} value={settings.mode} onChange={mode => update({ ...settings, mode })} />
+      {settings.mode === 'advanced' && <>
+        <SettingsDivider />
+        <SettingsLabel icon="♯" label={text.notationHeading} />
+        <SettingsSegments options={notationChoices.map(value => ({ value, label: text.notation[value] }))} value={settings.notation} onChange={notation => update({ ...settings, notation })} />
+      </>}
+      <SettingsDivider />
+      <SettingsLabel icon="♫" label={text.exerciseNotes} />
+      <SettingsSegments options={[{ value: 'letters', label: text.letters }, { value: 'staff', label: text.staff }]} value={settings.noteDisplay} onChange={noteDisplay => update({ ...settings, noteDisplay })} />
+      {settings.noteDisplay === 'staff' && <Text style={ui.muted}>{text.staffHint}</Text>}
+      <SettingsDivider />
+      <SettingsSwitch icon="◉" label={text.noteColors} value={settings.noteColors} onChange={noteColors => update({ ...settings, noteColors })} />
+      <SettingsDivider />
+      <SettingsSwitch icon="♪" label={text.noteSound} value={settings.noteSound} onChange={noteSound => update({ ...settings, noteSound })} />
+      <SettingsDivider />
+      <SettingsLabel icon="◎" label={text.findSettings} />
+      <SettingsSegments options={[{ value: 'string', label: text.findOnString }, { value: 'all', label: text.findAll }]} value={settings.findMode} onChange={findMode => update({ ...settings, findMode })} />
+    </SettingsGroup>
+    <SettingsGroup title={text.settingsFretboard}>
+      <SettingsLabel icon="≡" label={text.strings} />
       <View style={styles.choices}>
         {strings.map(({ name, number }) => {
           const selected = settings.strings.includes(number);
@@ -171,14 +149,14 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
           );
         })}
       </View>
-      <Text style={styles.heading}>{text.firstFret}</Text>
+      <SettingsLabel icon="↦" label={text.firstFret} />
       <View style={styles.choices}>
         {frets.map((fret) => (
           <Choice key={fret} label={String(fret)} selected={settings.first === fret}
             onPress={() => update({ ...settings, first: fret, last: Math.max(fret, settings.last) })} />
         ))}
       </View>
-      <Text style={styles.heading}>{text.lastFret}</Text>
+      <SettingsLabel icon="↤" label={text.lastFret} />
       <View style={styles.choices}>
         {frets.map((fret) => (
           <Choice key={fret} label={String(fret)} selected={settings.last === fret}
@@ -186,9 +164,8 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
         ))}
       </View>
       <Text style={styles.muted}>{text.openStringHint}</Text>
-      <Text style={[styles.muted, styles.version]}>{text.version(version)}</Text>
-    </>
-  );
+    </SettingsGroup>
+  </>;
 }
 
 function FretboardMap({ settings }: { settings: Settings }) {
@@ -590,16 +567,17 @@ function Trainer() {
               <>
                 <ReminderSettings language={settings.language} reminders={reminders} />
                 <PracticeSettings settings={settings} update={updateSettings} />
-                {Platform.OS === 'android' && (
-                  <>
-                    <Button secondary disabled={updates.checking || !ready} onPress={updates.check}>
-                      {updates.checking ? text.checkingUpdates : text.checkUpdates}
-                    </Button>
-                    <Button secondary onPress={() => {
+                <SettingsGroup title={text.settingsAbout}>
+                  {Platform.OS === 'android' && <>
+                    <SettingsRow icon="↻" label={updates.checking ? text.checkingUpdates : text.checkUpdates} disabled={updates.checking || !ready} onPress={updates.check} />
+                    <SettingsDivider />
+                    <SettingsRow icon="☆" label={text.rateApp} onPress={() => {
                       void openReviewPage().catch(() => Alert.alert(text.rateApp, text.storeError));
-                    }}>{text.rateApp}</Button>
-                  </>
-                )}
+                    }} />
+                    <SettingsDivider />
+                  </>}
+                  <SettingsRow icon="i" label={appConfig.name} value={text.version(version)} />
+                </SettingsGroup>
               </>
             )}
             {page === 'metronome' && <MetronomeScreen language={settings.language} />}
@@ -637,8 +615,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.78 },
   lessonText: { fontSize: 17, lineHeight: 25, color: '#263F33' },
   heading: { color: '#263F33', fontSize: 18, fontWeight: '800', marginTop: 6 },
-  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, gap: 8 },
-  settingLabel: { color: '#263F33', fontSize: 18, fontWeight: '800', flexShrink: 1 },
+  languageOption: { flexDirection: 'row', alignItems: 'center', minHeight: 46, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#CBD4C3' },
+  languageCheck: { color: '#305D48', fontSize: 20 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3', paddingHorizontal: 10 },
   largeChoice: { minWidth: 48, minHeight: 48 },
@@ -649,7 +627,6 @@ const styles = StyleSheet.create({
   staffChoice: { justifyContent: 'center', alignItems: 'center', padding: 3, borderRadius: 10, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3' },
   mapNote: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   muted: { color: '#505F53', fontSize: 14 },
-  version: { marginTop: 8, textAlign: 'center' },
   quizScroll: { flex: 1 },
   quizHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   noteRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },

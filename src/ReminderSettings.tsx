@@ -2,15 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { Settings } from './music';
 import { getReminderDiagnostics, getTestReminderState, openReminderSystemSettings, type ReminderDiagnostics } from './nativeReminders';
+import { SettingsDivider, SettingsIcon, SettingsRow, settingsColors, ui } from './settingsUI';
+import { reminderRecoveryAction } from './reminderStatus';
 import { reminderText } from './reminderTranslations';
 import type { PracticeReminders } from './usePracticeReminders';
 
 type Props = { language: Settings['language']; reminders: PracticeReminders };
 const formatTime = (hour: number, minute: number) => [hour, minute].map(n => String(n).padStart(2, '0')).join(':');
 
-function Action({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.action, disabled && { opacity: 0.5 }]}>
-    <Text style={styles.label}>{label}</Text>
+function Action({ label, onPress, disabled, primary }: { label: string; onPress: () => void; disabled?: boolean; primary?: boolean }) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.action, primary && styles.primary, (disabled || pressed) && { opacity: 0.5 }]}>
+    <Text style={[styles.label, primary && { color: "#fff", textAlign: "center" }]}>{label}</Text>
   </Pressable>;
 }
 
@@ -26,7 +28,9 @@ export function ReminderSettings({ language, reminders: r }: Props) {
   }, [r.preferences]);
 
   const systemSettings = () => void openReminderSystemSettings(language).catch(() => Alert.alert(t.title, t.scheduleError)).finally(r.refreshDiagnostics);
-  const warning = r.preferences.enabled && ['permission', 'quiet', 'scheduleError'].includes(r.status);
+  const recovery = r.supported && r.preferences.enabled ? reminderRecoveryAction(r.status, r.diagnostics) : undefined;
+  const warning = Boolean(recovery);
+  const switchColors = { trackColor: { false: '#C5C9BE', true: settingsColors.accent }, thumbColor: '#FFFFFF', ios_backgroundColor: '#C5C9BE' };
   function save() {
     const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
     if (draft.enabled && (!match || Number(match[1]) > 23 || Number(match[2]) > 59)) {
@@ -37,16 +41,21 @@ export function ReminderSettings({ language, reminders: r }: Props) {
   }
   return <>
     <View style={styles.card}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={styles.row}>
-        <Text style={styles.heading}>{t.title}</Text><Text style={styles.label}>{expanded ? '⌃' : '⌄'}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={ui.row}>
+        <SettingsIcon symbol="🔔︎" />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={ui.label}>{t.title}</Text>
+          {!warning && <Text style={ui.muted}>{!r.supported ? t.unsupported : t[r.status]}{r.supported && r.status === 'active' ? ' · ' + formatTime(r.preferences.hour, r.preferences.minute) : ''}</Text>}
+        </View>
+        <Text style={ui.chevron}>{expanded ? '⌃' : '⌄'}</Text>
       </Pressable>
-      <Text style={warning ? styles.warning : styles.muted}>{!r.supported ? t.unsupported : t[r.status]}{r.supported && r.status === 'active' ? ' · ' + formatTime(r.preferences.hour, r.preferences.minute) : ''}</Text>
-      {r.supported && warning && <>
-        {r.status === 'permission' && <Action label={t.allow} disabled={r.busy || !r.loaded} onPress={r.offer} />}
-        <Action label={t.settings} onPress={systemSettings} />
-      </>}
+      {recovery && <View style={styles.warningPanel}>
+        <Text accessibilityLiveRegion="polite" style={styles.warning}>{t[r.status]}</Text>
+        <Action primary label={recovery === 'allow' ? t.allow : recovery === 'retry' ? t.retryStatus : t.settings} disabled={r.busy || !r.loaded} onPress={recovery === 'allow' ? r.offer : recovery === 'retry' ? r.refreshDiagnostics : systemSettings} />
+      </View>}
       {expanded && <>
-        <View style={styles.row}><Text style={styles.label}>{t.enabled}</Text><Switch accessibilityLabel={t.enabled} value={draft.enabled} disabled={!r.loaded || r.busy} onValueChange={enabled => setDraft({ ...draft, enabled })} /></View>
+        <SettingsDivider />
+        <View style={styles.row}><Text style={styles.label}>{t.enabled}</Text><Switch {...switchColors} accessibilityLabel={t.enabled} value={draft.enabled} disabled={!r.loaded || r.busy} onValueChange={enabled => setDraft({ ...draft, enabled })} /></View>
         {draft.enabled && <>
           <View style={styles.row}><Text style={styles.label}>{t.time}</Text><TextInput accessibilityLabel={t.time} style={styles.input} value={time} onChangeText={setTime} placeholder="19:00" maxLength={5} autoCorrect={false} /></View>
           <View style={styles.days}>{[1,2,3,4,5,6,0].map(day => {
@@ -56,10 +65,10 @@ export function ReminderSettings({ language, reminders: r }: Props) {
               setDraft({ ...draft, days: selected ? draft.days.filter(d => d !== day) : [...draft.days, day] });
             }}><Text style={[styles.label, selected && { color: '#fff' }]}>{t.days[day]}</Text></Pressable>;
           })}</View>
-          <View style={styles.row}><Text style={styles.label}>{t.skip}</Text><Switch accessibilityLabel={t.skip} value={draft.skipActiveDay} onValueChange={skipActiveDay => setDraft({ ...draft, skipActiveDay })} /></View>
+          <View style={styles.row}><Text style={styles.label}>{t.skip}</Text><Switch {...switchColors} accessibilityLabel={t.skip} value={draft.skipActiveDay} onValueChange={skipActiveDay => setDraft({ ...draft, skipActiveDay })} /></View>
         </>}
-        <Action label={t.save} disabled={!r.loaded || r.busy || (draft.enabled && !draft.days.length)} onPress={save} />
-        {r.supported && !warning && <Action label={t.settings} onPress={systemSettings} />}
+        <Action primary label={t.save} disabled={!r.loaded || r.busy || (draft.enabled && !draft.days.length)} onPress={save} />
+        {r.supported && !warning && <SettingsRow icon="⚙" label={t.settings} onPress={systemSettings} />}
       </>}
     </View>
     {r.developer && <View style={styles.card}>
@@ -67,7 +76,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
         <Text style={styles.heading}>{t.developer}</Text><Text style={styles.label}>{devExpanded ? '⌃' : '⌄'}</Text>
       </Pressable>
       {devExpanded && <>
-        <View style={styles.row}><Text style={styles.label}>{t.developerEnabled}</Text><Switch accessibilityLabel={t.developer} value={r.developer} onValueChange={r.changeDeveloper} /></View>
+        <View style={styles.row}><Text style={styles.label}>{t.developerEnabled}</Text><Switch {...switchColors} accessibilityLabel={t.developer} value={r.developer} onValueChange={r.changeDeveloper} /></View>
         <DeveloperReminderDiagnostics language={language} reminders={r} />
       </>}
     </View>}
@@ -166,11 +175,13 @@ export function ReminderInvitation({ language, reminders: r }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 14, gap: 10, borderRadius: 14, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3' },
+  card: { padding: 14, gap: 10, borderRadius: 18, borderWidth: 1, borderColor: '#CBD4C3', backgroundColor: '#FFFCF3' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 44 },
   heading: { fontSize: 18, fontWeight: '800', color: '#263F33', flexShrink: 1 },
   label: { color: '#254334', fontWeight: '700', fontSize: 16, flexShrink: 1 },
   muted: { color: '#505F53', fontSize: 14 },
+  warningPanel: { padding: 12, borderRadius: 12, gap: 10, backgroundColor: "#F3E9D7" },
+  primary: { backgroundColor: settingsColors.accent },
   warning: { color: '#88511D', fontSize: 14 },
   input: { minWidth: 90, borderWidth: 1, borderColor: '#CBD4C3', borderRadius: 10, padding: 10, color: '#263F33', fontSize: 18, textAlign: 'center' },
   action: { minHeight: 44, justifyContent: 'center', alignItems: 'center', padding: 10, backgroundColor: '#E5E9DA', borderRadius: 12 },

@@ -1,4 +1,8 @@
 const uk = {
+  settingsGeneral: 'Загальні',
+  settingsLearning: 'Навчання',
+  settingsFretboard: 'Гриф і діапазон',
+  settingsAbout: 'Про застосунок',
   history: 'Історія занять',
   currentStreak: (days: number) => `Поточна серія · днів поспіль: ${days}`,
   bestStreak: (days: number) => `Найдовша серія · днів поспіль: ${days}`,
@@ -81,6 +85,10 @@ const uk = {
 };
 
 const en: typeof uk = {
+  settingsGeneral: 'General',
+  settingsLearning: 'Practice',
+  settingsFretboard: 'Fretboard and range',
+  settingsAbout: 'About the app',
   history: 'Practice history',
   currentStreak: (days) => `Current streak · ${days} ${days === 1 ? 'day' : 'days'}`,
   bestStreak: (days) => `Longest streak · ${days} ${days === 1 ? 'day' : 'days'}`,
@@ -163,6 +171,10 @@ const en: typeof uk = {
 };
 
 const de: typeof uk = {
+  settingsGeneral: 'Allgemein',
+  settingsLearning: 'Üben',
+  settingsFretboard: 'Griffbrett und Bereich',
+  settingsAbout: 'Über die App',
   history: 'Übungsverlauf',
   currentStreak: (days) => `Aktuelle Serie · ${days} ${days === 1 ? 'Tag' : 'Tage'}`,
   bestStreak: (days) => `Längste Serie · ${days} ${days === 1 ? 'Tag' : 'Tage'}`,
@@ -240,6 +252,10 @@ const de: typeof uk = {
 };
 
 const fr: typeof uk = {
+  settingsGeneral: 'Général',
+  settingsLearning: 'Entraînement',
+  settingsFretboard: 'Manche et étendue',
+  settingsAbout: 'À propos',
   history: 'Historique des séances',
   currentStreak: (days) => `Série en cours · ${days} ${days > 1 ? 'jours' : 'jour'}`,
   bestStreak: (days) => `Meilleure série · ${days} ${days > 1 ? 'jours' : 'jour'}`,
@@ -318,6 +334,10 @@ const fr: typeof uk = {
 };
 
 const es: typeof uk = {
+  settingsGeneral: 'General',
+  settingsLearning: 'Práctica',
+  settingsFretboard: 'Diapasón y rango',
+  settingsAbout: 'Acerca de la app',
   history: 'Historial de práctica',
   currentStreak: (days) => `Racha actual · ${days} ${days === 1 ? 'día' : 'días'}`,
   bestStreak: (days) => `Mejor racha · ${days} ${days === 1 ? 'día' : 'días'}`,

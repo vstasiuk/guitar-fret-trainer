@@ -1,0 +1,44 @@
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+
+export const settingsColors = { ink: '#263F33', accent: '#305D48', muted: '#505F53', border: '#CBD4C3', surface: '#FFFCF3', tint: '#E5E9DA' };
+
+export function SettingsIcon({ symbol }: { symbol: string }) {
+  return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={ui.icon}><Text style={ui.iconText}>{symbol}</Text></View>;
+}
+export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  return <View style={ui.group}><Text accessibilityRole="header" style={ui.sectionTitle}>{title}</Text><View style={ui.card}>{children}</View></View>;
+}
+export function SettingsDivider() { return <View style={ui.divider} />; }
+export function SettingsLabel({ icon, label }: { icon: string; label: string }) {
+  return <View style={ui.row}><SettingsIcon symbol={icon} /><Text style={ui.label}>{label}</Text></View>;
+}
+export function SettingsSwitch({ label, icon, value, onChange }: { label: string; icon: string; value: boolean; onChange: (v: boolean) => void }) {
+  return <View style={ui.row}><SettingsIcon symbol={icon} /><Text style={ui.label}>{label}</Text><Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ false: '#C5C9BE', true: settingsColors.accent }} thumbColor="#FFFFFF" ios_backgroundColor="#C5C9BE" /></View>;
+}
+export function SettingsRow({ label, icon, value, onPress, disabled, expanded }: { label: string; icon: string; value?: string; onPress?: () => void; disabled?: boolean; expanded?: boolean }) {
+  const body = <><SettingsIcon symbol={icon} /><View style={{ flex: 1, gap: 3 }}><Text style={ui.label}>{label}</Text>{value !== undefined && <Text style={ui.muted}>{value}</Text>}</View>{onPress && <Text style={ui.chevron}>{expanded === undefined ? '›' : expanded ? '⌃' : '⌄'}</Text>}</>;
+  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={value ? label + ', ' + value : label} accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress} style={({ pressed }) => [ui.row, (pressed || disabled) && { opacity: 0.6 }]}>{body}</Pressable> : <View style={ui.row}>{body}</View>;
+}
+export function SettingsSegments<T extends string>({ options, value, onChange }: { options: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return <View style={ui.segments}>{options.map(option => {
+    const selected = option.value === value;
+    return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => onChange(option.value)} style={({ pressed }) => [ui.segment, selected && ui.segmentSelected, pressed && { opacity: .75 }]}><Text style={[ui.segmentText, selected && { color: '#FFFFFF' }]}>{option.label}</Text></Pressable>;
+  })}</View>;
+}
+export const ui = StyleSheet.create({
+  group: { gap: 6 },
+  sectionTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 1, color: settingsColors.muted, marginLeft: 4, marginTop: 4 },
+  card: { padding: 12, gap: 10, borderRadius: 18, borderWidth: 1, borderColor: settingsColors.border, backgroundColor: settingsColors.surface },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10 },
+  icon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: settingsColors.tint },
+  iconText: { color: settingsColors.accent, fontSize: 19, fontWeight: '600' },
+  label: { color: settingsColors.ink, fontSize: 16, fontWeight: '600', flexShrink: 1, flexGrow: 1 },
+  muted: { color: settingsColors.muted, fontSize: 14 },
+  chevron: { fontSize: 23, color: settingsColors.muted, paddingHorizontal: 4 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: settingsColors.border },
+  segments: { backgroundColor: settingsColors.tint, borderRadius: 12, padding: 4, gap: 4, flexDirection: 'row', flexWrap: 'wrap' },
+  segment: { flexGrow: 1, flexBasis: 90, minHeight: 44, paddingVertical: 8, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 9 },
+  segmentSelected: { backgroundColor: settingsColors.accent },
+  segmentText: { color: settingsColors.ink, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+});
