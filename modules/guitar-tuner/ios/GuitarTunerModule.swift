@@ -5,6 +5,23 @@ import ExpoModulesCore
 public final class GuitarTunerModule: Module {
   private var engine: AVAudioEngine?
   private var tapInstalled = false
+  private var sessionConfigured = false
+  private let audioQueue = DispatchQueue(label: "guitar.tuner.audio", qos: .userInitiated)
+  // Protect only the event token, never hold the lock across AVFoundation calls.
+  private let eventLock = NSLock()
+  private var activeRun: UUID?
+
+  private func setRun(_ run: UUID?) {
+    eventLock.lock()
+    activeRun = run
+    eventLock.unlock()
+  }
+
+  private func isCurrent(_ run: UUID) -> Bool {
+    eventLock.lock()
+    defer { eventLock.unlock() }
+    return activeRun == run
+  }
   private var targetHz = 0.0
   private let processing = DispatchQueue(label: "guitar.tuner.pitch")
 
@@ -17,14 +34,22 @@ public final class GuitarTunerModule: Module {
       }
     }
     AsyncFunction("setTarget") { (frequency: Double) in
-      self.processing.async { self.targetHz = frequency }
-    }.runOnQueue(.main)
+      self.targetHz = frequency
+    }.runOnQueue(processing)
     AsyncFunction("start") {
       self.stop()
       let session = AVAudioSession.sharedInstance()
       guard session.recordPermission == .granted else { throw NSError(domain: "GuitarTuner", code: 1) }
-      try session.setCategory(.record, mode: .measurement)
-      try session.setActive(true)
+      do {
+        try session.setCategory(.record, mode: .measurement)
+        self.sessionConfigured = true
+        try session.setActive(true)
+      } catch {
+        self.stop()
+        throw error
+      }
+      let run = UUID()
+      self.setRun(run)
       let engine = AVAudioEngine()
       self.engine = engine
       let input = engine.inputNode
@@ -37,19 +62,20 @@ public final class GuitarTunerModule: Module {
       let windowSize = Int((format.sampleRate * 0.18).rounded())
       let hopSize = Int((format.sampleRate * 0.045).rounded())
       let accumulator = PitchAccumulator()
-      input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(hopSize), format: format) { [weak self, weak engine] buffer, _ in
+      input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(hopSize), format: format) { [weak self] buffer, _ in
         guard let samples = buffer.floatChannelData?[0] else { return }
         let copy = Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
-        self?.processing.async {
+        self?.processing.async { [weak self] in
+          guard let self, self.isCurrent(run) else { return }
           accumulator.pending.append(contentsOf: copy)
           if accumulator.pending.count >= windowSize {
             // Analyze the most recent samples once per callback; never publish a burst of old readings.
             let frame = Array(accumulator.pending.suffix(windowSize))
             accumulator.pending = Array(frame.suffix(windowSize - hopSize))
-            let pitch = detectPitch(frame, rate: format.sampleRate, targetHz: self?.targetHz ?? 0)
+            let pitch = detectPitch(frame, rate: format.sampleRate, targetHz: self.targetHz)
             let level = signalLevel(frame)
-            DispatchQueue.main.async { [weak self, weak engine] in
-              guard let self, let engine, self.engine === engine else { return }
+            DispatchQueue.main.async { [weak self] in
+              guard let self, self.isCurrent(run) else { return }
               self.sendEvent("onPitch", ["frequency": pitch, "level": level])
             }
           }
@@ -57,19 +83,26 @@ public final class GuitarTunerModule: Module {
       }
       self.tapInstalled = true
       do { try engine.start() } catch { self.stop(); throw error }
-    }.runOnQueue(.main)
-    AsyncFunction("stop") { self.stop() }.runOnQueue(.main)
-    OnDestroy { self.stop() }
+    }.runOnQueue(audioQueue)
+    AsyncFunction("stop") { self.stop() }.runOnQueue(audioQueue)
+    OnDestroy { self.audioQueue.async { self.stop() } }
   }
 
+  // All engine and session state is owned by audioQueue.
   private func stop() {
-    guard let engine else { return }
-    self.engine = nil
-    engine.stop()
-    if tapInstalled { engine.inputNode.removeTap(onBus: 0) }
+    setRun(nil)
+    if let engine {
+      self.engine = nil
+      engine.stop()
+      if tapInstalled { engine.inputNode.removeTap(onBus: 0) }
+    }
     tapInstalled = false
-    try? AVAudioSession.sharedInstance().setCategory(.playback)
-    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    if sessionConfigured {
+      sessionConfigured = false
+      let session = AVAudioSession.sharedInstance()
+      try? session.setActive(false, options: .notifyOthersOnDeactivation)
+      try? session.setCategory(.playback)
+    }
   }
 }
 
