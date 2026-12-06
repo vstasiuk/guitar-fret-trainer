@@ -1,9 +1,17 @@
 import { strings } from './music.ts';
 
-export const tuning = [...strings].reverse().map(string => ({
-  ...string, frequency: 440 * 2 ** ((string.openPitch - 69) / 12),
+export const DEFAULT_A4 = 440;
+export const MIN_A4 = 415;
+export const MAX_A4 = 466;
+export function normalizeA4(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(MIN_A4, Math.min(MAX_A4, Math.round(value))) : DEFAULT_A4;
+}
+export function tuningFor(a4 = DEFAULT_A4) { return [...strings].reverse().map(string => ({
+  ...string, frequency: normalizeA4(a4) * 2 ** ((string.openPitch - 69) / 12),
   octave: Math.floor(string.openPitch / 12) - 1,
-}));
+})); }
+export const tuning = tuningFor();
 
 export function centsFrom(frequency: number, target: number) {
   return 1200 * Math.log2(frequency / target);
@@ -11,7 +19,8 @@ export function centsFrom(frequency: number, target: number) {
 
 export const TUNED_TOLERANCE_CENTS = 5;
 
-export function tuningReading(frequency: number, selected?: number) {
+export function tuningReading(frequency: number, selected?: number, a4 = DEFAULT_A4) {
+  const tuning = tuningFor(a4);
   if (!Number.isFinite(frequency) || frequency < 55 || frequency > 450) return null;
   const target = selected === undefined
     ? tuning.reduce((best, item) => Math.abs(centsFrom(frequency, item.frequency)) < Math.abs(centsFrom(frequency, best.frequency)) ? item : best)
@@ -80,9 +89,9 @@ export class TuningProgress {
     this.resetCandidate();
   }
 
-  push(frequency: number, stabilized: number, selected: number | undefined, now: number): number[] | undefined {
-    const raw = tuningReading(frequency, selected);
-    const display = tuningReading(stabilized, selected);
+  push(frequency: number, stabilized: number, selected: number | undefined, now: number, a4 = DEFAULT_A4): number[] | undefined {
+    const raw = tuningReading(frequency, selected, a4);
+    const display = tuningReading(stabilized, selected, a4);
     if (!raw?.tuned || !display?.tuned || raw.target.number !== display.target.number) {
       this.resetCandidate();
       return;

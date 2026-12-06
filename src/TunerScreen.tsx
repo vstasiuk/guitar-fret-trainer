@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { AppState, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
-import { PitchStabilizer, TuningProgress, TUNED_TOLERANCE_CENTS, tuning, tuningReading } from './tuner';
+import { PitchStabilizer, TuningProgress, TUNED_TOLERANCE_CENTS, tuningFor, tuningReading, DEFAULT_A4, MIN_A4, MAX_A4, normalizeA4 } from './tuner';
 import { tunerTranslations } from './tunerTranslations';
 
 type TunerModule = {
@@ -14,10 +15,17 @@ type TunerModule = {
 };
 const tuner = requireOptionalNativeModule<TunerModule>('GuitarTuner');
 const isForeground = () => AppState.currentState === 'active';
-const audio = requireOptionalNativeModule<{play(pitch: number): Promise<void>; stop(): Promise<void>}>('GuitarAudio');
+const audio = requireOptionalNativeModule<{play(pitch: number): Promise<void>; playCalibrated?(pitch: number, a4: number): Promise<void>; stop(): Promise<void>}>('GuitarAudio');
 
 export function TunerScreen({ language }: { language: Language }) {
   const text = tunerTranslations[language];
+  const [a4, setA4] = useState(DEFAULT_A4);
+  const [calibrationOpen, setCalibrationOpen] = useState(false);
+  const [calibrationReady, setCalibrationReady] = useState(false);
+  const calibration = useRef(DEFAULT_A4);
+  const trackWidth = useRef(0);
+  const calibrationLoaded = useRef(false);
+  const tuning = tuningFor(a4);
   const [selected, setSelected] = useState<number>();
   const [frequency, setFrequency] = useState(0);
   const [level, setLevel] = useState<number | null>(null);
@@ -36,7 +44,7 @@ export function TunerScreen({ language }: { language: Language }) {
   const wantsListening = useRef(true);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
-  const reading = tuningReading(frequency, selected);
+  const reading = tuningReading(frequency, selected, a4);
   const target = reading?.target ?? tuning.find(s => s.number === selected);
   const stop = async (pause = false) => {
     if (pause) wantsListening.current = false;
@@ -48,7 +56,7 @@ export function TunerScreen({ language }: { language: Language }) {
     await Promise.all([tuner?.stop().catch(() => {}), audio?.stop().catch(() => {})]);
   };
   const start = async () => {
-    if (!tuner || starting.current || listening.current || !mounted.current ||
+    if (!calibrationLoaded.current || !tuner || starting.current || listening.current || !mounted.current ||
         !isForeground()) return;
     wantsListening.current = true;
     starting.current = true;
@@ -75,7 +83,7 @@ export function TunerScreen({ language }: { language: Language }) {
       lastFrame.current = Date.now();
       stabilizer.current.reset();
       progress.current.resetCandidate();
-      await tuner.setTarget(tuning.find(s => s.number === selectedRef.current)?.frequency ?? 0);
+      await tuner.setTarget(tuningFor(calibration.current).find(s => s.number === selectedRef.current)?.frequency ?? 0);
       if (!isCurrent() || !isForeground()) return;
       listening.current = true;
       await tuner.start();
@@ -104,7 +112,7 @@ export function TunerScreen({ language }: { language: Language }) {
       lastFrame.current = Date.now();
       const stabilized = stabilizer.current.push(frequency);
       setFrequency(stabilized);
-      const updated = progress.current.push(frequency, stabilized, selectedRef.current, lastFrame.current);
+      const updated = progress.current.push(frequency, stabilized, selectedRef.current, lastFrame.current, calibration.current);
       if (updated) setConfirmed(updated);
       setLevel(typeof level === 'number' && Number.isFinite(level) ? Math.max(0, level) : null);
     });
@@ -121,7 +129,17 @@ export function TunerScreen({ language }: { language: Language }) {
         setError('error');
       }
     }, 500);
-    if (wantsListening.current) void start();
+    void AsyncStorage.getItem('tuner-a4.v1').then(raw => {
+      if (!mounted.current) return;
+      const value = normalizeA4(raw !== null && /^\d{3}$/.test(raw) ? Number(raw) : DEFAULT_A4);
+      calibration.current = value;
+      setA4(value);
+    }).catch(() => {}).finally(() => {
+      if (!mounted.current) return;
+      calibrationLoaded.current = true;
+      setCalibrationReady(true);
+      if (wantsListening.current) void start();
+    });
     return () => {
       clearInterval(watchdog);
       mounted.current = false;
@@ -132,19 +150,51 @@ export function TunerScreen({ language }: { language: Language }) {
     stabilizer.current.reset();
     progress.current.resetCandidate();
     setFrequency(0);
-    void tuner?.setTarget(tuning.find(s => s.number === selected)?.frequency ?? 0).catch(() => {});
-  }, [selected]);
+    void tuner?.setTarget(tuningFor(calibration.current).find(s => s.number === selected)?.frequency ?? 0).catch(() => {});
+  }, [selected, a4]);
   const reference = async () => {
     if (!target) return;
     await stop(true);
-    if (mounted.current && isForeground()) await audio?.play(target.openPitch).catch(() => setError('error'));
+    if (mounted.current && isForeground() && calibration.current === a4) {
+      const play = a4 === DEFAULT_A4 ? audio?.play(target.openPitch) : audio?.playCalibrated?.(target.openPitch, a4);
+      await play?.catch(() => setError('error'));
+    }
   };
+  const changeCalibration = (next: number) => {
+    const value = normalizeA4(next);
+    if (!calibrationLoaded.current || value === calibration.current) return;
+    calibration.current = value;
+    stabilizer.current.reset();
+    progress.current.reset();
+    setConfirmed([]);
+    setFrequency(0);
+    setA4(value);
+    void audio?.stop().catch(() => {});
+    void AsyncStorage.setItem('tuner-a4.v1', String(value)).catch(() => {});
+  };
+  const adjustSlider = (x: number) => {
+    if (trackWidth.current > 0) changeCalibration(MIN_A4 + x / trackWidth.current * (MAX_A4 - MIN_A4));
+  };
+  const referenceAvailable = !!audio && (a4 === DEFAULT_A4 || !!audio.playCalibrated);
   const offset = Math.max(-50, Math.min(50, reading?.cents ?? 0));
   const accent = reading?.tuned ? '#83E5A8' : '#F1C36E';
   const db = level === null ? -80 : Math.max(-80, 20 * Math.log10(Math.max(level, 0.0001)));
   const meter = Math.max(0, Math.min(100, (db + 80) * 100 / 80));
   return <View style={styles.panel}>
-    <Text style={styles.muted}>{text.standard} · A4 = 440 Hz</Text>
+    <Pressable accessibilityRole="button" accessibilityState={{expanded: calibrationOpen}} onPress={() => setCalibrationOpen(v => !v)} style={styles.calibrationHeader}><Text style={styles.muted}>{text.standard} · A4 = {a4} Hz</Text><Text style={styles.label}>{calibrationOpen ? '⌃' : '⌄'}</Text></Pressable>
+    {calibrationOpen && <View style={styles.calibration}>
+      <Text style={styles.muted}>{text.calibration}</Text>
+      <View style={styles.calibrationHeader}>
+        <Pressable accessibilityRole="button" accessibilityLabel={text.decrease} disabled={!calibrationReady || a4 <= MIN_A4} onPress={() => changeCalibration(a4 - 1)} style={[styles.step, a4 <= MIN_A4 && styles.disabled]}><Text style={styles.label}>−</Text></Pressable>
+        <Text style={styles.calibrationValue}>{a4} Hz</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={text.increase} disabled={!calibrationReady || a4 >= MAX_A4} onPress={() => changeCalibration(a4 + 1)} style={[styles.step, a4 >= MAX_A4 && styles.disabled]}><Text style={styles.label}>+</Text></Pressable>
+      </View>
+      <View accessible accessibilityRole="adjustable" accessibilityLabel={text.calibration} accessibilityValue={{min: MIN_A4, max: MAX_A4, now: a4, text: a4 + ' Hz'}} accessibilityActions={[{name:'increment'}, {name:'decrement'}]} onAccessibilityAction={e => changeCalibration(a4 + (e.nativeEvent.actionName === 'increment' ? 1 : -1))} onLayout={e => { trackWidth.current = e.nativeEvent.layout.width; }} onStartShouldSetResponder={() => calibrationReady} onMoveShouldSetResponder={() => calibrationReady} onResponderGrant={e => adjustSlider(e.nativeEvent.locationX)} onResponderMove={e => adjustSlider(e.nativeEvent.locationX)} style={styles.sliderTouch}>
+        <View pointerEvents="none" style={styles.sliderTrack}><View style={[styles.sliderFill, {width: `${(a4 - MIN_A4) / (MAX_A4 - MIN_A4) * 100}%`}]}/><View style={[styles.sliderThumb, {left: `${(a4 - MIN_A4) / (MAX_A4 - MIN_A4) * 100}%`}]}/></View>
+      </View>
+      <View style={styles.calibrationHeader}>{[MIN_A4, DEFAULT_A4, MAX_A4].map(v => <Text key={v} style={styles.muted}>{v}</Text>)}</View>
+      <Pressable accessibilityRole="button" disabled={!calibrationReady || a4 === DEFAULT_A4} onPress={() => changeCalibration(DEFAULT_A4)} style={[styles.step, a4 === DEFAULT_A4 && styles.disabled]}><Text style={styles.label}>{text.resetCalibration}</Text></Pressable>
+    </View>}
     <View style={styles.row}>
       {[true,false].map(auto => <Pressable key={String(auto)} accessibilityRole="button" accessibilityState={{selected: auto === (selected === undefined)}} onPress={() => setSelected(auto ? undefined : target?.number ?? 6)} style={[styles.choice, auto === (selected === undefined) && styles.selected]}><Text style={styles.label}>{auto ? text.auto : text.manual}</Text></Pressable>)}
     </View>
@@ -158,9 +208,9 @@ export function TunerScreen({ language }: { language: Language }) {
     <View style={styles.scaleLabels}>{['−50','−25','0','+25','+50'].map(n => <Text key={n} style={styles.muted}>{n}</Text>)}</View>
     <Text style={[styles.status, {color: reading ? accent : '#F4F0DC'}]}>{reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${reading.tuned ? text.tuned : reading.cents < 0 ? text.low : text.high}` : text.waiting}</Text>
     <View style={styles.progressRow}><Text accessibilityLiveRegion="polite" style={[styles.muted, confirmed.length === tuning.length && styles.confirmedText]}>{confirmed.length === tuning.length ? text.allTuned : text.tunedProgress + ` ${confirmed.length}/${tuning.length}`}</Text><Pressable accessibilityRole="button" disabled={!confirmed.length} onPress={() => { progress.current.reset(); setConfirmed([]); }} style={styles.reset}><Text style={[styles.muted, !confirmed.length && {opacity: 0.5}]}>{text.resetProgress}</Text></Pressable></View>
-    <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}${confirmed.includes(s.number) ? " · " + text.tuned : ""}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected, confirmed.includes(s.number) && styles.confirmedString]}><Text style={[styles.muted, confirmed.includes(s.number) && styles.confirmedText]}>{confirmed.includes(s.number) ? "✓" : s.number}</Text><Text style={[styles.label, confirmed.includes(s.number) && styles.confirmedText]}>{s.name}{s.octave}</Text></Pressable>)}</View>
-    <Pressable disabled={!tuner || busy} accessibilityRole="button" onPress={() => void (active ? stop(true) : start())} style={[styles.action, (!tuner || busy) && {opacity: 0.5}]}><Text style={styles.label}>{active ? text.stop : text.start}</Text></Pressable>
-    <Pressable disabled={!target || !audio || busy} accessibilityRole="button" onPress={() => void reference()} style={[styles.choice, (!target || !audio || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
+    <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}${confirmed.includes(s.number) ? " · " + text.tuned : ""}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected, confirmed.includes(s.number) && styles.confirmedString]}><Text style={[styles.muted, confirmed.includes(s.number) && styles.confirmedText]}>{confirmed.includes(s.number) ? "✓" : s.number}</Text><Text style={[styles.label, confirmed.includes(s.number) && styles.confirmedText]}>{s.name}{s.octave}</Text>{calibrationOpen && <Text style={styles.stringFrequency}>{s.frequency.toFixed(1)}</Text>}</Pressable>)}</View>
+    <Pressable disabled={!tuner || busy || !calibrationReady} accessibilityRole="button" onPress={() => void (active ? stop(true) : start())} style={[styles.action, (!tuner || busy || !calibrationReady) && {opacity: 0.5}]}><Text style={styles.label}>{active ? text.stop : text.start}</Text></Pressable>
+    <Pressable disabled={!target || !referenceAvailable || busy} accessibilityRole="button" onPress={() => void reference()} style={[styles.choice, (!target || !referenceAvailable || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
     {active && <View style={{gap: 6}}>
       <Text style={styles.muted}>{text.signal} · {level === null ? '—' : `${Math.round(db)} dBFS`}</Text>
       <View style={styles.meter}><View style={[styles.meterFill, {width: `${meter}%`}]}/></View>
@@ -170,6 +220,16 @@ export function TunerScreen({ language }: { language: Language }) {
   </View>;
 }
 const styles = StyleSheet.create({
+  calibrationHeader: {flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:8},
+  calibration:{backgroundColor:'#24463A', borderRadius:12, padding:12, gap:8},
+  calibrationValue:{color:'#F5F0DA', fontSize:26, fontWeight:'700', fontVariant:['tabular-nums']},
+  step:{minHeight:44,minWidth:44,backgroundColor:'#327D5B',padding:8,borderRadius:10,justifyContent:'center',alignItems:'center'},
+  disabled:{opacity:0.45},
+  sliderTouch:{height:40,justifyContent:'center',marginHorizontal:10},
+  sliderTrack:{height:6,borderRadius:3,backgroundColor:'#102E25'},
+  sliderFill:{height:6,borderRadius:3,backgroundColor:'#83E5A8'},
+  sliderThumb:{position:'absolute',top:-7,width:20,height:20,borderRadius:10,marginLeft:-10,backgroundColor:'#F5F0DA'},
+  stringFrequency:{color:'#BACCBF',fontSize:10},
   meter: {height: 9, borderRadius: 5, backgroundColor: "#24463A", overflow: "hidden"},
   meterFill: {height: 9, backgroundColor: "#83E5A8"},
   panel: {backgroundColor:'#102E25', borderRadius:20, padding:16, gap:14},

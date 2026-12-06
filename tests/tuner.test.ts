@@ -70,3 +70,25 @@ test('silence, pitch changes, mismatched strings and frame gaps interrupt confir
   progress.resetCandidate();
   assert.equal(progress.push(e, e, 6, 2200), undefined);
 });
+
+test('calibrating A4 scales every string and applies to auto and manual readings', async () => {
+  const { tuningFor, normalizeA4 } = await import('../src/tuner.ts');
+  assert.equal(normalizeA4(undefined), 440);
+  assert.equal(normalizeA4(NaN), 440);
+  assert.equal(normalizeA4(400), 415);
+  assert.equal(normalizeA4(500), 466);
+  assert.equal(normalizeA4(432.4), 432);
+  for (const a4 of [415, 432, 440, 466]) {
+    for (const string of tuningFor(a4)) {
+      assert.ok(Math.abs(string.frequency - tuning.find(s => s.number === string.number)!.frequency * a4 / 440) < 1e-8);
+      assert.equal(tuningReading(string.frequency, undefined, a4)?.target.number, string.number);
+      assert.equal(tuningReading(string.frequency, string.number, a4)?.tuned, true);
+    }
+  }
+  const progress = new TuningProgress();
+  const e = tuningFor(432)[0].frequency;
+  for (let t = 0; t < 650; t += 50) assert.equal(progress.push(e, e, 6, t, 432), undefined);
+  assert.deepEqual(progress.push(e, e, 6, 650, 432), [6]);
+  progress.reset();
+  assert.equal(progress.push(e, e, 6, 700, 440), undefined);
+});
