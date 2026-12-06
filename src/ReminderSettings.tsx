@@ -3,6 +3,7 @@ import { Alert, AppState, Pressable, StyleSheet, Switch, Text, TextInput, View }
 import type { Settings } from './music';
 import { getReminderDiagnostics, getTestReminderState, openReminderSystemSettings, type ReminderDiagnostics } from './nativeReminders';
 import { SettingsDivider, SettingsIcon, SettingsRow, settingsColors, ui } from './settingsUI';
+import { editReminderTime, parseReminderTime } from './reminderTime';
 import { reminderRecoveryAction } from './reminderStatus';
 import { reminderText } from './reminderTranslations';
 import type { PracticeReminders } from './usePracticeReminders';
@@ -31,13 +32,13 @@ export function ReminderSettings({ language, reminders: r }: Props) {
   const recovery = r.supported && r.preferences.enabled ? reminderRecoveryAction(r.status, r.diagnostics) : undefined;
   const warning = Boolean(recovery);
   const switchColors = { trackColor: { false: '#C5C9BE', true: settingsColors.accent }, thumbColor: '#FFFFFF', ios_backgroundColor: '#C5C9BE' };
+  const parsedTime = parseReminderTime(time);
   function save() {
-    const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
-    if (draft.enabled && (!match || Number(match[1]) > 23 || Number(match[2]) > 59)) {
+    if (draft.enabled && !parsedTime) {
       Alert.alert(t.title, t.invalidTime);
       return;
     }
-    void r.save({ ...draft, hour: draft.enabled && match ? Number(match[1]) : r.preferences.hour, minute: draft.enabled && match ? Number(match[2]) : r.preferences.minute, offered: true }, draft.enabled);
+    void r.save({ ...draft, hour: draft.enabled && parsedTime ? parsedTime.hour : r.preferences.hour, minute: draft.enabled && parsedTime ? parsedTime.minute : r.preferences.minute, offered: true }, draft.enabled);
   }
   return <>
     <View style={styles.card}>
@@ -57,7 +58,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
         <SettingsDivider />
         <View style={styles.row}><Text style={styles.label}>{t.enabled}</Text><Switch {...switchColors} accessibilityLabel={t.enabled} value={draft.enabled} disabled={!r.loaded || r.busy} onValueChange={enabled => setDraft({ ...draft, enabled })} /></View>
         {draft.enabled && <>
-          <View style={styles.row}><Text style={styles.label}>{t.time}</Text><TextInput accessibilityLabel={t.time} style={styles.input} value={time} onChangeText={setTime} placeholder="19:00" maxLength={5} autoCorrect={false} /></View>
+          <View style={styles.row}><Text style={styles.label}>{t.time}</Text><TextInput accessibilityLabel={t.time} style={styles.input} value={time} onChangeText={value => setTime(previous => editReminderTime(previous, value))} placeholder="19:00" selectTextOnFocus autoCorrect={false} autoCapitalize="none" /></View>
           <View style={styles.days}>{[1,2,3,4,5,6,0].map(day => {
             const selected = draft.days.includes(day);
             return <Pressable key={day} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.day, selected && styles.selected]} onPress={() => {
@@ -67,7 +68,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
           })}</View>
           <View style={styles.row}><Text style={styles.label}>{t.skip}</Text><Switch {...switchColors} accessibilityLabel={t.skip} value={draft.skipActiveDay} onValueChange={skipActiveDay => setDraft({ ...draft, skipActiveDay })} /></View>
         </>}
-        <Action primary label={t.save} disabled={!r.loaded || r.busy || (draft.enabled && !draft.days.length)} onPress={save} />
+        <Action primary label={t.save} disabled={!r.loaded || r.busy || (draft.enabled && (!draft.days.length || !parsedTime))} onPress={save} />
         {r.supported && !warning && <SettingsRow icon="⚙" label={t.settings} onPress={systemSettings} />}
       </>}
     </View>
