@@ -7,5 +7,6 @@ export function fretboardLayout(width: number, height: number, count: number) {
 }
 
 export function shouldSuggestLandscape(first: number, last: number) {
-  return last - first + 1 > 5;
+  // The open string (fret 0) is not a fret.
+  return last - Math.max(1, first) + 1 > 5;
 }

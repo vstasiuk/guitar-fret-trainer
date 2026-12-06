@@ -12,7 +12,9 @@ test('narrow boards retain usable cells and allow horizontal scroll', () => {
   assert.deepEqual(fretboardLayout(320, 160, 13), { columnWidth: 44, rowHeight: 28 });
 });
 
-test('suggest landscape when more than five fret positions are shown', () => {
+test('suggest landscape when more than five frets are shown, excluding open strings', () => {
+  assert.equal(shouldSuggestLandscape(0, 5), false);
+  assert.equal(shouldSuggestLandscape(0, 6), true);
   assert.equal(shouldSuggestLandscape(1, 5), false);
   assert.equal(shouldSuggestLandscape(1, 6), true);
   assert.equal(shouldSuggestLandscape(0, 12), true);
