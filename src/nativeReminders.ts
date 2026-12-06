@@ -1,0 +1,228 @@
+import { Linking, Platform } from "react-native";
+import { isRunningInExpoGo } from "expo";
+import { reminderText } from "./reminderTranslations";
+import type { Settings } from "./music";
+type Language = Settings["language"];
+import {
+  planReminders,
+  REMINDER_CHANNEL,
+  REMINDER_PREFIX,
+  type ReminderPreferences,
+} from "./reminderPlan";
+
+
+export const remindersSupported = () =>
+  (Platform.OS === "android" || Platform.OS === "ios") && !isRunningInExpoGo();
+const native = () => import("expo-notifications");
+export const REMINDER_TEST_ID = "guitar-practice-reminder-test";
+
+export async function reminderPermission(language: Language, request = false) {
+  if (!remindersSupported()) return false;
+  const n = await native();
+  if (Platform.OS === "android") {
+    await n.setNotificationChannelAsync(REMINDER_CHANNEL, {
+      name: reminderText[language].title,
+      importance: n.AndroidImportance.HIGH,
+      sound: "default",
+    });
+  }
+  let permission = await n.getPermissionsAsync();
+  const permitted = () =>
+    permission.granted ||
+    permission.ios?.status === n.IosAuthorizationStatus.PROVISIONAL;
+  if (request && !permitted() && permission.canAskAgain) {
+    permission = await n.requestPermissionsAsync({
+      ios: { allowAlert: true, allowSound: true, allowBadge: false },
+    });
+  }
+  return permitted();
+}
+
+let operations: Promise<unknown> = Promise.resolve();
+export function reconcileReminders(
+  preferences: ReminderPreferences,
+  activityDates: readonly number[],
+  language: Language,
+) {
+  const operation = operations.then(async () => {
+    if (!remindersSupported()) return;
+    const n = await native();
+    const allowed = preferences.enabled && (await reminderPermission(language));
+    const pending = await n.getAllScheduledNotificationsAsync();
+    const existing = pending.filter((item) =>
+      item.identifier.startsWith(REMINDER_PREFIX),
+    );
+    const reserved = pending.filter(
+      (item) =>
+        !item.identifier.startsWith(REMINDER_PREFIX) &&
+        item.identifier !== REMINDER_TEST_ID,
+    ).length;
+    const now = new Date();
+    const dates = allowed ? planReminders(preferences, now, activityDates) : [];
+    const desired = new Map(
+      dates.slice(0, Math.max(0, 56 - reserved)).map((date) => {
+        const { notificationTitle: title, notificationBody: body } = reminderText[language];
+        const identifier = REMINDER_PREFIX + date.getTime();
+        return [identifier, { date, title, body }] as const;
+      }),
+    );
+    for (const item of existing) {
+      const target = desired.get(item.identifier);
+      if (
+        target &&
+        item.content.title === target.title &&
+        item.content.body === target.body
+      ) {
+        desired.delete(item.identifier);
+      } else {
+        await n.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+    for (const [identifier, item] of desired) {
+      await n.scheduleNotificationAsync({
+        identifier,
+        content: {
+          title: item.title,
+          body: item.body,
+          sound: "default",
+          priority: n.AndroidNotificationPriority.HIGH,
+          data: { practiceReminder: true },
+        },
+        trigger: {
+          type: n.SchedulableTriggerInputTypes.DATE,
+          date: item.date,
+          channelId: REMINDER_CHANNEL,
+        },
+      });
+    }
+  });
+  operations = operation.catch(() => undefined);
+  return operation;
+}
+
+export type ReminderDiagnostics = {
+  allowed: boolean;
+  channel: "normal" | "quiet" | "blocked";
+  scheduledCount: number;
+  androidImportance?: string;
+  nextReminder?: Date;
+};
+
+// The identifier records the date of the one-shot request. Only count actual
+// pending requests returned by the native OS, never the hypothetical plan.
+export async function getReminderDiagnostics(language: Language): Promise<ReminderDiagnostics> {
+  const n = await native();
+  const allowed = await reminderPermission(language);
+  const channel =
+    Platform.OS === "android"
+      ? await n.getNotificationChannelAsync(REMINDER_CHANNEL)
+      : null;
+  const ios =
+    Platform.OS === "ios" ? (await n.getPermissionsAsync()).ios : undefined;
+  const pending = await n.getAllScheduledNotificationsAsync();
+  const now = Date.now();
+  const dates = pending
+    .filter((item) => item.identifier.startsWith(REMINDER_PREFIX))
+    .map((item) => Number(item.identifier.slice(REMINDER_PREFIX.length)))
+    .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now)
+    .sort((a, b) => a - b);
+  return {
+    allowed,
+    channel:
+      channel?.importance === n.AndroidImportance.NONE
+        ? "blocked"
+        : (channel &&
+              (channel.importance < n.AndroidImportance.HIGH ||
+                channel.sound === null)) ||
+            (ios &&
+              (ios.status === n.IosAuthorizationStatus.PROVISIONAL ||
+                ios.allowsAlert === false ||
+                ios.allowsSound === false))
+          ? "quiet"
+          : "normal",
+    scheduledCount: dates.length,
+    androidImportance: channel
+      ? n.AndroidImportance[channel.importance]
+      : undefined,
+    nextReminder: dates.length ? new Date(dates[0]) : undefined,
+  };
+}
+
+export async function sendTestReminder(language: Language): Promise<boolean> {
+  if (!remindersSupported() || !(await reminderPermission(language, true))) return false;
+  const n = await native();
+  if (
+    Platform.OS === "android" &&
+    (await n.getNotificationChannelAsync(REMINDER_CHANNEL))?.importance ===
+      n.AndroidImportance.NONE
+  )
+    return false;
+  // Keep the test outside the recurring schedule and avoid duplicate tests.
+  await n.cancelScheduledNotificationAsync(REMINDER_TEST_ID);
+  await n.scheduleNotificationAsync({
+    identifier: REMINDER_TEST_ID,
+    content: {
+      title: reminderText[language].testTitle,
+      body: reminderText[language].testBody,
+      sound: "default",
+      priority: n.AndroidNotificationPriority.HIGH,
+      data: { practiceReminder: true },
+    },
+    trigger: {
+      type: n.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 1,
+      channelId: REMINDER_CHANNEL,
+    },
+  });
+  return true;
+}
+
+export async function openReminderSystemSettings() {
+  if (Platform.OS === "android") {
+    try {
+      await Linking.sendIntent(
+        "android.settings.CHANNEL_NOTIFICATION_SETTINGS",
+        [
+          {
+            key: "android.provider.extra.APP_PACKAGE",
+            value: "app.frettrainer.guitar",
+          },
+          { key: "android.provider.extra.CHANNEL_ID", value: REMINDER_CHANNEL },
+        ],
+      );
+      return;
+    } catch {
+      /* Older devices may only support app-level settings. */
+    }
+  }
+  await Linking.openSettings();
+}
+
+export async function listenForReminderResponses(onOpen: () => void) {
+  if (!remindersSupported()) return () => {};
+  const n = await native();
+  n.setNotificationHandler({
+    handleNotification: async (notification) => {
+      const reminder =
+        notification.request.content.data?.practiceReminder === true;
+      return {
+        shouldShowBanner: reminder,
+        shouldShowList: reminder,
+        shouldPlaySound: reminder,
+        shouldSetBadge: false,
+        priority: reminder ? n.AndroidNotificationPriority.HIGH : undefined,
+      };
+    },
+  });
+  const handle = (
+    response: import("expo-notifications").NotificationResponse | null,
+  ) => {
+    if (response?.notification.request.content.data?.practiceReminder !== true)
+      return;
+    n.clearLastNotificationResponse();
+    onOpen();
+  };
+  const subscription = n.addNotificationResponseReceivedListener(handle);
+  handle(n.getLastNotificationResponse());
+  return () => subscription.remove();
+}

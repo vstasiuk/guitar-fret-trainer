@@ -36,6 +36,13 @@
           "imageWidth": 144,
           "resizeMode": "contain"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F3C2F",
+          "enableRemoteNotifications": false
+        }
       ]
     ]
   }

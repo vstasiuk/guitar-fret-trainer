@@ -28,6 +28,8 @@ import { metronomeTranslations } from './metronomeTranslations';
 import { TunerScreen } from './TunerScreen';
 import { tunerTranslations } from './tunerTranslations';
 import { translations } from './translations';
+import { usePracticeReminders } from './usePracticeReminders';
+import { ReminderSettings, ReminderInvitation } from './ReminderSettings';
 
 const guitarAudio = requireOptionalNativeModule<{
   play(pitch: number): Promise<void>;
@@ -304,6 +306,8 @@ function Trainer() {
   const [settings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
   const [ready, setReady] = useState(false);
   const updates = usePlayUpdates(settings.language, ready);
+  const [practiceRevision, setPracticeRevision] = useState(0);
+  const reminders = usePracticeReminders(settings.language, ready, practiceRevision, () => setPage('home'));
   const [storageError, setStorageError] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const savedResult = useRef<Session | null>(null);
@@ -315,6 +319,7 @@ function Trainer() {
     setHistorySaveFailed(false);
     void savePractice({ finishedAt: finished.getTime(), day: practiceDay(finished), exercise: session.exercise,
       correct: session.answers.filter(answer => answer.correct).length, total: session.questions.length })
+      .then(() => setPracticeRevision(n => n + 1))
       .catch(() => setHistorySaveFailed(true));
   }, [page, session]);
   const currentPage = useRef(page);
@@ -424,6 +429,7 @@ function Trainer() {
             <Button onPress={() => start(exercise, wrong)}>{text.repeatMistakes(wrong.length)}</Button>
           )}
           <Button secondary onPress={() => start(exercise)}>{text.newExercise}</Button>
+          <ReminderInvitation language={settings.language} reminders={reminders} />
         </>
       );
     }
@@ -561,7 +567,7 @@ function Trainer() {
         <ScrollView key={page} contentContainerStyle={styles.scroll}>
           <View style={styles.content}>
             {page !== 'home' && homeButton}
-            <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+            <Text accessibilityRole="header" style={styles.title} onPress={page === 'home' ? reminders.tapTitle : undefined}>{title}</Text>
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && (
               <>
@@ -582,6 +588,7 @@ function Trainer() {
             )}
             {page === 'settings' && (
               <>
+                <ReminderSettings language={settings.language} reminders={reminders} />
                 <PracticeSettings settings={settings} update={updateSettings} />
                 {Platform.OS === 'android' && (
                   <>
