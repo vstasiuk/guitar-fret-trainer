@@ -1,6 +1,6 @@
 {
   "name": "guitar-note-quest",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "main": "index.ts",
   "packageManager": "pnpm@12.15.0",
