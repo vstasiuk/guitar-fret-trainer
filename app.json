@@ -23,7 +23,12 @@
       "buildNumber": "12",
       "supportsTablet": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Guitar Note Quest uses the microphone to tune your guitar. Audio is processed locally and is not recorded or transmitted."
+        "NSMicrophoneUsageDescription": "Guitar Note Quest uses the microphone to tune your guitar. Audio is processed locally and is not recorded or transmitted.",
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
       }
     },
     "icon": "./assets/app-icon.png",

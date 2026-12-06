@@ -1,0 +1,1 @@
+{"platforms":["apple","android"],"apple":{"modules":["FretboardOrientationModule"],"appDelegateSubscribers":["FretboardOrientationSubscriber"],"podspecPath":"FretboardOrientation.podspec"},"android":{"modules":["expo.modules.fretboardorientation.FretboardOrientationModule"]}}
