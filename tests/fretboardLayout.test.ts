@@ -19,3 +19,16 @@ test('suggest landscape when more than five frets are shown, excluding open stri
   assert.equal(shouldSuggestLandscape(1, 6), true);
   assert.equal(shouldSuggestLandscape(0, 12), true);
 });
+
+test('portrait fret cells fill available width rather than leaving a blank edge', async () => {
+  const { fretColumnWidth } = await import('../src/fretboardLayout.ts');
+  assert.equal(fretColumnWidth(350, 5), 306 / 5);
+  assert.equal(fretColumnWidth(320, 13), 44);
+});
+
+test('seven note buttons use a compact row on standard phones and wrap at large text sizes', async () => {
+  const { compactNoteRow } = await import('../src/fretboardLayout.ts');
+  assert.equal(compactNoteRow(350, 1), true);
+  assert.equal(compactNoteRow(280, 1), false);
+  assert.equal(compactNoteRow(350, 1.4), false);
+});

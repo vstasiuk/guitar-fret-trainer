@@ -5,7 +5,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, samePosition, strings } from './music';
 import type { Position, Settings } from './music';
-import { fretboardLayout } from './fretboardLayout';
+import { fretboardLayout, fretColumnWidth } from './fretboardLayout';
+import { palette, radius } from './design';
 import { translations } from './translations';
 
 const cellWidth = 48;
@@ -28,8 +29,11 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
   const first = map ? 0 : settings.first;
   const last = map ? 12 : settings.last;
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const dimensions = wide ? fretboardLayout(size.width, size.height, last - first + 1)
-    : { columnWidth: cellWidth, rowHeight: 44 };
+  const count = last - first + 1;
+  const dimensions = wide ? fretboardLayout(size.width, size.height, count)
+    : { columnWidth: size.width ? fretColumnWidth(size.width, count) : cellWidth, rowHeight: 44 };
+  const columnWidth = size.width ? fretColumnWidth(size.width, count) : dimensions.columnWidth;
+  const canScroll = size.width === 0 || columnWidth * count > size.width - 44 + 0.5;
   const rowSize = { height: dimensions.rowHeight };
   const compactIndex = wide ? { height: 22, lineHeight: 22 } : undefined;
   const compactFooter = wide ? { height: 18 } : undefined;
@@ -37,12 +41,12 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
   const text = translations[settings.language];
 
   useEffect(() => {
-    const offset = target ? Math.max(0, target.fret - first - 2) * dimensions.columnWidth : 0;
+    const offset = target ? Math.max(0, target.fret - first - 2) * columnWidth : 0;
     scroll.current?.scrollTo({ x: offset, animated: false });
-  }, [first, target, dimensions.columnWidth]);
+  }, [first, target, columnWidth]);
 
   return (
-    <View style={[styles.board, wide && { flex: 1 }]} onLayout={wide ? ({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height }) : undefined}>
+    <View style={[styles.board, wide && { flex: 1 }]} onLayout={({ nativeEvent: { layout } }) => setSize(old => old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height })}>
       <View style={styles.labels}>
         <Text style={[styles.index, compactIndex]}>{text.fret}</Text>
         {strings.map((string) => (
@@ -53,9 +57,9 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
         ))}
         <View style={[styles.footer, compactFooter]} />
       </View>
-      <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator persistentScrollbar>
+      <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator={canScroll} scrollEnabled={canScroll} persistentScrollbar={canScroll}>
         {frets.slice(first, last + 1).map((fret) => (
-          <View key={fret} style={[styles.column, { width: dimensions.columnWidth }]}>
+          <View key={fret} style={[styles.column, { width: columnWidth }]}>
             <Text style={[styles.index, compactIndex]}>{fret}</Text>
             {strings.map((string) => {
               const position = positionAt(string.number, fret);
@@ -133,28 +137,28 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
 }
 
 const styles = StyleSheet.create({
-  board: { flexDirection: 'row', backgroundColor: '#212C25', borderRadius: 18, overflow: 'hidden' },
-  labels: { width: 44, backgroundColor: '#18231D' },
+  board: { flexDirection: 'row', backgroundColor: '#203B2E', borderRadius: radius.lg, overflow: 'hidden' },
+  labels: { width: 44, backgroundColor: '#183327' },
   column: { width: cellWidth },
   index: { height: 33, color: '#C2CEBF', textAlign: 'center', textAlignVertical: 'center', lineHeight: 33, fontSize: 12 },
   label: { height: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5 },
   labelNumber: { color: '#A7B8A7', fontSize: 10 },
-  labelText: { color: '#F5F2E7', fontWeight: '700' },
+  labelText: { color: '#F5F2E7', fontWeight: '600' },
   cell: {
     height: 44, justifyContent: 'center', alignItems: 'center',
-    borderRightWidth: 1, borderColor: '#6D7B6A', backgroundColor: '#344337',
+    borderRightWidth: 1, borderColor: '#6E8877', backgroundColor: '#304B3B',
   },
-  open: { backgroundColor: '#26342A', borderRightWidth: 3, borderColor: '#B9C4AE' },
+  open: { backgroundColor: '#253F30', borderRightWidth: 3, borderColor: '#B9C4AE' },
   inactive: { opacity: 0.35 },
   mapSelected: { backgroundColor: '#63785D' },
   pressed: { backgroundColor: '#51654E' },
   wire: { position: 'absolute', width: '100%', backgroundColor: '#96A38C' },
   dot: { minWidth: 25, borderRadius: 13, paddingHorizontal: 3, paddingVertical: 4, backgroundColor: '#ECDEB6' },
-  target: { backgroundColor: '#D59257' },
+  target: { backgroundColor: palette.gold },
   neutralTarget: { backgroundColor: '#DDDCD4' },
   wrong: { backgroundColor: '#A94738' },
   correct: { backgroundColor: '#326F54' },
-  note: { textAlign: 'center', fontWeight: '800', fontSize: 11, color: '#243127' },
+  note: { textAlign: 'center', fontWeight: '700', fontSize: 12, color: '#243127' },
   lightNote: { color: '#FFFFFF' },
   footer: { height: 28, alignItems: 'center' },
   marker: { color: '#D7AD73', fontSize: 16 },

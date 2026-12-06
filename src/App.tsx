@@ -3,7 +3,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 
 import { expo as appConfig } from '../app.json';
@@ -17,7 +17,7 @@ import { Fretboard } from './Fretboard';
 import { palette, radius, space, type } from './design';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
-import { shouldSuggestLandscape } from './fretboardLayout';
+import { compactNoteRow, shouldSuggestLandscape } from './fretboardLayout';
 import { examples, theoryLessons, theoryTopics } from './theory';
 import type { TheoryTopic } from './theory';
 import { StaffNote } from './StaffNote';
@@ -84,16 +84,16 @@ function Button({ children, onPress, secondary, disabled }: {
   );
 }
 
-function AnswerChoices({ wide, children }: { wide: boolean; children: ReactNode }) {
+function AnswerChoices({ wide, compact, children }: { wide: boolean; compact: boolean; children: ReactNode }) {
   return wide ? (
     <ScrollView horizontal style={styles.wideChoicesScroll} contentContainerStyle={[styles.choices, styles.wideChoices]}>
       {children}
     </ScrollView>
-  ) : <View style={styles.choices}>{children}</View>;
+  ) : <View style={[styles.choices, compact && styles.compactChoices]}>{children}</View>;
 }
 
-function Choice({ label, selected, onPress, large, color }: {
-  label: string; selected: boolean; onPress: () => void; large?: boolean; color?: string;
+function Choice({ label, selected, onPress, large, color, compact }: {
+  label: string; selected: boolean; onPress: () => void; large?: boolean; color?: string; compact?: boolean;
 }) {
   return (
     <Pressable
@@ -102,7 +102,7 @@ function Choice({ label, selected, onPress, large, color }: {
       onPress={onPress}
       style={({ pressed }) => [
         styles.choice, large && styles.largeChoice, selected && styles.choiceSelected,
-        color && { backgroundColor: color, borderColor: color }, pressed && styles.pressed,
+        color && { backgroundColor: color, borderColor: color }, compact && styles.compactChoice, pressed && styles.pressed,
       ]}
     >
       <Text style={[styles.choiceText, large && styles.largeChoiceText, (selected || color) && styles.choiceTextLight]}>
@@ -299,7 +299,9 @@ function Trainer() {
   const [preferLandscape, setPreferLandscape] = useState(false);
   const [orientationFailed, setOrientationFailed] = useState(false);
   const [orientationReady, setOrientationReady] = useState(false);
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const compactAnswers = compactNoteRow(Math.min(690, width - insets.left - insets.right - 2 * space.lg), fontScale);
   const orientationPage = page === 'quiz' || page === 'map';
   const desiredLandscape = orientationPage && preferLandscape && hasFretboardOrientation;
   const wide = orientationPage && width > height;
@@ -432,14 +434,16 @@ function Trainer() {
   const text = translations[settings.language];
   const orientationButton = hasFretboardOrientation && (
     <Pressable accessibilityRole="button" accessibilityLabel={desiredLandscape ? text.portrait : text.landscape}
-      onPress={toggleOrientation} style={styles.rotateButton}>
-      <Text style={styles.rotateIcon}>{desiredLandscape ? '▯' : '▭'} ↻</Text>
-      {!wide && <Text style={styles.backText}>{desiredLandscape ? text.portrait : text.landscape}</Text>}
+      onPress={toggleOrientation} style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
+      <View accessible={false} style={styles.rotateGlyph}>
+        <View style={[styles.phoneOutline, desiredLandscape && styles.portraitOutline]} />
+        <Text style={styles.rotateIcon}>↻</Text>
+      </View>
     </Pressable>
   );
   const orientationHint = !wide && !desiredLandscape && hasFretboardOrientation &&
     shouldSuggestLandscape(page === 'map' ? 0 : settings.first, page === 'map' ? 12 : settings.last) &&
-    <Text style={styles.muted}>{text.landscapeHint}</Text>;
+    <Pressable accessibilityRole="button" onPress={toggleOrientation} style={styles.orientationHint}><Text style={styles.orientationHintText}>{text.landscapeHint} · {text.landscape} ›</Text></Pressable>;
   const orientationError = orientationFailed && <Text style={styles.incorrect}>{text.orientationError}</Text>;
   const title = page === 'home' ? appConfig.name
     : page === 'metronome' ? metronomeTranslations[settings.language].title
@@ -475,6 +479,7 @@ function Trainer() {
     const target = questions[index];
     const feedback = answers[index];
     const naming = exercise === 'name';
+    const compact = !wide && compactAnswers && !usingStaff && settings.mode === 'basic';
     const findingAll = exercise === 'find-all';
     const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
     const staffTarget = usingStaff ? staffPlacement(target.pitch, spelling) : undefined;
@@ -505,12 +510,12 @@ function Trainer() {
 
     return (
       <>
-        <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={wide ? styles.wideScroll : styles.scroll}>
-          <View style={[styles.content, wide && styles.wideContent]}>
+        <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={wide ? styles.wideScroll : styles.exerciseScroll}>
+          <View style={[styles.content, !wide && styles.quizContent, wide && styles.wideContent]}>
             <View style={styles.quizHeader}>
-              {homeButton}
+              {compactHomeButton}
               {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
-              <Text style={styles.muted}>{text.question(index + 1, questions.length)}</Text>
+              <Text style={[styles.muted, styles.questionCount, wide && { flex: 0 }]}>{text.question(index + 1, questions.length)}</Text>
               {orientationButton}
             </View>
             <View style={styles.track}>
@@ -544,7 +549,7 @@ function Trainer() {
             {feedback && staffTarget && naming && <StaffNote placement={staffTarget} />}
             </View>
             {naming && !feedback && (
-              <AnswerChoices wide={wide}>
+              <AnswerChoices wide={wide} compact={compact}>
                 {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => {
                   const color = settings.noteColors ? noteColor(note) : undefined;
                   const pitch = target.pitch - target.note + note;
@@ -558,7 +563,7 @@ function Trainer() {
                       </Pressable>
                     );
                   }
-                  return <Choice key={note} label={noteLabel(note, notation)} selected={false} large
+                  return <Choice key={note} label={noteLabel(note, notation)} selected={false} large compact={compact}
                     color={color} onPress={() => answer(note, pitch)} />;
                 })}
               </AnswerChoices>
@@ -604,15 +609,22 @@ function Trainer() {
     </Pressable>
   );
 
+  const compactHomeButton = (
+    <Pressable accessibilityRole="button" accessibilityLabel={text.home} onPress={() => setPage('home')}
+      style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
+      <Text accessible={false} style={styles.backGlyph}>‹</Text>
+    </Pressable>
+  );
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" hidden={wide} />
       {page === 'quiz' ? renderSession() : (
-        <ScrollView key={page} contentContainerStyle={wide ? styles.wideScroll : styles.scroll}>
+        <ScrollView key={page} contentContainerStyle={wide ? styles.wideScroll : page === 'map' ? styles.exerciseScroll : styles.scroll}>
           <View style={[styles.content, wide && styles.wideContent]}>
             {page === 'map' ? <View style={styles.quizHeader}>
-              {homeButton}
-              <Text accessibilityRole="header" style={wide ? styles.widePrompt : styles.heading}>{title}</Text>
+              {compactHomeButton}
+              <Text accessibilityRole="header" style={[styles.widePrompt, !wide && styles.mapTitle]}>{title}</Text>
               {orientationButton}
             </View> : page !== 'home' && <>
               {page !== 'history' && page !== 'settings' && homeButton}
@@ -659,11 +671,23 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  rotateButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 8, borderRadius: 10, backgroundColor: palette.tint },
-  rotateIcon: { color: palette.accent, fontSize: 19, fontWeight: '700' },
+  rotateButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: palette.tint },
+  rotateGlyph: { width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
+  phoneOutline: { width: 22, height: 13, borderWidth: 1.8, borderColor: palette.accent, borderRadius: 3 },
+  portraitOutline: { width: 13, height: 22 },
+  rotateIcon: { position: 'absolute', right: 0, top: -4, color: palette.accent, backgroundColor: palette.tint, fontSize: 15, fontWeight: '600' },
+  backGlyph: { color: palette.accent, fontSize: 34, lineHeight: 38 },
+  orientationHint: { alignSelf: 'flex-end', paddingVertical: 6, paddingHorizontal: 10, backgroundColor: palette.tint, borderRadius: radius.sm },
+  orientationHintText: { ...type.caption, fontWeight: '500', color: palette.accent },
+  questionCount: { ...type.numbers, textAlign: 'center', flex: 1 },
+  exerciseScroll: { padding: space.lg, paddingBottom: space.xl },
+  quizContent: { gap: space.md },
+  mapTitle: { ...type.heading, textAlign: 'center' },
+  compactChoices: { flexWrap: 'nowrap', gap: 4 },
+  compactChoice: { flex: 1, minWidth: 0, paddingHorizontal: 0, minHeight: 48 },
   wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
   wideContent: { flex: 1, maxWidth: '100%', gap: 4 },
-  widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '800', textAlign: 'center' },
+  widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
   wideBoardRow: { flex: 1, minHeight: 208, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
   wideMapNote: { flexDirection: 'column', justifyContent: 'center', alignItems: 'center', maxWidth: 110, gap: 4 },
   wideChoicesScroll: { flexGrow: 0, flexShrink: 0 },
@@ -706,9 +730,9 @@ const styles = StyleSheet.create({
   footerInset: { paddingHorizontal: 18, paddingVertical: 8 },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   hintAction: { flexGrow: 1 },
-  track: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: palette.track },
-  fill: { height: 7, backgroundColor: palette.accent },
-  prompt: { color: palette.ink, ...type.heading },
+  track: { height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: palette.track },
+  fill: { height: 5, backgroundColor: palette.accent },
+  prompt: { color: palette.ink, ...type.heading, textAlign: 'center' },
   feedback: { fontSize: 17, color: palette.success, fontWeight: '700' },
   incorrect: { color: palette.error },
   result: { padding: 20, borderRadius: 18, backgroundColor: palette.tint, gap: 8 },
