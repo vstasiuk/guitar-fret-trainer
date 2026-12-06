@@ -1,6 +1,7 @@
 import { Linking, Platform } from "react-native";
 import { isRunningInExpoGo, requireOptionalNativeModule } from "expo";
 import { isIosReminderAllowed } from "./iosReminderPermission";
+import { REMINDER_TEST_ID, isOwnPracticeReminder, classifyTestReminderState } from "./reminderDiagnostics";
 import { reminderText } from "./reminderTranslations";
 import type { Settings } from "./music";
 type Language = Settings["language"];
@@ -15,7 +16,7 @@ import {
 export const remindersSupported = () =>
   (Platform.OS === "android" || Platform.OS === "ios") && !isRunningInExpoGo();
 const native = () => import("expo-notifications");
-export const REMINDER_TEST_ID = "guitar-practice-reminder-test";
+export { REMINDER_TEST_ID } from "./reminderDiagnostics";
 
 export async function reminderPermission(language: Language, request = false) {
   if (!remindersSupported()) return false;
@@ -56,6 +57,7 @@ export function reconcileReminders(
   const operation = operations.then(async () => {
     if (!remindersSupported()) return;
     const n = await native();
+    configureReminderHandler(n);
     const allowed = preferences.enabled && (await reminderPermission(language));
     const pending = await n.getAllScheduledNotificationsAsync();
     const existing = pending.filter((item) =>
@@ -178,8 +180,10 @@ export async function sendTestReminder(language: Language): Promise<boolean> {
       n.AndroidImportance.NONE
   )
     return false;
+  configureReminderHandler(n);
   // Keep the test outside the recurring schedule and avoid duplicate tests.
   await n.cancelScheduledNotificationAsync(REMINDER_TEST_ID);
+  await n.dismissNotificationAsync(REMINDER_TEST_ID);
   await n.scheduleNotificationAsync({
     identifier: REMINDER_TEST_ID,
     content: {
@@ -239,13 +243,14 @@ export async function openReminderSystemSettings(language: Language) {
   await Linking.openSettings();
 }
 
-export async function listenForReminderResponses(onOpen: () => void) {
-  if (!remindersSupported()) return () => {};
-  const n = await native();
+type NotificationsModule = typeof import("expo-notifications");
+
+let foregroundHandlerConfigured = false;
+function configureReminderHandler(n: NotificationsModule) {
+  if (foregroundHandlerConfigured) return;
   n.setNotificationHandler({
     handleNotification: async (notification) => {
-      const reminder =
-        notification.request.content.data?.practiceReminder === true;
+      const reminder = isOwnPracticeReminder(notification.request);
       return {
         shouldShowBanner: reminder,
         shouldShowList: reminder,
@@ -255,10 +260,26 @@ export async function listenForReminderResponses(onOpen: () => void) {
       };
     },
   });
+  foregroundHandlerConfigured = true;
+}
+
+export async function getTestReminderState(): Promise<"pending" | "presented" | "notFound"> {
+  const n = await native();
+  const [pending, presented] = await Promise.all([
+    n.getAllScheduledNotificationsAsync(),
+    n.getPresentedNotificationsAsync(),
+  ]);
+  return classifyTestReminderState(pending.map(item => item.identifier), presented.map(item => item.request.identifier));
+}
+
+export async function listenForReminderResponses(onOpen: () => void) {
+  if (!remindersSupported()) return () => {};
+  const n = await native();
+  configureReminderHandler(n);
   const handle = (
     response: import("expo-notifications").NotificationResponse | null,
   ) => {
-    if (response?.notification.request.content.data?.practiceReminder !== true)
+    if (!response || !isOwnPracticeReminder(response.notification.request))
       return;
     n.clearLastNotificationResponse();
     onOpen();

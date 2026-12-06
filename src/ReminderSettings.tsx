@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import type { Settings } from './music';
-import { openReminderSystemSettings } from './nativeReminders';
+import { getReminderDiagnostics, getTestReminderState, openReminderSystemSettings, type ReminderDiagnostics } from './nativeReminders';
 import { reminderText } from './reminderTranslations';
 import type { PracticeReminders } from './usePracticeReminders';
 
@@ -17,7 +17,7 @@ function Action({ label, onPress, disabled }: { label: string; onPress: () => vo
 export function ReminderSettings({ language, reminders: r }: Props) {
   const t = reminderText[language];
   const [expanded, setExpanded] = useState(false);
-  const [devExpanded, setDevExpanded] = useState(false);
+  const [devExpanded, setDevExpanded] = useState(true);
   const [draft, setDraft] = useState(r.preferences);
   const [time, setTime] = useState(formatTime(draft.hour, draft.minute));
   useEffect(() => {
@@ -68,21 +68,90 @@ export function ReminderSettings({ language, reminders: r }: Props) {
       </Pressable>
       {devExpanded && <>
         <View style={styles.row}><Text style={styles.label}>{t.developerEnabled}</Text><Switch accessibilityLabel={t.developer} value={r.developer} onValueChange={r.changeDeveloper} /></View>
-        {r.supported && <>
-          <Text style={styles.muted}>{t.pending}: {r.diagnostics?.scheduledCount ?? '—'}</Text>
-          <Text style={styles.muted}>{t.next}: {r.diagnostics?.nextReminder?.toLocaleString(language) ?? '—'}</Text>
-          {r.diagnostics?.ios && <Text style={styles.muted}>{[
-            'iOS: ' + r.diagnostics.ios.authorization,
-            'Banners: ' + String(r.diagnostics.ios.banners),
-            'Sound: ' + String(r.diagnostics.ios.sound),
-            'Lock screen: ' + String(r.diagnostics.ios.lockScreen),
-            'Notification Center: ' + String(r.diagnostics.ios.notificationCenter),
-          ].join('\n')}</Text>}
-          {r.diagnostics?.androidImportance && <Text style={styles.muted}>Android: {r.diagnostics.androidImportance}</Text>}
-          <Action label={t.test} onPress={() => void r.test().then(ok => { if (!ok) Alert.alert(t.title, t.permission); }).catch(() => Alert.alert(t.title, t.scheduleError))} />
-        </>}
+        <DeveloperReminderDiagnostics language={language} reminders={r} />
       </>}
     </View>}
+  </>;
+}
+
+function DeveloperReminderDiagnostics({ language, reminders: r }: Props) {
+  const t = reminderText[language];
+  const [diagnostics, setDiagnostics] = useState<ReminderDiagnostics>();
+  const [diagnosticError, setDiagnosticError] = useState<string>();
+  const [testing, setTesting] = useState(false);
+  const [testScheduled, setTestScheduled] = useState(false);
+  const [testState, setTestState] = useState<Awaited<ReturnType<typeof getTestReminderState>>>();
+  const [testError, setTestError] = useState<string>();
+  const refreshDevice = useCallback(async () => {
+    if (!r.supported) return;
+    try {
+      setDiagnostics(await getReminderDiagnostics(language));
+      setDiagnosticError(undefined);
+    } catch (error) { setDiagnosticError(String(error)); }
+  }, [language, r.supported]);
+  const refreshTest = useCallback(async () => {
+    try {
+      setTestState(await getTestReminderState());
+      setTestError(undefined);
+    } catch (error) { setTestError(String(error)); }
+  }, []);
+  useEffect(() => {
+    void refreshDevice();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        void refreshDevice();
+        if (testScheduled) void refreshTest();
+      }
+    });
+    return () => subscription.remove();
+  }, [refreshDevice, refreshTest, testScheduled]);
+  useEffect(() => {
+    if (!testScheduled) return;
+    const timer = setTimeout(() => void refreshTest(), 2500);
+    return () => clearTimeout(timer);
+  }, [testScheduled, refreshTest]);
+  async function test() {
+    setTesting(true);
+    setTestScheduled(false);
+    setTestState(undefined);
+    setTestError(undefined);
+    try {
+      if (await r.test()) setTestScheduled(true);
+      else Alert.alert(t.title, t.permission);
+    } catch (error) {
+      setTestError(String(error));
+      Alert.alert(t.title, t.scheduleError);
+    } finally {
+      setTesting(false);
+      void refreshDevice();
+    }
+  }
+  return <>
+    {!r.supported && <Text style={styles.muted}>{t.unsupported}</Text>}
+    <Text style={styles.muted}>{t.pending}: {diagnostics?.scheduledCount ?? '—'}</Text>
+    <Text style={styles.muted}>{t.next}: {diagnostics?.nextReminder?.toLocaleString(language) ?? '—'}</Text>
+    {diagnostics?.ios && <Text style={styles.muted}>{[
+      'iOS: ' + diagnostics.ios.authorization,
+      'Banners: ' + String(diagnostics.ios.banners),
+      'Sound: ' + String(diagnostics.ios.sound),
+      'Lock screen: ' + String(diagnostics.ios.lockScreen),
+      'Notification Center: ' + String(diagnostics.ios.notificationCenter),
+    ].join('\n')}</Text>}
+    {diagnostics?.androidImportance && <Text style={styles.muted}>Android: {diagnostics.androidImportance}</Text>}
+    {diagnosticError && <Text style={styles.warning}>{diagnosticError}</Text>}
+    <Action label={t.settings} disabled={!r.supported} onPress={() => void openReminderSystemSettings(language).catch(() => Alert.alert(t.title, t.scheduleError)).finally(() => {
+      r.refreshDiagnostics();
+      void refreshDevice();
+    })} />
+    <Action label={t.test} disabled={!r.supported || testing} onPress={() => void test()} />
+    {testScheduled && <Text style={styles.muted}>{t.testScheduled}</Text>}
+    {testState && <Text style={styles.muted}>{t.testState[testState]}</Text>}
+    {testError && <Text style={styles.warning}>{testError}</Text>}
+    <Action label={t.retryStatus} disabled={!r.supported} onPress={() => {
+      r.refreshDiagnostics();
+      void refreshDevice();
+      if (testScheduled) void refreshTest();
+    }} />
   </>;
 }
 

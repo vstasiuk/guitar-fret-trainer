@@ -9,6 +9,10 @@ const now = new Date(2026, 11, 5, 12);
 
 test('default is daily at 19:00, with a bounded 56-day schedule', () => {
   assert.deepEqual(parsePreferences(null), defaults);
+  assert.equal(defaults.skipActiveDay, false);
+  assert.equal(parsePreferences('{}').skipActiveDay, false);
+  assert.equal(parsePreferences('{"skipActiveDay":true}').skipActiveDay, true);
+  assert.equal(parsePreferences('{"skipActiveDay":false}').skipActiveDay, false);
   const planned = planReminders(defaults, now, []);
   assert.equal(planned.length, 56);
   assert.deepEqual(planned[0], new Date(2026, 11, 5, 19));
@@ -16,11 +20,11 @@ test('default is daily at 19:00, with a bounded 56-day schedule', () => {
 });
 
 test('completed practice skips today but preserves future dates and selected weekdays', () => {
-  const planned = planReminders({ ...defaults, days: [6] }, now, [practiceDay(now)]);
+  const planned = planReminders({ ...defaults, days: [6], skipActiveDay: true }, now, [practiceDay(now)]);
   assert.equal(planned.length, 7);
   assert.ok(planned.every(date => date.getDay() === 6));
   assert.deepEqual(planned[0], new Date(2026, 11, 12, 19));
-  assert.deepEqual(planReminders({ ...defaults, skipActiveDay: false }, now, [practiceDay(now)])[0], new Date(2026, 11, 5, 19));
+  assert.deepEqual(planReminders(defaults, now, [practiceDay(now)])[0], new Date(2026, 11, 5, 19));
 });
 
 test('past times are skipped and local time is preserved across DST', () => {

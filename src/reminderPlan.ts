@@ -13,7 +13,7 @@ export const defaults: ReminderPreferences = {
   hour: 19,
   minute: 0,
   days: [0, 1, 2, 3, 4, 5, 6],
-  skipActiveDay: true,
+  skipActiveDay: false,
   offered: false,
 };
 export const disabledPreferences: ReminderPreferences = {
@@ -54,7 +54,7 @@ export function parsePreferences(raw: string | null): ReminderPreferences {
           ? value.minute
           : defaults.minute,
       days,
-      skipActiveDay: value.skipActiveDay !== false,
+      skipActiveDay: value.skipActiveDay === true,
       offered: value.offered === true,
     };
   } catch {
