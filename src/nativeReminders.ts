@@ -120,6 +120,7 @@ export function reconcileReminders(
 
 export type ReminderDiagnostics = {
   allowed: boolean;
+  canAskAgain?: boolean;
   channel: "normal" | "quiet" | "blocked";
   scheduledCount: number;
   androidImportance?: string;
@@ -142,8 +143,8 @@ export async function getReminderDiagnostics(language: Language): Promise<Remind
     Platform.OS === "android"
       ? await n.getNotificationChannelAsync(REMINDER_CHANNEL)
       : null;
-  const ios =
-    Platform.OS === "ios" ? (await n.getPermissionsAsync()).ios : undefined;
+  const permission = await n.getPermissionsAsync();
+  const ios = Platform.OS === "ios" ? permission.ios : undefined;
   const pending = await n.getAllScheduledNotificationsAsync();
   const now = Date.now();
   const dates = pending
@@ -153,6 +154,7 @@ export async function getReminderDiagnostics(language: Language): Promise<Remind
     .sort((a, b) => a - b);
   return {
     allowed,
+    canAskAgain: !allowed && permission.canAskAgain && (!ios || ios.status === n.IosAuthorizationStatus.NOT_DETERMINED),
     channel:
       channel?.importance === n.AndroidImportance.NONE
         ? "blocked"
@@ -231,6 +233,10 @@ export async function openReminderSystemSettings(language: Language) {
     }
   }
   if (Platform.OS === "android") {
+    if (!(await reminderPermission(language))) {
+      await Linking.openSettings();
+      return;
+    }
     try {
       await Linking.sendIntent(
         "android.settings.CHANNEL_NOTIFICATION_SETTINGS",

@@ -19,3 +19,16 @@ export function getReminderStatus(
   if (!diagnostics) return "checking";
   return diagnostics.scheduledCount > 0 ? "active" : "scheduleError";
 }
+
+// One recovery action at a time. A blocked channel cannot be fixed by
+// requesting app-wide permission again.
+export function reminderRecoveryAction(
+  status: ReminderStatus,
+  diagnostics: ReminderDiagnostics | undefined,
+): "allow" | "settings" | "retry" | undefined {
+  if (status === "permission")
+    return diagnostics?.allowed === false && diagnostics.canAskAgain ? "allow" : "settings";
+  if (status === "quiet") return "settings";
+  if (status === "scheduleError") return "retry";
+  return undefined;
+}
