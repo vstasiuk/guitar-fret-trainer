@@ -1,4 +1,9 @@
 const uk = {
+  practiceTitle: 'Практика',
+  exerciseSection: 'Тренування',
+  toolSection: 'Інструменти',
+  progressTab: 'Прогрес',
+  theoryShort: 'Підказки',
   settingsGeneral: 'Загальні',
   settingsLearning: 'Навчання',
   settingsFretboard: 'Гриф і діапазон',
@@ -89,6 +94,11 @@ const uk = {
 };
 
 const en: typeof uk = {
+  practiceTitle: 'Practice',
+  exerciseSection: 'Exercises',
+  toolSection: 'Tools',
+  progressTab: 'Progress',
+  theoryShort: 'Theory',
   settingsGeneral: 'General',
   settingsLearning: 'Practice',
   settingsFretboard: 'Fretboard and range',
@@ -179,6 +189,11 @@ const en: typeof uk = {
 };
 
 const de: typeof uk = {
+  practiceTitle: 'Üben',
+  exerciseSection: 'Übungen',
+  toolSection: 'Werkzeuge',
+  progressTab: 'Fortschritt',
+  theoryShort: 'Theorie',
   settingsGeneral: 'Allgemein',
   settingsLearning: 'Üben',
   settingsFretboard: 'Griffbrett und Bereich',
@@ -264,6 +279,11 @@ const de: typeof uk = {
 };
 
 const fr: typeof uk = {
+  practiceTitle: 'Pratique',
+  exerciseSection: 'Exercices',
+  toolSection: 'Outils',
+  progressTab: 'Progrès',
+  theoryShort: 'Théorie',
   settingsGeneral: 'Général',
   settingsLearning: 'Entraînement',
   settingsFretboard: 'Manche et étendue',
@@ -350,6 +370,11 @@ const fr: typeof uk = {
 };
 
 const es: typeof uk = {
+  practiceTitle: 'Práctica',
+  exerciseSection: 'Ejercicios',
+  toolSection: 'Herramientas',
+  progressTab: 'Progreso',
+  theoryShort: 'Teoría',
   settingsGeneral: 'General',
   settingsLearning: 'Práctica',
   settingsFretboard: 'Diapasón y rango',

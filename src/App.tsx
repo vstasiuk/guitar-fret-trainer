@@ -15,6 +15,7 @@ import { loadPractice, savePractice } from './practiceStorage';
 import { usePlayUpdates } from './usePlayUpdates';
 import { Fretboard } from './Fretboard';
 import { palette, radius, space, type } from './design';
+import { PracticeHome, PracticeTabs } from './PracticeHome';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
 import { shouldSuggestLandscape } from './fretboardLayout';
 import { examples, theoryLessons, theoryTopics } from './theory';
@@ -613,29 +614,14 @@ function Trainer() {
               {homeButton}
               <Text accessibilityRole="header" style={wide ? styles.widePrompt : styles.heading}>{title}</Text>
               {orientationButton}
-            </View> : <>
-              {page !== 'home' && homeButton}
-              <Text accessibilityRole="header" style={styles.title} onPress={page === 'home' ? reminders.tapTitle : undefined}>{title}</Text>
+            </View> : page !== 'home' && <>
+              {page !== 'history' && page !== 'settings' && homeButton}
+              <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             </>}
             {page === 'map' && <>{orientationHint}{orientationError}</>}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
-            {page === 'home' && (
-              <>
-                <View style={styles.summary}>
-                  <Text style={styles.summaryTitle}>{text.modes[settings.mode]} · {text.fretRange(settings.first, settings.last)}</Text>
-                  <Text style={styles.summaryText}>E–A–D–G–B–E</Text>
-                </View>
-                <Button disabled={!playable} onPress={() => start('name')}>{text.exercises.name}</Button>
-                <Button disabled={!playable} onPress={() => start(findExercise)}>{text.exercises[findExercise]}</Button>
-                {ready && !playable && <Text style={styles.incorrect}>{text.emptyRange}</Text>}
-                <Button secondary onPress={() => setPage('tuner')}>{tunerTranslations[settings.language].title}</Button>
-                <Button secondary onPress={() => setPage('metronome')}>{metronomeTranslations[settings.language].title}</Button>
-                <Button secondary onPress={() => setPage('history')}>{text.history}</Button>
-                <Button secondary disabled={!ready} onPress={() => setPage('theory')}>{text.theory}</Button>
-                <Button secondary disabled={!ready} onPress={() => setPage('map')}>{text.map}</Button>
-                <Button secondary disabled={!ready} onPress={() => setPage('settings')}>{text.settings}</Button>
-              </>
-            )}
+            {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
+              findExercise={findExercise} start={start} open={setPage} tapTitle={reminders.tapTitle} />}
             {page === 'settings' && (
               <>
                 <ReminderSettings language={settings.language} reminders={reminders} />
@@ -662,6 +648,8 @@ function Trainer() {
           </View>
         </ScrollView>
       )}
+      {(page === 'home' || page === 'history' || page === 'settings') &&
+        <PracticeTabs active={page} language={settings.language} ready={ready} onSelect={setPage} />}
     </SafeAreaView>
   );
 }
