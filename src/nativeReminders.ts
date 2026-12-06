@@ -1,5 +1,6 @@
 import { Linking, Platform } from "react-native";
 import { isRunningInExpoGo, requireOptionalNativeModule } from "expo";
+import { hasReminderNativeModules } from "./reminderNativeSupport";
 import { isIosReminderAllowed } from "./iosReminderPermission";
 import { REMINDER_TEST_ID, isOwnPracticeReminder, classifyTestReminderState } from "./reminderDiagnostics";
 import { reminderText } from "./reminderTranslations";
@@ -14,8 +15,14 @@ import {
 
 
 export const remindersSupported = () =>
-  (Platform.OS === "android" || Platform.OS === "ios") && !isRunningInExpoGo();
-const native = () => import("expo-notifications");
+  hasReminderNativeModules(Platform.OS, isRunningInExpoGo(), name => requireOptionalNativeModule(name));
+
+// Check before evaluating expo-notifications: its top-level imports require
+// native modules synchronously, including in older installed binaries.
+async function native() {
+  if (!remindersSupported()) throw new Error("Native notification modules are unavailable");
+  return import("expo-notifications");
+}
 export { REMINDER_TEST_ID } from "./reminderDiagnostics";
 
 export async function reminderPermission(language: Language, request = false) {
