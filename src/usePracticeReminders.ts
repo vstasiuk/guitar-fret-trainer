@@ -109,7 +109,7 @@ export function usePracticeReminders(language: Settings['language'], ready: bool
   return {
     preferences, loaded, supported, busy, developer, diagnostics,
     status: getReminderStatus(preferences.enabled, diagnostics, error),
-    save, changeDeveloper, tapTitle,
+    save, changeDeveloper, tapTitle, refreshDiagnostics: () => setRefresh(n => n + 1),
     test: async () => {
       try { return await sendTestReminder(language); }
       finally { setRefresh(n => n + 1); }

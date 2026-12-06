@@ -1,0 +1,11 @@
+{
+  "platforms": [
+    "apple"
+  ],
+  "apple": {
+    "modules": [
+      "ReminderSystemSettingsModule"
+    ],
+    "podspecPath": "ios/ReminderSystemSettings.podspec"
+  }
+}

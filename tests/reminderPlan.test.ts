@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, parsePreferences, planReminders } from '../src/reminderPlan.ts';
 import { practiceDay } from '../src/practiceHistory.ts';
+import { isIosReminderAllowed } from '../src/iosReminderPermission.ts';
 import { getReminderStatus } from '../src/reminderStatus.ts';
 
 const now = new Date(2026, 11, 5, 12);
@@ -45,4 +46,8 @@ test('status distinguishes permission, quiet delivery, errors and actual schedul
   assert.equal(getReminderStatus(true, { ...active, channel: 'quiet' }, false), 'quiet');
   assert.equal(getReminderStatus(true, { ...active, scheduledCount: 0 }, false), 'scheduleError');
   assert.equal(getReminderStatus(true, undefined, false), 'checking');
+});
+
+test('iOS authorization is independent of presentation settings', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, -1].map(isIosReminderAllowed), [false, false, true, true, true, false]);
 });

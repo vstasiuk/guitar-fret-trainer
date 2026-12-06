@@ -25,7 +25,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
     setTime(formatTime(r.preferences.hour, r.preferences.minute));
   }, [r.preferences]);
 
-  const systemSettings = () => void openReminderSystemSettings().catch(() => Alert.alert(t.title, t.scheduleError));
+  const systemSettings = () => void openReminderSystemSettings(language).catch(() => Alert.alert(t.title, t.scheduleError)).finally(r.refreshDiagnostics);
   const warning = r.preferences.enabled && ['permission', 'quiet', 'scheduleError'].includes(r.status);
   function save() {
     const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
@@ -71,6 +71,13 @@ export function ReminderSettings({ language, reminders: r }: Props) {
         {r.supported && <>
           <Text style={styles.muted}>{t.pending}: {r.diagnostics?.scheduledCount ?? '—'}</Text>
           <Text style={styles.muted}>{t.next}: {r.diagnostics?.nextReminder?.toLocaleString(language) ?? '—'}</Text>
+          {r.diagnostics?.ios && <Text style={styles.muted}>{[
+            'iOS: ' + r.diagnostics.ios.authorization,
+            'Banners: ' + String(r.diagnostics.ios.banners),
+            'Sound: ' + String(r.diagnostics.ios.sound),
+            'Lock screen: ' + String(r.diagnostics.ios.lockScreen),
+            'Notification Center: ' + String(r.diagnostics.ios.notificationCenter),
+          ].join('\n')}</Text>}
           {r.diagnostics?.androidImportance && <Text style={styles.muted}>Android: {r.diagnostics.androidImportance}</Text>}
           <Action label={t.test} onPress={() => void r.test().then(ok => { if (!ok) Alert.alert(t.title, t.permission); }).catch(() => Alert.alert(t.title, t.scheduleError))} />
         </>}

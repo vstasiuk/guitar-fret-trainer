@@ -1,5 +1,6 @@
 import { Linking, Platform } from "react-native";
-import { isRunningInExpoGo } from "expo";
+import { isRunningInExpoGo, requireOptionalNativeModule } from "expo";
+import { isIosReminderAllowed } from "./iosReminderPermission";
 import { reminderText } from "./reminderTranslations";
 import type { Settings } from "./music";
 type Language = Settings["language"];
@@ -28,9 +29,17 @@ export async function reminderPermission(language: Language, request = false) {
   }
   let permission = await n.getPermissionsAsync();
   const permitted = () =>
-    permission.granted ||
-    permission.ios?.status === n.IosAuthorizationStatus.PROVISIONAL;
-  if (request && !permitted() && permission.canAskAgain) {
+    Platform.OS === "ios" && permission.ios
+      ? isIosReminderAllowed(permission.ios.status)
+      : permission.granted;
+  if (
+    request &&
+    !permitted() &&
+    permission.canAskAgain &&
+    (Platform.OS !== "ios" ||
+      !permission.ios ||
+      permission.ios.status === n.IosAuthorizationStatus.NOT_DETERMINED)
+  ) {
     permission = await n.requestPermissionsAsync({
       ios: { allowAlert: true, allowSound: true, allowBadge: false },
     });
@@ -105,6 +114,13 @@ export type ReminderDiagnostics = {
   channel: "normal" | "quiet" | "blocked";
   scheduledCount: number;
   androidImportance?: string;
+  ios?: {
+    authorization: string;
+    banners: boolean | null;
+    sound: boolean | null;
+    lockScreen: boolean | null;
+    notificationCenter: boolean | null;
+  };
   nextReminder?: Date;
 };
 
@@ -131,15 +147,20 @@ export async function getReminderDiagnostics(language: Language): Promise<Remind
     channel:
       channel?.importance === n.AndroidImportance.NONE
         ? "blocked"
-        : (channel &&
-              (channel.importance < n.AndroidImportance.HIGH ||
-                channel.sound === null)) ||
-            (ios &&
-              (ios.status === n.IosAuthorizationStatus.PROVISIONAL ||
-                ios.allowsAlert === false ||
-                ios.allowsSound === false))
+        : channel &&
+            (channel.importance < n.AndroidImportance.HIGH ||
+              channel.sound === null)
           ? "quiet"
           : "normal",
+    ios: ios
+      ? {
+          authorization: n.IosAuthorizationStatus[ios.status] ?? String(ios.status),
+          banners: ios.allowsAlert,
+          sound: ios.allowsSound,
+          lockScreen: ios.allowsDisplayOnLockScreen,
+          notificationCenter: ios.allowsDisplayInNotificationCenter,
+        }
+      : undefined,
     scheduledCount: dates.length,
     androidImportance: channel
       ? n.AndroidImportance[channel.importance]
@@ -177,7 +198,27 @@ export async function sendTestReminder(language: Language): Promise<boolean> {
   return true;
 }
 
-export async function openReminderSystemSettings() {
+export async function openReminderSystemSettings(language: Language) {
+  if (Platform.OS === "ios") {
+    const n = await native();
+    const permission = await n.getPermissionsAsync();
+    if (
+      permission.ios?.status === n.IosAuthorizationStatus.NOT_DETERMINED &&
+      permission.canAskAgain
+    ) {
+      await reminderPermission(language, true);
+      return;
+    }
+    // Use Apple's public UIKit notification-settings URL, not a private Settings scheme.
+    try {
+      const settings = requireOptionalNativeModule<{ open(): Promise<boolean> }>(
+        "ReminderSystemSettings",
+      );
+      if (await settings?.open()) return;
+    } catch {
+      // Fall back to the app's general settings if the deep link is unavailable.
+    }
+  }
   if (Platform.OS === "android") {
     try {
       await Linking.sendIntent(
