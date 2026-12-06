@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-export const settingsColors = { ink: '#263F33', accent: '#305D48', muted: '#505F53', border: '#CBD4C3', surface: '#FFFCF3', tint: '#E5E9DA' };
+import { palette } from './design';
+export const settingsColors = { ink: palette.ink, accent: palette.accent, muted: palette.secondary, border: palette.border, surface: palette.surface, tint: palette.tint };
 
 export function SettingsIcon({ symbol }: { symbol: string }) {
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={ui.icon}><Text style={ui.iconText}>{symbol}</Text></View>;
