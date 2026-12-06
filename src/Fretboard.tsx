@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, samePosition, strings } from './music';
 import type { Position, Settings } from './music';
+import { fretboardLayout } from './fretboardLayout';
 import { translations } from './translations';
 
 const cellWidth = 48;
@@ -13,6 +14,7 @@ const markers = [3, 5, 7, 9, 12];
 type Props = {
   settings: Settings;
   map?: boolean;
+  wide?: boolean;
   example?: readonly Position[];
   target?: Position;
   tapped?: Position;
@@ -21,34 +23,40 @@ type Props = {
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, example, target, tapped, solution, found, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, example, target, tapped, solution, found, onSelect }: Props) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
   const last = map ? 12 : settings.last;
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const dimensions = wide ? fretboardLayout(size.width, size.height, last - first + 1)
+    : { columnWidth: cellWidth, rowHeight: 44 };
+  const rowSize = { height: dimensions.rowHeight };
+  const compactIndex = wide ? { height: 22, lineHeight: 22 } : undefined;
+  const compactFooter = wide ? { height: 18 } : undefined;
   const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
   const text = translations[settings.language];
 
   useEffect(() => {
-    const offset = target ? Math.max(0, target.fret - first - 2) * cellWidth : 0;
+    const offset = target ? Math.max(0, target.fret - first - 2) * dimensions.columnWidth : 0;
     scroll.current?.scrollTo({ x: offset, animated: false });
-  }, [first, target]);
+  }, [first, target, dimensions.columnWidth]);
 
   return (
-    <View style={styles.board}>
+    <View style={[styles.board, wide && { flex: 1 }]} onLayout={wide ? ({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height }) : undefined}>
       <View style={styles.labels}>
-        <Text style={styles.index}>{text.fret}</Text>
+        <Text style={[styles.index, compactIndex]}>{text.fret}</Text>
         {strings.map((string) => (
-          <View key={string.number} style={styles.label}>
+          <View key={string.number} style={[styles.label, rowSize]}>
             <Text style={styles.labelNumber}>{string.number}</Text>
             <Text style={styles.labelText}>{string.name}</Text>
           </View>
         ))}
-        <View style={styles.footer} />
+        <View style={[styles.footer, compactFooter]} />
       </View>
       <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator persistentScrollbar>
         {frets.slice(first, last + 1).map((fret) => (
-          <View key={fret} style={styles.column}>
-            <Text style={styles.index}>{fret}</Text>
+          <View key={fret} style={[styles.column, { width: dimensions.columnWidth }]}>
+            <Text style={[styles.index, compactIndex]}>{fret}</Text>
             {strings.map((string) => {
               const position = positionAt(string.number, fret);
               const enabled = map || settings.strings.includes(string.number);
@@ -84,7 +92,7 @@ export function Fretboard({ settings, map, example, target, tapped, solution, fo
                   )}
                 </>
               );
-              const cell = [styles.cell, fret === 0 && styles.open, !enabled && styles.inactive,
+              const cell = [styles.cell, rowSize, fret === 0 && styles.open, !enabled && styles.inactive,
                 (map || exampleNote) && selected && styles.mapSelected];
               const description = text.fretPosition(string.number, fret);
               if (onSelect && enabled && (!(map || example) || showNote)) {
@@ -114,7 +122,7 @@ export function Fretboard({ settings, map, example, target, tapped, solution, fo
                 </View>
               );
             })}
-            <View style={styles.footer}>
+            <View style={[styles.footer, compactFooter]}>
               {markers.includes(fret) && <Text style={styles.marker}>{fret === 12 ? '••' : '•'}</Text>}
             </View>
           </View>
