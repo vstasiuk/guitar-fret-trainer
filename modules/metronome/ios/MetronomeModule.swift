@@ -43,7 +43,7 @@ public final class MetronomeModule: Module {
         let strong = accent && tick == 0
         let primary = tick % subdivision == 0
         let hz = strong ? 1760.0 : primary ? 1100.0 : 750.0
-        let volume = strong ? 0.65 : primary ? 0.42 : 0.24
+        let volume = strong ? 0.95 : primary ? 0.65 : 0.40
         for i in 0..<min(Int(rate / 40), frames - start) {
           let envelope = min(1, Double(i) / 48) * exp(-Double(i) / (rate * 0.006))
           samples[start+i] = Float(volume * envelope * sin(2 * Double.pi * hz * Double(i) / rate))

@@ -30,7 +30,7 @@ class MetronomeModule : Module() {
         val strong = accent && tick == 0
         val primary = tick % subdivision == 0
         val hz = if (strong) 1760.0 else if (primary) 1100.0 else 750.0
-        val volume = if (strong) 0.65 else if (primary) 0.42 else 0.24
+        val volume = if (strong) 0.95 else if (primary) 0.65 else 0.40
         for (i in 0 until minOf(rate / 40, frames - start)) {
           val envelope = minOf(1.0, i / 48.0) * exp(-i / (rate * 0.006))
           pcm[start+i] = (32767 * volume * envelope * sin(2 * PI * hz * i / rate)).roundToInt().toShort()
