@@ -61,7 +61,7 @@ const emptySearch: NoteSearch = { found: [], hadMistake: false };
 
 type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch; hintOpen?: boolean; retrying?: boolean };
 type Answer = { correct: boolean; selected?: Position };
-type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome';
+type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome';
 
 function Button({ children, onPress, secondary, disabled }: {
   children: ReactNode;
@@ -112,19 +112,23 @@ function Choice({ label, selected, onPress, large, color, compact }: {
   );
 }
 
-function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
+function LanguageSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
   const text = translations[settings.language];
   const [languageExpanded, setLanguageExpanded] = useState(false);
   const currentLanguage = languages.find(item => item.value === settings.language)?.label;
-  return <>
-    <SettingsGroup title={text.settingsGeneral}>
+  return <SettingsGroup title={text.settingsGeneral}>
       <SettingsRow icon="A" label={text.language} value={currentLanguage} expanded={languageExpanded} onPress={() => setLanguageExpanded(!languageExpanded)} />
       {languageExpanded && <View>{languages.map(({ value, label }) => (
         <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: settings.language === value }} onPress={() => { update({ ...settings, language: value }); setLanguageExpanded(false); }} style={styles.languageOption}>
           <Text style={ui.label}>{label}</Text><Text style={styles.languageCheck}>{settings.language === value ? '✓' : '○'}</Text>
         </Pressable>
       ))}</View>}
-    </SettingsGroup>
+    </SettingsGroup>;
+}
+
+function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
+  const text = translations[settings.language];
+  return <>
     <SettingsGroup title={text.settingsLearning}>
       <SettingsLabel icon="◇" label={text.mode} />
       <SettingsSegments options={[{ value: 'basic', label: text.modes.basic }, { value: 'advanced', label: text.modes.advanced }]} value={settings.mode} onChange={mode => update({ ...settings, mode })} />
@@ -452,6 +456,7 @@ function Trainer() {
     : page === 'theory' ? text.theory
     : page === 'map' ? text.map
       : page === 'settings' ? text.settings
+        : page === 'practice-settings' ? text.practiceSettingsTitle
         : page === 'result' ? text.result
           : session ? text.exercises[session.exercise] : '';
 
@@ -634,10 +639,14 @@ function Trainer() {
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
               findExercise={findExercise} start={start} open={setPage} tapTitle={reminders.tapTitle} />}
+            {page === 'practice-settings' && <>
+              <PracticeSettings settings={settings} update={updateSettings} />
+              <Button onPress={() => setPage('home')}>{text.practiceSettingsDone}</Button>
+            </>}
             {page === 'settings' && (
               <>
+                <LanguageSettings settings={settings} update={updateSettings} />
                 <ReminderSettings language={settings.language} reminders={reminders} />
-                <PracticeSettings settings={settings} update={updateSettings} />
                 <SettingsGroup title={text.settingsAbout}>
                   {Platform.OS === 'android' && <>
                     <SettingsRow icon="↻" label={updates.checking ? text.checkingUpdates : text.checkUpdates} disabled={updates.checking || !ready} onPress={updates.check} />

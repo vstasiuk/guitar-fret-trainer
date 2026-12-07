@@ -6,10 +6,11 @@ import { metronomeTranslations } from './metronomeTranslations';
 import type { Exercise, Settings } from './music';
 
 type Tab = 'home' | 'history' | 'settings';
-type Tool = 'tuner' | 'metronome' | 'map' | 'theory' | 'settings';
+type Tool = 'tuner' | 'metronome' | 'map' | 'theory';
+type Destination = Tool | 'practice-settings';
 type Props = {
   settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
-  start: (exercise: Exercise) => void; open: (tool: Tool) => void; tapTitle: () => void;
+  start: (exercise: Exercise) => void; open: (destination: Destination) => void; tapTitle: () => void;
 };
 function ExerciseTile({ label, symbol, primary, disabled, onPress }: {
   label: string; symbol: string; primary?: boolean; disabled: boolean; onPress: () => void;
@@ -31,24 +32,22 @@ export function PracticeHome({ settings, ready, playable, findExercise, start, o
     { page: 'theory', icon: '≡', label: t.theoryShort, disabled: !ready },
   ];
   return <>
-    <View style={styles.header}>
-      <View style={styles.headerText}>
-        <Text onPress={tapTitle} style={styles.brand}>Guitar Note Quest</Text>
-        <Text accessibilityRole="header" style={styles.title}>{t.practiceTitle}</Text>
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t.settings} disabled={!ready} onPress={() => open('settings')}
-        style={({ pressed }) => [styles.round, (pressed || !ready) && styles.dim]}>
-        <Text accessible={false} style={styles.roundIcon}>⚙︎</Text>
-      </Pressable>
+    <View style={styles.headerText}>
+      <Text onPress={tapTitle} style={styles.brand}>Guitar Note Quest</Text>
+      <Text accessibilityRole="header" style={styles.title}>{t.practiceTitle}</Text>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={t.modes[settings.mode] + ', ' + t.fretRange(settings.first, settings.last)}
-      disabled={!ready} onPress={() => open('settings')} style={({ pressed }) => [styles.hero, pressed && styles.dim]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t.configurePractice + ', ' + t.modes[settings.mode] + ', ' + t.fretRange(settings.first, settings.last)}
+      accessibilityState={{ disabled: !ready }} disabled={!ready} onPress={() => open('practice-settings')} style={({ pressed }) => [styles.hero, pressed && styles.dim]}>
       <View style={styles.heroTop}>
         <View style={styles.modeBadge}><Text style={styles.modeText}>{t.modes[settings.mode]}</Text></View>
-        <Text accessible={false} style={styles.heroArrow}>›</Text>
+        <Text accessible={false} style={styles.heroArrow}>☷</Text>
       </View>
       <Text style={styles.range}>{t.fretRange(settings.first, settings.last)}</Text>
       <Text style={styles.tuning}>E · A · D · G · B · E</Text>
+      <View style={styles.heroAction}>
+        <Text style={styles.heroActionLabel}>{t.configurePractice}</Text>
+        <Text accessible={false} style={styles.heroArrow}>›</Text>
+      </View>
     </Pressable>
     <Text accessibilityRole="header" style={styles.section}>{t.exerciseSection}</Text>
     <View style={styles.tiles}>
@@ -93,17 +92,16 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  headerText: { flex: 1, gap: 3 },
+  headerText: { gap: 3 },
   brand: { ...type.caption, color: palette.secondary, fontWeight: '600' },
   title: { ...type.title, color: palette.ink },
-  round: { width: 44, height: 44, borderRadius: radius.pill, backgroundColor: palette.tint, alignItems: 'center', justifyContent: 'center' },
-  roundIcon: { color: palette.accent, fontSize: 25 },
   hero: { backgroundColor: palette.brand, borderRadius: radius.xl, padding: space.xl, gap: space.sm },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   modeBadge: { backgroundColor: '#426653', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
   modeText: { color: palette.onBrand, ...type.caption, fontWeight: '600' },
   heroArrow: { color: palette.onBrand, fontSize: 25 },
+  heroAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#426653', paddingTop: space.sm, marginTop: space.xs },
+  heroActionLabel: { flex: 1, color: palette.onBrand, ...type.caption, fontWeight: '600' },
   range: { color: palette.onBrand, fontSize: 28, fontWeight: '700', letterSpacing: -0.6 },
   tuning: { color: palette.gold, ...type.body, letterSpacing: 2 },
   section: { color: palette.secondary, ...type.caption, fontWeight: '600', marginTop: space.sm, letterSpacing: 0.7 },
