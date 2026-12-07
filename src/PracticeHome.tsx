@@ -38,15 +38,13 @@ export function PracticeHome({ settings, ready, playable, findExercise, start, o
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel={t.configurePractice + ', ' + t.modes[settings.mode] + ', ' + t.fretRange(settings.first, settings.last)}
       accessibilityState={{ disabled: !ready }} disabled={!ready} onPress={() => open('practice-settings')} style={({ pressed }) => [styles.hero, pressed && styles.dim]}>
-      <View style={styles.heroTop}>
-        <View style={styles.modeBadge}><Text style={styles.modeText}>{t.modes[settings.mode]}</Text></View>
-        <Text accessible={false} style={styles.heroArrow}>☷</Text>
-      </View>
-      <Text style={styles.range}>{t.fretRange(settings.first, settings.last)}</Text>
-      <Text style={styles.tuning}>E · A · D · G · B · E</Text>
       <View style={styles.heroAction}>
         <Text style={styles.heroActionLabel}>{t.configurePractice}</Text>
         <Text accessible={false} style={styles.heroArrow}>›</Text>
+      </View>
+      <View style={styles.heroTop}>
+        <Text style={styles.range}>{t.fretRange(settings.first, settings.last)}</Text>
+        <View style={styles.modeBadge}><Text style={styles.modeText}>{t.modes[settings.mode]}</Text></View>
       </View>
     </Pressable>
     <Text accessibilityRole="header" style={styles.section}>{t.exerciseSection}</Text>
@@ -95,15 +93,14 @@ const styles = StyleSheet.create({
   headerText: { gap: 3 },
   brand: { ...type.caption, color: palette.secondary, fontWeight: '600' },
   title: { ...type.title, color: palette.ink },
-  hero: { backgroundColor: palette.brand, borderRadius: radius.xl, padding: space.xl, gap: space.sm },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  modeBadge: { backgroundColor: '#426653', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
+  hero: { backgroundColor: palette.brand, borderRadius: radius.xl, paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xs },
+  heroTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
+  modeBadge: { backgroundColor: '#426653', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   modeText: { color: palette.onBrand, ...type.caption, fontWeight: '600' },
-  heroArrow: { color: palette.onBrand, fontSize: 25 },
-  heroAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#426653', paddingTop: space.sm, marginTop: space.xs },
+  heroArrow: { color: palette.onBrand, fontSize: 22, lineHeight: 24 },
+  heroAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   heroActionLabel: { flex: 1, color: palette.onBrand, ...type.caption, fontWeight: '600' },
-  range: { color: palette.onBrand, fontSize: 28, fontWeight: '700', letterSpacing: -0.6 },
-  tuning: { color: palette.gold, ...type.body, letterSpacing: 2 },
+  range: { color: palette.onBrand, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, flexShrink: 1 },
   section: { color: palette.secondary, ...type.caption, fontWeight: '600', marginTop: space.sm, letterSpacing: 0.7 },
   tiles: { flexDirection: 'row', gap: space.md, alignItems: 'stretch' },
   tile: { flex: 1, minWidth: 0, backgroundColor: palette.tint, borderRadius: radius.lg, minHeight: 120, padding: space.md, gap: space.sm },
