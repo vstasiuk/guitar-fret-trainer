@@ -4,7 +4,7 @@ import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode } from 'react';
 
 import { expo as appConfig } from '../app.json';
 import { version } from '../package.json';
@@ -19,7 +19,7 @@ import { PracticeHome, PracticeTabs } from './PracticeHome';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
 import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayout';
 import { compactNoteRow, shouldSuggestLandscape } from './fretboardLayout';
-import { examples, theoryLessons, theoryTopics } from './theory';
+import { adjacentTheoryTopic, examples, restoreTheoryTopic, theoryLessons, theoryTopics } from './theory';
 import type { TheoryTopic } from './theory';
 import { StaffNote } from './StaffNote';
 import {
@@ -35,7 +35,7 @@ import { tunerTranslations } from './tunerTranslations';
 import { translations } from './translations';
 import { usePracticeReminders } from './usePracticeReminders';
 import { ReminderSettings, ReminderInvitation } from './ReminderSettings';
-import { CollapsibleSettingsGroup, SettingsGroup, SettingsDivider, SettingsLabel, SettingsSwitch, SettingsRow, SettingsSegments, ui } from './settingsUI';
+import { CollapsibleSettingsGroup, SettingsGroup, SettingsChevron, SettingsDivider, SettingsLabel, SettingsSwitch, SettingsRow, SettingsSegments, ui } from './settingsUI';
 
 const guitarAudio = requireOptionalNativeModule<{
   play(pitch: number): Promise<void>;
@@ -227,8 +227,10 @@ function FretboardMap({ settings, wide }: { settings: Settings; wide: boolean })
   );
 }
 
-function TheoryGuide({ settings }: { settings: Settings }) {
-  const [topic, setTopic] = useState<TheoryTopic>('notes');
+function TheoryGuide({ settings, wide, topic, onTopicChange, boardHeight }: {
+  settings: Settings; wide: boolean; topic: TheoryTopic; onTopicChange: (topic: TheoryTopic) => void; boardHeight: number;
+}) {
+  const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<Position>();
   const text = translations[settings.language];
   const lessons = theoryLessons[settings.language];
@@ -237,20 +239,45 @@ function TheoryGuide({ settings }: { settings: Settings }) {
   const spellFlats = topic === 'minor' || topic === 'intervals';
   const spelling = spellFlats || (settings.notation === 'flat' && settings.mode === 'advanced') ? 'flat' : 'sharp';
   const placement = selected && staffPlacement(selected.pitch, spelling);
-  return (
-    <>
-      <View style={styles.choices}>
-        {theoryTopics.map((item) => (
-          <Choice key={item} label={lessons[item].title} selected={topic === item} onPress={() => {
-            setTopic(item);
-            setSelected(undefined);
-          }} />
-        ))}
+  const previous = adjacentTheoryTopic(topic, -1);
+  const next = adjacentTheoryTopic(topic, 1);
+  const index = theoryTopics.indexOf(topic);
+  useEffect(() => setSelected(undefined), [topic]);
+  function changeTopic(value: TheoryTopic) {
+    setExpanded(false);
+    setSelected(undefined);
+    onTopicChange(value);
+  }
+
+  const selector = <View style={ui.card}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={ui.row}>
+      <View style={styles.theoryTopicLabel}>
+        <Text style={styles.muted}>{text.theoryTopic} · {text.question(index + 1, theoryTopics.length)}</Text>
+        <Text style={ui.label}>{lessons[topic].title}</Text>
       </View>
-      <Text style={styles.heading}>{lessons[topic].title}</Text>
-      <Text style={styles.lessonText}>{lessons[topic].body}</Text>
-      <Text style={styles.muted}>{text.theoryTap}</Text>
-      <Fretboard key={topic} settings={{ ...settings, mode: spellFlats ? 'advanced' : settings.mode,
+      <SettingsChevron expanded={expanded} />
+    </Pressable>
+    {expanded && <>
+      <SettingsDivider />
+      {theoryTopics.map((item, i) => (
+        <Pressable key={item} accessibilityRole="radio" accessibilityState={{ checked: topic === item }}
+          onPress={() => changeTopic(item)} style={({ pressed }) => [styles.theoryOption, topic === item && styles.theoryOptionSelected, pressed && styles.pressed]}>
+          <Text style={styles.muted}>{i + 1}.</Text>
+          <Text style={ui.label}>{lessons[item].title}</Text>
+          {topic === item && <Text style={styles.languageCheck}>✓</Text>}
+        </Pressable>
+      ))}
+    </>}
+  </View>;
+
+  const lesson = <View style={ui.card}>
+    <Text style={styles.lessonText}>{lessons[topic].body}</Text>
+    <Text style={styles.muted}>{text.theoryTap}</Text>
+  </View>;
+
+  const board = <View style={wide ? { height: boardHeight } : undefined}>
+    <View style={wide ? styles.wideBoardRow : undefined}>
+      <Fretboard key={topic} wide={wide} settings={{ ...settings, mode: spellFlats ? 'advanced' : settings.mode,
         notation: spellFlats ? 'flat' : settings.notation, first: Math.min(...fretsShown), last: Math.max(...fretsShown),
         strings: strings.map((string) => string.number) }} example={positions} tapped={selected}
         onSelect={(position) => {
@@ -258,15 +285,29 @@ function TheoryGuide({ settings }: { settings: Settings }) {
           playNote(position.pitch, settings.noteSound);
         }} />
       {selected && placement && (
-        <View style={styles.noteRow}>
+        <View style={[styles.noteRow, wide && styles.wideMapNote]}>
           <StaffNote placement={placement} label={placement.label} />
-          <Text accessibilityLiveRegion="polite" style={styles.heading}>
+          <Text accessibilityLiveRegion="polite" style={wide ? styles.muted : styles.heading}>
             {placement.label} · {text.fretPosition(selected.string, selected.fret)}
           </Text>
         </View>
       )}
-    </>
-  );
+    </View>
+  </View>;
+
+  const navigation = <View style={styles.theoryNavigation}>
+    <View style={styles.theoryNavButton}><Button secondary disabled={!previous} onPress={() => { if (previous) changeTopic(previous); }}>{text.theoryPrevious}</Button></View>
+    <Text style={styles.muted}>{index + 1} / {theoryTopics.length}</Text>
+    <View style={styles.theoryNavButton}><Button disabled={!next} onPress={() => { if (next) changeTopic(next); }}>{text.theoryNext}</Button></View>
+  </View>;
+
+  return <>
+    {selector}
+    {!wide && lesson}
+    {board}
+    {navigation}
+    {wide && lesson}
+  </>;
 }
 
 function PracticeHistory({ language }: { language: Settings['language'] }) {
@@ -319,7 +360,18 @@ function Trainer() {
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const compactAnswers = compactNoteRow(Math.min(690, width - insets.left - insets.right - 2 * space.lg), fontScale);
-  const orientationPage = page === 'quiz' || page === 'map';
+  const [theoryTopic, setTheoryTopic] = useState<TheoryTopic>('notes');
+  const theoryTopicChanged = useRef(false);
+  const theoryTopicWrites = useRef(Promise.resolve());
+  const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('theory-topic.v1').then(value => {
+      if (active && !theoryTopicChanged.current) setTheoryTopic(restoreTheoryTopic(value));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  const orientationPage = page === 'quiz' || page === 'map' || page === 'theory';
   const desiredLandscape = orientationPage && preferLandscape && hasFretboardOrientation;
   const wide = orientationPage && width > height;
   useEffect(() => {
@@ -458,7 +510,7 @@ function Trainer() {
       </View>
     </Pressable>
   );
-  const orientationHint = !wide && !desiredLandscape && hasFretboardOrientation &&
+  const orientationHint = page !== 'theory' && !wide && !desiredLandscape && hasFretboardOrientation &&
     shouldSuggestLandscape(page === 'map' ? 0 : settings.first, page === 'map' ? 12 : settings.last) &&
     <Pressable accessibilityRole="button" onPress={toggleOrientation} style={styles.orientationHint}><Text style={styles.orientationHintText}>{text.landscapeHint} · {text.landscape} ›</Text></Pressable>;
   const orientationError = orientationFailed && <Text style={styles.incorrect}>{text.orientationError}</Text>;
@@ -638,9 +690,9 @@ function Trainer() {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" hidden={wide} />
       {page === 'quiz' ? renderSession() : (
-        <ScrollView key={page} contentContainerStyle={wide ? styles.wideScroll : page === 'map' ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
-          <View style={[styles.content, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && styles.wideContent]}>
-            {page === 'map' ? <View style={styles.quizHeader}>
+        <ScrollView ref={pageScroll} key={page} contentContainerStyle={wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
+          <View style={[styles.content, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
+            {page === 'map' || page === 'theory' ? <View style={styles.quizHeader}>
               {compactHomeButton}
               <Text accessibilityRole="header" style={[styles.widePrompt, !wide && styles.mapTitle]}>{title}</Text>
               {orientationButton}
@@ -648,7 +700,7 @@ function Trainer() {
               {page !== 'history' && page !== 'settings' && homeButton}
               <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             </>}
-            {page === 'map' && <>{orientationHint}{orientationError}</>}
+            {(page === 'map' || page === 'theory') && <>{orientationHint}{orientationError}</>}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
               findExercise={findExercise} start={start} open={setPage} tapTitle={reminders.tapTitle} />}
@@ -676,7 +728,14 @@ function Trainer() {
             {page === 'metronome' && <MetronomeScreen language={settings.language} />}
             {page === 'tuner' && <TunerScreen language={settings.language} />}
             {page === 'history' && <PracticeHistory language={settings.language} />}
-            {page === 'theory' && <TheoryGuide settings={settings} />}
+            {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
+              boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
+              onTopicChange={topic => {
+                theoryTopicChanged.current = true;
+                setTheoryTopic(topic);
+                theoryTopicWrites.current = theoryTopicWrites.current.then(() => AsyncStorage.setItem('theory-topic.v1', topic)).catch(() => undefined);
+                pageScroll.current?.scrollTo({ y: 0, animated: false });
+              }} />}
             {page === 'map' && <FretboardMap settings={settings} wide={wide} />}
             {page === 'result' && renderSession()}
           </View>
@@ -707,6 +766,12 @@ const styles = StyleSheet.create({
   mapTitle: { ...type.heading, textAlign: 'center' },
   compactChoices: { flexWrap: 'nowrap', gap: 4 },
   compactChoice: { flex: 1, minWidth: 0, paddingHorizontal: 0, minHeight: 48 },
+  theoryTopicLabel: { flex: 1, gap: 2 },
+  theoryOption: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: space.sm, gap: space.sm, borderRadius: radius.sm },
+  theoryOptionSelected: { backgroundColor: palette.tint },
+  theoryNavigation: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  theoryNavButton: { flex: 1 },
+  theoryWideContent: { maxWidth: '100%', gap: space.xs },
   wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
   wideContent: { flex: 1, maxWidth: '100%', gap: 4 },
   widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },

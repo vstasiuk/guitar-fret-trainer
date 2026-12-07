@@ -3,6 +3,15 @@ import { positionAt } from './music.ts';
 export const theoryTopics = ['notes', 'frets', 'unison', 'octaves', 'bString', 'twelfth', 'intervals', 'major', 'minor'] as const;
 export type TheoryTopic = typeof theoryTopics[number];
 
+export function restoreTheoryTopic(value: string | null): TheoryTopic {
+  return theoryTopics.find(topic => topic === value) ?? theoryTopics[0];
+}
+
+export function adjacentTheoryTopic(topic: TheoryTopic, direction: -1 | 1): TheoryTopic | undefined {
+  return theoryTopics[theoryTopics.indexOf(topic) + direction];
+}
+
+
 export const examples = {
   intervals: [positionAt(5, 3), positionAt(5, 6), positionAt(5, 7), positionAt(4, 5)],
   major: [positionAt(5, 3), positionAt(5, 5), positionAt(4, 2), positionAt(4, 3),
