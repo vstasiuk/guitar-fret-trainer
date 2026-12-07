@@ -9,7 +9,7 @@ import type { ComponentRef, ReactNode } from 'react';
 import { expo as appConfig } from '../app.json';
 import { version } from '../package.json';
 import { openReviewPage, recordFinishedExercise } from './storeReview';
-import { practiceDay, practiceStreak } from './practiceHistory';
+import { practiceDay, practiceStreak, practiceWeek } from './practiceHistory';
 import type { PracticeEntry } from './practiceHistory';
 import { loadPractice, savePractice } from './practiceStorage';
 import { usePlayUpdates } from './usePlayUpdates';
@@ -327,15 +327,37 @@ function PracticeHistory({ language }: { language: Settings['language'] }) {
   }, []);
   if (error) return <Text style={styles.incorrect}>{text.historyError}</Text>;
   if (!entries) return <Text style={styles.muted}>{text.historyLoading}</Text>;
-  if (!entries.length) return <Text style={styles.lessonText}>{text.historyEmpty}</Text>;
   const streak = practiceStreak(entries, today);
   const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const weekday = new Intl.DateTimeFormat(language, { weekday: 'short', timeZone: 'UTC' });
   return (
     <>
-      <View style={styles.summary}>
-        <Text style={styles.summaryTitle}>{text.currentStreak(streak.current)}</Text>
-        <Text style={styles.summaryText}>{text.bestStreak(streak.best)}</Text>
+      <View style={styles.streakCard}>
+        <View style={styles.streakHeader}>
+          <Text accessible={false} style={styles.streakFlame}>🔥</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text accessibilityLabel={text.currentStreak(streak.current)} style={styles.streakNumber}>{streak.current}</Text>
+            <Text style={styles.muted}>{text.streakLabel}</Text>
+          </View>
+        </View>
+        <View style={styles.streakWeek}>
+          {practiceWeek(entries, today).map(day => {
+            const localDate = new Date(day.day * 86400000);
+            return <View key={day.day} accessible accessibilityLabel={date.format(localDate) + ', ' + (day.completed ? text.streakDone : day.future ? text.streakUpcoming : text.streakMissed)} style={styles.streakDay}>
+              <Text style={styles.streakDayLabel}>{weekday.format(localDate)}</Text>
+              <View style={[styles.streakDayBadge, day.completed && styles.streakDayDone, day.today && styles.streakDayToday]}>
+                <Text accessible={false} style={styles.streakDayMark}>{day.completed ? '🔥' : day.future ? '·' : '○'}</Text>
+              </View>
+            </View>;
+          })}
+        </View>
+        <SettingsDivider />
+        <View style={styles.streakHeader}>
+          <Text accessible={false} style={styles.streakRecordIcon}>🏆</Text>
+          <Text style={styles.streakRecord}>{text.bestStreak(streak.best)}</Text>
+        </View>
       </View>
+      {!entries.length && <Text style={styles.lessonText}>{text.historyEmpty}</Text>}
       <Text style={styles.heading}>{text.finishedCount(entries.length)}</Text>
       {entries.slice(0, limit).map((entry, index) => (
         <View key={entry.finishedAt + ':' + index} style={styles.result}>
@@ -836,6 +858,19 @@ const styles = StyleSheet.create({
   prompt: { color: palette.ink, ...type.heading, textAlign: 'center' },
   feedback: { fontSize: 17, color: palette.success, fontWeight: '700' },
   incorrect: { color: palette.error },
+  streakCard: { ...ui.card, padding: space.lg, gap: space.md },
+  streakHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  streakFlame: { fontSize: 46 },
+  streakNumber: { color: palette.brand, fontSize: 40, fontWeight: '700', ...type.numbers },
+  streakWeek: { flexDirection: 'row', alignItems: 'flex-start', gap: 2 },
+  streakDay: { flex: 1, minWidth: 0, alignItems: 'center', gap: 5 },
+  streakDayLabel: { ...type.caption, color: palette.secondary, textAlign: 'center' },
+  streakDayBadge: { width: '90%', maxWidth: 36, aspectRatio: 1, borderRadius: 18, backgroundColor: palette.tint, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
+  streakDayDone: { backgroundColor: '#FBE6BD' },
+  streakDayToday: { borderColor: palette.accent, borderWidth: 1.5 },
+  streakDayMark: { color: palette.secondary, fontSize: 18, textAlign: 'center' },
+  streakRecordIcon: { fontSize: 24 },
+  streakRecord: { flex: 1, ...type.body, color: palette.ink },
   result: { padding: 20, borderRadius: 18, backgroundColor: palette.tint, gap: 8 },
   score: { fontSize: 46, fontWeight: '700', ...type.numbers, color: palette.brand },
 });

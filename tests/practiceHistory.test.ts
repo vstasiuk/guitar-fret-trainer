@@ -12,3 +12,15 @@ test('streak counts distinct days, allows today to be unfinished, and keeps the 
   assert.deepEqual(practiceStreak(entries, 8), {current: 0, best: 3});
   assert.deepEqual(practiceStreak([], 8), {current: 0, best: 0});
 });
+
+test('weekly streak display starts Monday, marks completed dates and distinguishes today and future', async () => {
+  const { practiceWeek } = await import('../src/practiceHistory.ts');
+  const today = practiceDay(new Date(2026, 11, 9)); // Wednesday
+  const entries = [today - 2, today - 2, today - 1].map(day => ({ day, finishedAt: 0, exercise: 'name' as const, correct: 1, total: 1 }));
+  const week = practiceWeek(entries, today);
+  assert.equal(week.length, 7);
+  assert.equal(week[0].day, today - 2);
+  assert.deepEqual(week.map(day => day.completed), [true, true, false, false, false, false, false]);
+  assert.equal(week[2].today, true);
+  assert.equal(week[3].future, true);
+});

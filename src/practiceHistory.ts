@@ -25,3 +25,13 @@ export function practiceStreak(entries: readonly PracticeEntry[], today: number)
   }
   return { best, current: previous === today || previous === today - 1 ? current : 0 };
 }
+
+export function practiceWeek(entries: readonly PracticeEntry[], today: number) {
+  const completed = new Set(entries.map(entry => entry.day));
+  const weekday = new Date(today * 86400000).getUTCDay();
+  const monday = today - (weekday + 6) % 7;
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = monday + index;
+    return { day, completed: completed.has(day), today: day === today, future: day > today };
+  });
+}
