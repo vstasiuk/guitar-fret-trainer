@@ -336,7 +336,10 @@ function PracticeHistory({ language }: { language: Settings['language'] }) {
         <View style={styles.streakHeader}>
           <Text accessible={false} style={styles.streakFlame}>🔥</Text>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text accessibilityLabel={text.currentStreak(streak.current)} style={styles.streakNumber}>{streak.current}</Text>
+            <View style={styles.streakCount}>
+              <Text accessibilityLabel={text.currentStreak(streak.current)} style={styles.streakNumber}>{streak.current}</Text>
+              <Text accessible={false} style={styles.streakUnit}>{text.streakDays(streak.current)}</Text>
+            </View>
             <Text style={styles.muted}>{text.streakLabel}</Text>
           </View>
         </View>
@@ -861,6 +864,8 @@ const styles = StyleSheet.create({
   streakCard: { ...ui.card, padding: space.lg, gap: space.md },
   streakHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   streakFlame: { fontSize: 46 },
+  streakCount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 },
+  streakUnit: { ...type.body, color: palette.brand, flexShrink: 1 },
   streakNumber: { color: palette.brand, fontSize: 40, fontWeight: '700', ...type.numbers },
   streakWeek: { flexDirection: 'row', alignItems: 'flex-start', gap: 2 },
   streakDay: { flex: 1, minWidth: 0, alignItems: 'center', gap: 5 },

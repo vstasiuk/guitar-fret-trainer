@@ -51,6 +51,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={ui.label}>{t.title}</Text>
           {!warning && <Text style={ui.muted}>{!r.supported ? t.unsupported : t[r.status]}{r.supported && r.status === 'active' ? ' · ' + formatTime(r.preferences.hour, r.preferences.minute) : ''}</Text>}
+          {r.preferences.streakEnabled && r.supported && <Text style={ui.muted}>{t.streakSetting} · 21:30</Text>}
         </View>
         <SettingsChevron expanded={expanded} />
       </Pressable>
