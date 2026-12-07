@@ -355,6 +355,7 @@ function Trainer() {
   const [settings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
   const [ready, setReady] = useState(false);
   const [preferLandscape, setPreferLandscape] = useState(false);
+  const [quizLandscape, setQuizLandscape] = useState(false);
   const [orientationFailed, setOrientationFailed] = useState(false);
   const [orientationReady, setOrientationReady] = useState(false);
   const { width, height, fontScale } = useWindowDimensions();
@@ -372,7 +373,7 @@ function Trainer() {
     return () => { active = false; };
   }, []);
   const orientationPage = page === 'quiz' || page === 'map' || page === 'theory';
-  const desiredLandscape = orientationPage && preferLandscape && hasFretboardOrientation;
+  const desiredLandscape = orientationPage && (page === 'quiz' ? quizLandscape : preferLandscape) && hasFretboardOrientation;
   const wide = orientationPage && width > height;
   useEffect(() => {
     let active = true;
@@ -400,6 +401,10 @@ function Trainer() {
   }, [desiredLandscape, wide]);
   function toggleOrientation() {
     const next = !desiredLandscape;
+    if (page === 'quiz') {
+      setQuizLandscape(next);
+      return;
+    }
     setPreferLandscape(next);
     void AsyncStorage.setItem('fretboard-landscape.v1', String(next)).catch(() => undefined);
   }
@@ -467,6 +472,7 @@ function Trainer() {
 
   function start(exercise: Exercise, questions = makeQuestions(settings, exercise)) {
     if (questions.length === 0) return;
+    setQuizLandscape(false);
     setSession({ exercise, questions, answers: [], index: 0, search: emptySearch });
     setPage('quiz');
   }
@@ -690,8 +696,8 @@ function Trainer() {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" hidden={wide} />
       {page === 'quiz' ? renderSession() : (
-        <ScrollView ref={pageScroll} key={page} contentContainerStyle={wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
-          <View style={[styles.content, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
+        <ScrollView ref={pageScroll} key={page} contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
+          <View style={[styles.content, page === 'home' && styles.homeContent, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
             {page === 'map' || page === 'theory' ? <View style={styles.quizHeader}>
               {compactHomeButton}
               <Text accessibilityRole="header" style={[styles.widePrompt, !wide && styles.mapTitle]}>{title}</Text>
@@ -783,6 +789,8 @@ const styles = StyleSheet.create({
   wideActions: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   safe: { flex: 1, backgroundColor: palette.background },
   scroll: { padding: space.xl, paddingBottom: 32 },
+  homeScroll: { padding: space.lg, paddingBottom: space.md },
+  homeContent: { gap: 10 },
   settingsScroll: { padding: space.lg, paddingBottom: space.xl },
   settingsContent: { gap: space.sm },
   content: { width: '100%', maxWidth: 690, alignSelf: 'center', gap: space.md },
