@@ -7,7 +7,8 @@ import { reminderText } from "./reminderTranslations";
 import type { Settings } from "./music";
 type Language = Settings["language"];
 import {
-  planReminders,
+  planNotificationRequests,
+  STREAK_REMINDER_PREFIX,
   REMINDER_CHANNEL,
   REMINDER_PREFIX,
   type ReminderPreferences,
@@ -65,7 +66,7 @@ export function reconcileReminders(
     if (!remindersSupported()) return;
     const n = await native();
     configureReminderHandler(n);
-    const allowed = preferences.enabled && (await reminderPermission(language));
+    const allowed = (preferences.enabled || preferences.streakEnabled) && (await reminderPermission(language));
     const pending = await n.getAllScheduledNotificationsAsync();
     const existing = pending.filter((item) =>
       item.identifier.startsWith(REMINDER_PREFIX),
@@ -76,14 +77,14 @@ export function reconcileReminders(
         item.identifier !== REMINDER_TEST_ID,
     ).length;
     const now = new Date();
-    const dates = allowed ? planReminders(preferences, now, activityDates) : [];
-    const desired = new Map(
-      dates.slice(0, Math.max(0, 56 - reserved)).map((date) => {
-        const { notificationTitle: title, notificationBody: body } = reminderText[language];
-        const identifier = REMINDER_PREFIX + date.getTime();
-        return [identifier, { date, title, body }] as const;
-      }),
-    );
+    const requests = allowed ? planNotificationRequests(preferences, now, activityDates, Math.max(0, 56 - reserved)) : [];
+    const desired = new Map(requests.map(({ date, kind }) => {
+      const t = reminderText[language];
+      const title = kind === 'streak' ? t.streakTitle : t.notificationTitle;
+      const body = kind === 'streak' ? t.streakBody : t.notificationBody;
+      const identifier = (kind === 'streak' ? STREAK_REMINDER_PREFIX : REMINDER_PREFIX) + date.getTime();
+      return [identifier, { date, title, body }] as const;
+    }));
     for (const item of existing) {
       const target = desired.get(item.identifier);
       if (
@@ -132,6 +133,7 @@ export type ReminderDiagnostics = {
     notificationCenter: boolean | null;
   };
   nextReminder?: Date;
+  nextStreakReminder?: Date;
 };
 
 // The identifier records the date of the one-shot request. Only count actual
@@ -151,6 +153,11 @@ export async function getReminderDiagnostics(language: Language): Promise<Remind
     .filter((item) => item.identifier.startsWith(REMINDER_PREFIX))
     .map((item) => Number(item.identifier.slice(REMINDER_PREFIX.length)))
     .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now)
+    .sort((a, b) => a - b);
+  const streakDates = pending
+    .filter(item => item.identifier.startsWith(STREAK_REMINDER_PREFIX))
+    .map(item => Number(item.identifier.slice(STREAK_REMINDER_PREFIX.length)))
+    .filter(timestamp => Number.isFinite(timestamp) && timestamp > now)
     .sort((a, b) => a - b);
   return {
     allowed,
@@ -177,6 +184,7 @@ export async function getReminderDiagnostics(language: Language): Promise<Remind
       ? n.AndroidImportance[channel.importance]
       : undefined,
     nextReminder: dates.length ? new Date(dates[0]) : undefined,
+    nextStreakReminder: streakDates.length ? new Date(streakDates[0]) : undefined,
   };
 }
 

@@ -58,7 +58,7 @@ export function usePracticeReminders(language: Settings['language'], ready: bool
     let active = true;
     void (async () => {
       try {
-        const history = preferences.enabled && preferences.skipActiveDay ? await loadPractice() : [];
+        const history = (preferences.streakEnabled || (preferences.enabled && preferences.skipActiveDay)) ? await loadPractice() : [];
         if (!active) return;
         await reconcileReminders(preferences, history.map(entry => entry.day), language);
         const result = await getReminderDiagnostics(language);

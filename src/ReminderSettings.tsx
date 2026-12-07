@@ -42,7 +42,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
       Alert.alert(t.title, t.invalidTime);
       return;
     }
-    void r.save({ ...draft, hour: draft.enabled && parsedTime ? parsedTime.hour : r.preferences.hour, minute: draft.enabled && parsedTime ? parsedTime.minute : r.preferences.minute, offered: true }, draft.enabled);
+    void r.save({ ...draft, hour: draft.enabled && parsedTime ? parsedTime.hour : r.preferences.hour, minute: draft.enabled && parsedTime ? parsedTime.minute : r.preferences.minute, offered: true }, draft.enabled || draft.streakEnabled);
   }
   return <>
     <View style={styles.card}>
@@ -82,6 +82,19 @@ export function ReminderSettings({ language, reminders: r }: Props) {
           </View>
           <View style={styles.row}><Text style={styles.label}>{t.skip}</Text><Switch {...switchColors} accessibilityLabel={t.skip} value={draft.skipActiveDay} onValueChange={skipActiveDay => setDraft({ ...draft, skipActiveDay })} /></View>
         </>}
+        <SettingsDivider />
+        <View style={styles.row}>
+          <SettingsIcon symbol="🔥" />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={ui.label}>{t.streakSetting}</Text>
+            <Text style={ui.muted}>{t.streakHint}</Text>
+          </View>
+          <Switch {...switchColors} accessibilityLabel={t.streakSetting} value={draft.streakEnabled} disabled={!r.loaded || r.busy}
+            onValueChange={streakEnabled => setDraft({ ...draft, streakEnabled })} />
+        </View>
+        {!r.preferences.enabled && r.preferences.streakEnabled && r.supported && r.diagnostics &&
+          (!r.diagnostics.allowed || r.diagnostics.channel === 'blocked' || r.diagnostics.channel === 'quiet') &&
+          <Text style={styles.warning}>{!r.diagnostics.allowed || r.diagnostics.channel === 'blocked' ? t.permission : t.quiet}</Text>}
         <Action primary label={t.save} disabled={!r.loaded || r.busy || (draft.enabled && (!draft.days.length || !parsedTime))} onPress={save} />
         {r.supported && !warning && <SettingsRow icon="⚙" label={t.settings} onPress={systemSettings} />}
       </>}
@@ -154,6 +167,7 @@ function DeveloperReminderDiagnostics({ language, reminders: r }: Props) {
     {!r.supported && <Text style={styles.muted}>{t.unsupported}</Text>}
     <Text style={styles.muted}>{t.pending}: {diagnostics?.scheduledCount ?? '—'}</Text>
     <Text style={styles.muted}>{t.next}: {diagnostics?.nextReminder?.toLocaleString(language) ?? '—'}</Text>
+    <Text style={styles.muted}>{t.streakSetting}: {diagnostics?.nextStreakReminder?.toLocaleString(language) ?? '—'}</Text>
     {diagnostics?.ios && <Text style={styles.muted}>{[
       'iOS: ' + diagnostics.ios.authorization,
       'Banners: ' + String(diagnostics.ios.banners),
@@ -180,7 +194,7 @@ function DeveloperReminderDiagnostics({ language, reminders: r }: Props) {
 }
 
 export function ReminderInvitation({ language, reminders: r }: Props) {
-  if (!r.supported || !r.loaded || !r.preferences.enabled || r.preferences.offered || !r.diagnostics || r.diagnostics.allowed) return null;
+  if (!r.supported || !r.loaded || (!r.preferences.enabled && !r.preferences.streakEnabled) || r.preferences.offered || !r.diagnostics || r.diagnostics.allowed) return null;
   const t = reminderText[language];
   return <View style={styles.card}>
     <Text style={styles.heading}>{t.title}</Text><Text style={styles.muted}>{t.invitation}</Text>

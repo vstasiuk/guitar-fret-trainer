@@ -6,6 +6,7 @@ export type ReminderPreferences = {
   minute: number;
   days: number[];
   skipActiveDay: boolean;
+  streakEnabled: boolean;
   offered: boolean;
 };
 export const defaults: ReminderPreferences = {
@@ -14,13 +15,16 @@ export const defaults: ReminderPreferences = {
   minute: 0,
   days: [0, 1, 2, 3, 4, 5, 6],
   skipActiveDay: false,
+  streakEnabled: true,
   offered: false,
 };
 export const disabledPreferences: ReminderPreferences = {
   ...defaults,
   enabled: false,
+  streakEnabled: false,
 };
 export const REMINDER_PREFIX = "guitar-practice-reminder:";
+export const STREAK_REMINDER_PREFIX = REMINDER_PREFIX + "streak:";
 export const REMINDER_CHANNEL = "practice-reminders";
 
 export function parsePreferences(raw: string | null): ReminderPreferences {
@@ -55,6 +59,7 @@ export function parsePreferences(raw: string | null): ReminderPreferences {
           : defaults.minute,
       days,
       skipActiveDay: value.skipActiveDay === true,
+      streakEnabled: value.streakEnabled !== false,
       offered: value.offered === true,
     };
   } catch {
@@ -84,4 +89,25 @@ export function planReminders(
     dates.push(date);
   }
   return dates;
+}
+
+// Only the day immediately after the latest completed practice can be at risk.
+// Schedule tomorrow after today's practice, so the reminder works with the app closed.
+export function planStreakReminder(preferences: ReminderPreferences, now: Date, activityDates: readonly number[]) {
+  if (!preferences.streakEnabled) return undefined;
+  const today = practiceDay(now);
+  const date = new Date(now);
+  if (activityDates.includes(today)) date.setDate(now.getDate() + 1);
+  else if (!activityDates.includes(today - 1)) return undefined;
+  date.setHours(21, 30, 0, 0);
+  return date > now ? date : undefined;
+}
+
+export function planNotificationRequests(preferences: ReminderPreferences, now: Date, activityDates: readonly number[], capacity = 56) {
+  const streak = planStreakReminder(preferences, now, activityDates);
+  const regular = planReminders(preferences, now, activityDates)
+    .filter(date => date.getTime() !== streak?.getTime());
+  const available = Math.max(0, capacity);
+  const requests = regular.slice(0, Math.max(0, available - Number(Boolean(streak)))).map(date => ({ date, kind: 'regular' as const }));
+  return [...requests, ...(streak && available > 0 ? [{ date: streak, kind: 'streak' as const }] : [])];
 }

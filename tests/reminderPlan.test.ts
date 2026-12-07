@@ -55,3 +55,30 @@ test('status distinguishes permission, quiet delivery, errors and actual schedul
 test('iOS authorization is independent of presentation settings', () => {
   assert.deepEqual([0, 1, 2, 3, 4, -1].map(isIosReminderAllowed), [false, false, true, true, true, false]);
 });
+
+test('streak reminder defaults on, can be disabled independently, and migrates old preferences', async () => {
+  const { planStreakReminder } = await import('../src/reminderPlan.ts');
+  assert.equal(parsePreferences('{}').streakEnabled, true);
+  assert.equal(parsePreferences('{"streakEnabled":false}').streakEnabled, false);
+  assert.deepEqual(planStreakReminder({ ...defaults, enabled: false }, now, [practiceDay(now) - 1]), new Date(2026, 11, 5, 21, 30));
+  assert.equal(planStreakReminder({ ...defaults, streakEnabled: false }, now, [practiceDay(now) - 1]), undefined);
+});
+test('streak reminder targets only the next unpracticed day, expires after 21:30, and calendars roll over', async () => {
+  const { planStreakReminder } = await import('../src/reminderPlan.ts');
+  const day = practiceDay(now);
+  assert.equal(planStreakReminder(defaults, now, []), undefined);
+  assert.equal(planStreakReminder(defaults, now, [day - 2]), undefined);
+  assert.deepEqual(planStreakReminder(defaults, now, [day]), new Date(2026, 11, 6, 21, 30));
+  assert.equal(planStreakReminder(defaults, new Date(2026, 11, 5, 21, 30), [day - 1]), undefined);
+  const yearEnd = new Date(2026, 11, 31, 23);
+  assert.deepEqual(planStreakReminder(defaults, yearEnd, [practiceDay(yearEnd)]), new Date(2027, 0, 1, 21, 30));
+});
+test('streak takes priority in notification capacity and avoids a duplicate at 21:30', async () => {
+  const { planNotificationRequests } = await import('../src/reminderPlan.ts');
+  const preferences = { ...defaults, hour: 21, minute: 30 };
+  const planned = planNotificationRequests(preferences, now, [practiceDay(now) - 1], 2);
+  assert.equal(planned.length, 2);
+  assert.equal(planned.filter(r => r.date.getTime() === new Date(2026, 11, 5, 21, 30).getTime()).length, 1);
+  assert.equal(planned.find(r => r.kind === 'streak')?.date.getDate(), 5);
+  assert.deepEqual(planNotificationRequests(preferences, now, [practiceDay(now)], 0), []);
+});
