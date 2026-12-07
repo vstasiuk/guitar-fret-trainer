@@ -625,8 +625,8 @@ function Trainer() {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" hidden={wide} />
       {page === 'quiz' ? renderSession() : (
-        <ScrollView key={page} contentContainerStyle={wide ? styles.wideScroll : page === 'map' ? styles.exerciseScroll : styles.scroll}>
-          <View style={[styles.content, wide && styles.wideContent]}>
+        <ScrollView key={page} contentContainerStyle={wide ? styles.wideScroll : page === 'map' ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
+          <View style={[styles.content, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && styles.wideContent]}>
             {page === 'map' ? <View style={styles.quizHeader}>
               {compactHomeButton}
               <Text accessibilityRole="header" style={[styles.widePrompt, !wide && styles.mapTitle]}>{title}</Text>
@@ -705,6 +705,8 @@ const styles = StyleSheet.create({
   wideActions: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   safe: { flex: 1, backgroundColor: palette.background },
   scroll: { padding: space.xl, paddingBottom: 32 },
+  settingsScroll: { padding: space.lg, paddingBottom: space.xl },
+  settingsContent: { gap: space.sm },
   content: { width: '100%', maxWidth: 690, alignSelf: 'center', gap: space.md },
   title: { color: palette.ink, ...type.title },
   back: { alignSelf: 'flex-start', paddingVertical: 8 },

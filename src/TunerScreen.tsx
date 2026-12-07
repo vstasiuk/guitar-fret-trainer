@@ -5,6 +5,7 @@ import { AppState, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, Vi
 import type { Language } from './music';
 import { PitchStabilizer, TuningProgress, TUNED_TOLERANCE_CENTS, tuningFor, tuningReading, DEFAULT_A4, MIN_A4, MAX_A4, normalizeA4 } from './tuner';
 import { tunerTranslations } from './tunerTranslations';
+import { SettingsChevron } from './settingsUI';
 
 type TunerModule = {
   start(): Promise<void>;
@@ -181,7 +182,7 @@ export function TunerScreen({ language }: { language: Language }) {
   const db = level === null ? -80 : Math.max(-80, 20 * Math.log10(Math.max(level, 0.0001)));
   const meter = Math.max(0, Math.min(100, (db + 80) * 100 / 80));
   return <View style={styles.panel}>
-    <Pressable accessibilityRole="button" accessibilityState={{expanded: calibrationOpen}} onPress={() => setCalibrationOpen(v => !v)} style={styles.calibrationHeader}><Text style={styles.muted}>{text.standard} · A4 = {a4} Hz</Text><Text style={styles.label}>{calibrationOpen ? '⌃' : '⌄'}</Text></Pressable>
+    <Pressable accessibilityRole="button" accessibilityState={{expanded: calibrationOpen}} onPress={() => setCalibrationOpen(v => !v)} style={styles.calibrationHeader}><Text style={styles.muted}>{text.standard} · A4 = {a4} Hz</Text><SettingsChevron expanded={calibrationOpen} /></Pressable>
     {calibrationOpen && <View style={styles.calibration}>
       <Text style={styles.muted}>{text.calibration}</Text>
       <View style={styles.calibrationHeader}>

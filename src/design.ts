@@ -1,7 +1,7 @@
 // Shared light-theme tokens. Native system typography uses SF Pro on iOS
 // and the platform's default sans-serif on Android; no bundled fonts needed.
 export const palette = {
-  background: '#F7F6F0', surface: '#FFFFFF', brand: '#153F31',
+  background: '#F7F6F0', surface: '#FFFFFF', settingsSurface: '#FFFCF3', brand: '#153F31',
   accent: '#285641', tint: '#E3EBE0', gold: '#E9B45F',
   ink: '#193329', secondary: '#52675A', border: '#D9E2D7',
   track: '#DEE5DC', success: '#285A41', error: '#913C30',
