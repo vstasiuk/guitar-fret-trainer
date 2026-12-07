@@ -1,1 +1,10 @@
 nodeLinker: hoisted
+
+# Security fixes for Expo and Metro transitive dependencies.
+overrides:
+  cross-spawn@7: 7.1.1
+  minimatch@>=7 <11.0.10: 11.0.10
+  node-forge@1: 1.4.4
+  terser@5: 5.51.3
+  ws@7: 7.5.14
+  ws@8: 8.23.0
