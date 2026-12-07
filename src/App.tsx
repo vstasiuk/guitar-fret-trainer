@@ -17,6 +17,7 @@ import { Fretboard } from './Fretboard';
 import { palette, radius, space, type } from './design';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
+import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayout';
 import { compactNoteRow, shouldSuggestLandscape } from './fretboardLayout';
 import { examples, theoryLessons, theoryTopics } from './theory';
 import type { TheoryTopic } from './theory';
@@ -34,7 +35,7 @@ import { tunerTranslations } from './tunerTranslations';
 import { translations } from './translations';
 import { usePracticeReminders } from './usePracticeReminders';
 import { ReminderSettings, ReminderInvitation } from './ReminderSettings';
-import { SettingsGroup, SettingsDivider, SettingsLabel, SettingsSwitch, SettingsRow, SettingsSegments, ui } from './settingsUI';
+import { CollapsibleSettingsGroup, SettingsGroup, SettingsDivider, SettingsLabel, SettingsSwitch, SettingsRow, SettingsSegments, ui } from './settingsUI';
 
 const guitarAudio = requireOptionalNativeModule<{
   play(pitch: number): Promise<void>;
@@ -92,8 +93,8 @@ function AnswerChoices({ wide, compact, children }: { wide: boolean; compact: bo
   ) : <View style={[styles.choices, compact && styles.compactChoices]}>{children}</View>;
 }
 
-function Choice({ label, selected, onPress, large, color, compact }: {
-  label: string; selected: boolean; onPress: () => void; large?: boolean; color?: string; compact?: boolean;
+function Choice({ label, selected, onPress, large, color, compact, gridWidth }: {
+  label: string; selected: boolean; onPress: () => void; large?: boolean; color?: string; compact?: boolean; gridWidth?: number;
 }) {
   return (
     <Pressable
@@ -102,10 +103,10 @@ function Choice({ label, selected, onPress, large, color, compact }: {
       onPress={onPress}
       style={({ pressed }) => [
         styles.choice, large && styles.largeChoice, selected && styles.choiceSelected,
-        color && { backgroundColor: color, borderColor: color }, compact && styles.compactChoice, pressed && styles.pressed,
+        color && { backgroundColor: color, borderColor: color }, compact && styles.compactChoice, gridWidth !== undefined && [styles.settingsGridChoice, { width: gridWidth }], pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.choiceText, large && styles.largeChoiceText, (selected || color) && styles.choiceTextLight]}>
+      <Text style={[styles.choiceText, large && styles.largeChoiceText, gridWidth !== undefined && styles.settingsGridChoiceText, (selected || color) && styles.choiceTextLight]}>
         {label}
       </Text>
     </Pressable>
@@ -126,10 +127,28 @@ function LanguageSettings({ settings, update }: { settings: Settings; update: (v
     </SettingsGroup>;
 }
 
+function PracticeChoiceGrid<T>({ items, kind, render }: {
+  items: readonly T[]; kind: 'strings' | 'frets'; render: (item: T, width: number) => ReactNode;
+}) {
+  const [width, setWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  const layout = practiceChoiceLayout(width, fontScale, kind);
+  let offset = 0;
+  return <View style={styles.settingsGrid} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
+    {width > 0 && layout.rows.map((count, row) => {
+      const group = items.slice(offset, offset + count);
+      offset += count;
+      return <View key={row} style={styles.settingsGridRow}>
+        {group.map(item => render(item, layout.cellWidth))}
+      </View>;
+    })}
+  </View>;
+}
+
 function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
   const text = translations[settings.language];
   return <>
-    <SettingsGroup title={text.settingsLearning}>
+    <CollapsibleSettingsGroup title={text.settingsLearning} icon="♫">
       <SettingsLabel icon="◇" label={text.mode} />
       <SettingsSegments options={[{ value: 'basic', label: text.modes.basic }, { value: 'advanced', label: text.modes.advanced }]} value={settings.mode} onChange={mode => update({ ...settings, mode })} />
       {settings.mode === 'advanced' && <>
@@ -148,14 +167,13 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
       <SettingsDivider />
       <SettingsLabel icon="◎" label={text.findSettings} />
       <SettingsSegments options={[{ value: 'string', label: text.findOnString }, { value: 'all', label: text.findAll }]} value={settings.findMode} onChange={findMode => update({ ...settings, findMode })} />
-    </SettingsGroup>
-    <SettingsGroup title={text.settingsFretboard}>
+    </CollapsibleSettingsGroup>
+    <CollapsibleSettingsGroup title={text.settingsFretboard} icon="≡">
       <SettingsLabel icon="≡" label={text.strings} />
-      <View style={styles.choices}>
-        {strings.map(({ name, number }) => {
+      <PracticeChoiceGrid items={strings} kind="strings" render={({ name, number }, width) => {
           const selected = settings.strings.includes(number);
           return (
-            <Choice key={number} label={`${number} · ${name}`} selected={selected} onPress={() => {
+            <Choice key={number} label={`${number} ${name}`} gridWidth={width} selected={selected} onPress={() => {
               if (selected && settings.strings.length === 1) return;
               const next = selected
                 ? settings.strings.filter((item) => item !== number)
@@ -163,24 +181,19 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
               update({ ...settings, strings: next });
             }} />
           );
-        })}
-      </View>
+        }} />
       <SettingsLabel icon="↦" label={text.firstFret} />
-      <View style={styles.choices}>
-        {frets.map((fret) => (
-          <Choice key={fret} label={String(fret)} selected={settings.first === fret}
+      <PracticeChoiceGrid items={frets} kind="frets" render={(fret, width) => (
+          <Choice key={fret} label={String(fret)} gridWidth={width} selected={settings.first === fret}
             onPress={() => update({ ...settings, first: fret, last: Math.max(fret, settings.last) })} />
-        ))}
-      </View>
+        )} />
       <SettingsLabel icon="↤" label={text.lastFret} />
-      <View style={styles.choices}>
-        {frets.map((fret) => (
-          <Choice key={fret} label={String(fret)} selected={settings.last === fret}
+      <PracticeChoiceGrid items={frets} kind="frets" render={(fret, width) => (
+          <Choice key={fret} label={String(fret)} gridWidth={width} selected={settings.last === fret}
             onPress={() => update({ ...settings, first: Math.min(fret, settings.first), last: fret })} />
-        ))}
-      </View>
+        )} />
       <Text style={styles.muted}>{text.openStringHint}</Text>
-    </SettingsGroup>
+    </CollapsibleSettingsGroup>
   </>;
 }
 
@@ -724,6 +737,10 @@ const styles = StyleSheet.create({
   heading: { color: palette.ink, ...type.heading, marginTop: 6 },
   languageOption: { flexDirection: 'row', alignItems: 'center', minHeight: 46, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
   languageCheck: { color: palette.accent, fontSize: 20 },
+  settingsGrid: { alignSelf: 'stretch', gap: practiceChoiceGap },
+  settingsGridRow: { flexDirection: 'row', gap: practiceChoiceGap },
+  settingsGridChoice: { minWidth: 0, minHeight: 44, paddingHorizontal: 2 },
+  settingsGridChoiceText: { fontSize: 14, textAlign: 'center' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, paddingHorizontal: 10 },
   largeChoice: { minWidth: 48, minHeight: 48 },

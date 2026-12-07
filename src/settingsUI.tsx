@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { palette } from './design';
@@ -9,6 +9,13 @@ export function SettingsIcon({ symbol }: { symbol: string }) {
 }
 export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
   return <View style={ui.group}><Text accessibilityRole="header" style={ui.sectionTitle}>{title}</Text><View style={ui.card}>{children}</View></View>;
+}
+export function CollapsibleSettingsGroup({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(true);
+  return <View style={ui.card}>
+    <SettingsRow label={title} icon={icon} expanded={expanded} onPress={() => setExpanded(value => !value)} />
+    {expanded && <><SettingsDivider />{children}</>}
+  </View>;
 }
 export function SettingsChevron({ expanded }: { expanded?: boolean }) {
   const rotation = expanded === undefined ? '-45deg' : expanded ? '225deg' : '45deg';
