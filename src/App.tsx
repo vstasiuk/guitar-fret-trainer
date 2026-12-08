@@ -455,7 +455,7 @@ function Trainer() {
   const recordedSession = useRef<Session | null>(null);
   const updateDialogBusy = updates.isBusy;
   useEffect(() => {
-    if (Platform.OS !== 'android' || page !== 'result' || !session || recordedSession.current === session) return;
+    if ((Platform.OS !== 'android' && Platform.OS !== 'ios') || page !== 'result' || !session || recordedSession.current === session) return;
     recordedSession.current = session;
     void recordFinishedExercise(() => currentPage.current === 'result' &&
       recordedSession.current === session && AppState.currentState === 'active' && !updateDialogBusy());
@@ -747,12 +747,12 @@ function Trainer() {
                   {(Platform.OS === 'android' || Platform.OS === 'ios') && <>
                     <SettingsRow icon="↻" label={updates.checking ? text.checkingUpdates : text.checkUpdates} disabled={updates.checking || !ready} onPress={updates.check} />
                     <SettingsDivider />
-                    {Platform.OS === 'android' && <>
                     <SettingsRow icon="☆" label={text.rateApp} onPress={() => {
-                      void openReviewPage().catch(() => Alert.alert(text.rateApp, text.storeError));
+                      void openReviewPage().then(result => {
+                        if (result === 'unpublished') Alert.alert(text.rateApp, text.storeUnavailable);
+                      }).catch(() => Alert.alert(text.rateApp, Platform.OS === 'ios' ? text.storeError.replaceAll('Google Play', 'App Store') : text.storeError));
                     }} />
                     <SettingsDivider />
-                    </>}
                   </>}
                   <SettingsRow icon="i" label={appConfig.name} value={text.version(version)} />
                 </SettingsGroup>

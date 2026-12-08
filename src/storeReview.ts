@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import { getLocales } from 'expo-localization';
+import { version } from '../package.json';
+import { checkAppStoreUpdate } from './appStoreUpdates';
 import * as StoreReview from 'expo-store-review';
-import { playMarketUrl, playStoreUrl } from './storeLinks';
+import { appBundleId, appStoreId, appStoreUrl, playMarketUrl, playStoreUrl } from './storeLinks';
 import { canRequestReview } from './reviewPolicy';
 import type { ReviewHistory } from './reviewPolicy';
 
@@ -24,8 +27,15 @@ function save(history: ReviewHistory) {
 }
 
 export async function openReviewPage() {
-  await Linking.openURL(playMarketUrl).catch(() => Linking.openURL(playStoreUrl));
+  if (Platform.OS === 'ios') {
+    const status = await checkAppStoreUpdate(version, appStoreId, appBundleId, getLocales()[0]?.regionCode ?? null);
+    if (status === 'unpublished') return 'unpublished';
+    await Linking.openURL(appStoreUrl + '?action=write-review');
+  } else {
+    await Linking.openURL(playMarketUrl).catch(() => Linking.openURL(playStoreUrl));
+  }
   await withHistory(history => save({ ...history, completed: 0, lastVisit: Date.now() }));
+  return 'opened';
 }
 
 export function recordFinishedExercise(canPrompt: () => boolean) {
