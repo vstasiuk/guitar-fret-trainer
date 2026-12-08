@@ -15,7 +15,7 @@
 
 ## Локальний запуск і перевірки
 
-Потрібні Node.js 24 і pnpm 12.15.0.
+Потрібні Node.js 24 і pnpm 12.26.0.
 
 ```sh
 pnpm install --frozen-lockfile
