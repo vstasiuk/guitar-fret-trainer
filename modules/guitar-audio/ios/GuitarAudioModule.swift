@@ -4,6 +4,8 @@ import ExpoModulesCore
 public final class GuitarAudioModule: Module {
   private var player: AVAudioPlayer?
   private var currentPitch: Int?
+  // Serialize player state and potentially blocking audio operations off the UI thread.
+  private let audioQueue = DispatchQueue(label: "guitar.samples.audio", qos: .userInitiated)
 
   private lazy var samples: Bundle? = {
     let owner = Bundle(for: GuitarAudioModule.self)
@@ -25,7 +27,7 @@ public final class GuitarAudioModule: Module {
       }
       self.player?.currentTime = 0
       self.player?.play()
-    }.runOnQueue(.main)
+    }.runOnQueue(audioQueue)
 
     // Retune the bundled PCM sample by changing its playback sample rate,
     // not AVAudioPlayer.rate (which may preserve pitch).
@@ -54,10 +56,17 @@ public final class GuitarAudioModule: Module {
       self.currentPitch = nil
       self.player = try AVAudioPlayer(data: data)
       self.player?.play()
-    }.runOnQueue(.main)
+    }.runOnQueue(audioQueue)
 
     AsyncFunction("stop") {
       self.player?.stop()
-    }.runOnQueue(.main)
+    }.runOnQueue(audioQueue)
+    OnDestroy {
+      self.audioQueue.async {
+        self.player?.stop()
+        self.player = nil
+        self.currentPitch = nil
+      }
+    }
   }
 }
