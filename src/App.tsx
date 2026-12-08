@@ -12,7 +12,7 @@ import { openReviewPage, recordFinishedExercise } from './storeReview';
 import { practiceDay, practiceStreak, practiceWeek } from './practiceHistory';
 import type { PracticeEntry } from './practiceHistory';
 import { loadPractice, savePractice } from './practiceStorage';
-import { usePlayUpdates } from './usePlayUpdates';
+import { useStoreUpdates } from './useStoreUpdates';
 import { Fretboard } from './Fretboard';
 import { palette, radius, space, type } from './design';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
@@ -433,7 +433,7 @@ function Trainer() {
     setPreferLandscape(next);
     void AsyncStorage.setItem('fretboard-landscape.v1', String(next)).catch(() => undefined);
   }
-  const updates = usePlayUpdates(settings.language, ready);
+  const updates = useStoreUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
   const reminders = usePracticeReminders(settings.language, ready, practiceRevision, () => setPage('home'));
   const [storageError, setStorageError] = useState(false);
@@ -744,13 +744,15 @@ function Trainer() {
                 <LanguageSettings settings={settings} update={updateSettings} />
                 <ReminderSettings language={settings.language} reminders={reminders} />
                 <SettingsGroup title={text.settingsAbout}>
-                  {Platform.OS === 'android' && <>
+                  {(Platform.OS === 'android' || Platform.OS === 'ios') && <>
                     <SettingsRow icon="↻" label={updates.checking ? text.checkingUpdates : text.checkUpdates} disabled={updates.checking || !ready} onPress={updates.check} />
                     <SettingsDivider />
+                    {Platform.OS === 'android' && <>
                     <SettingsRow icon="☆" label={text.rateApp} onPress={() => {
                       void openReviewPage().catch(() => Alert.alert(text.rateApp, text.storeError));
                     }} />
                     <SettingsDivider />
+                    </>}
                   </>}
                   <SettingsRow icon="i" label={appConfig.name} value={text.version(version)} />
                 </SettingsGroup>
