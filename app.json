@@ -31,7 +31,10 @@
           "UIInterfaceOrientationLandscapeRight"
         ]
       },
-      "appStoreUrl": "https://apps.apple.com/app/id6842631835"
+      "appStoreUrl": "https://apps.apple.com/app/id6842631835",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "icon": "./assets/app-icon.png",
     "plugins": [
