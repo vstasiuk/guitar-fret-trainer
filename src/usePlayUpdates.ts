@@ -2,13 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Platform } from 'react-native';
 
-import { expo as app } from '../app.json';
+import { playStoreUrl as storeUrl } from './storeLinks';
 import type { Language } from './music';
 import { translations } from './translations';
 
 const lastCheckKey = 'google-play:last-check:v1';
 const hour = 60 * 60 * 1000;
-const storeUrl = 'https://play.google.com/store/apps/details?id=' + app.android.package;
 
 export function usePlayUpdates(language: Language, ready: boolean) {
   const text = translations[language];

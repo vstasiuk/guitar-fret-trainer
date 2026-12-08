@@ -16,7 +16,8 @@
       ],
       "permissions": [
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "playStoreUrl": "https://play.google.com/store/apps/details?id=app.frettrainer.guitar"
     },
     "ios": {
       "bundleIdentifier": "app.frettrainer.guitar",
@@ -29,7 +30,8 @@
           "UIInterfaceOrientationLandscapeLeft",
           "UIInterfaceOrientationLandscapeRight"
         ]
-      }
+      },
+      "appStoreUrl": "https://apps.apple.com/app/id6842631835"
     },
     "icon": "./assets/app-icon.png",
     "plugins": [

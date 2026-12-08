@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
 import * as StoreReview from 'expo-store-review';
-import { expo as app } from '../app.json';
+import { playMarketUrl, playStoreUrl } from './storeLinks';
 import { canRequestReview } from './reviewPolicy';
 import type { ReviewHistory } from './reviewPolicy';
 
@@ -24,9 +24,7 @@ function save(history: ReviewHistory) {
 }
 
 export async function openReviewPage() {
-  const listing = 'details?id=' + app.android.package;
-  await Linking.openURL('market://' + listing).catch(() =>
-    Linking.openURL('https://play.google.com/store/apps/' + listing));
+  await Linking.openURL(playMarketUrl).catch(() => Linking.openURL(playStoreUrl));
   await withHistory(history => save({ ...history, completed: 0, lastVisit: Date.now() }));
 }
 
