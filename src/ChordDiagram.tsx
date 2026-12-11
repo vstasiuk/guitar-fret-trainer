@@ -1,16 +1,16 @@
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import {palette} from './design';
 import type {Shape} from './chords';
 export function ChordDiagram({shape,fretLabel}:{shape:Shape;fretLabel:string}) {
  const start=Math.max(1,Math.min(...shape.frets.filter(f=>f>0)));
  const base=start<=1?1:start;
- const width=216, step=width/5, height=152, row=height/4;
+ const width=Math.max(120,Math.min(216,useWindowDimensions().width-128)), step=width/5, height=152, row=height/4;
  return <View accessible accessibilityLabel={shape.frets.map((f,i)=>`${['E','A','D','G','B','E'][i]}: ${f<0?'×':f}, ${shape.fingers[i]||''}`).join('; ')} style={styles.container}>
    <View style={{width,height:24,position:'relative'}}>
      {shape.frets.map((f,i)=><Text key={i} style={[styles.marker,{left:i*step-12}]}>{f<0?'×':f===0?'○':''}</Text>)}
    </View>
    <View style={{width,height,position:'relative'}}>
-     <Text style={styles.fret}>{base} {fretLabel}</Text>
+     <Text style={[styles.fret,{right:width+6}]}>{base} {fretLabel}</Text>
      {shape.frets.map((_,i)=><View key={i} style={[styles.string,{left:i*step,width:1+(5-i)*0.25,height}]}/>)}
      {Array.from({length:5},(_,i)=><View key={i} style={[styles.line,{top:i*row,width,height:i===0&&base===1?4:1}]}/>)}
      {shape.barre&&<View style={[styles.barre,{left:shape.barre.from*step-12,top:(shape.barre.fret-base+0.5)*row-12,width:(shape.barre.to-shape.barre.from)*step+24}]}/>}
@@ -22,12 +22,12 @@ export function ChordDiagram({shape,fretLabel}:{shape:Shape;fretLabel:string}) {
  </View>;
 }
 const styles=StyleSheet.create({
- container:{alignItems:'center',paddingVertical:12,paddingHorizontal:26},
+ container:{alignItems:'center',paddingVertical:12,paddingHorizontal:22},
  marker:{position:'absolute',width:24,textAlign:'center',color:palette.secondary,fontSize:15,fontWeight:'600'},
  string:{position:'absolute',backgroundColor:palette.secondary},
  line:{position:'absolute',backgroundColor:palette.secondary},
  dot:{position:'absolute',width:24,height:24,borderRadius:12,backgroundColor:palette.accent,alignItems:'center',justifyContent:'center'},
  barre:{position:'absolute',height:24,borderRadius:12,backgroundColor:palette.accent},
  finger:{color:palette.onAccent,fontWeight:'700',fontSize:13},
- fret:{position:'absolute',right:222,top:7,color:palette.secondary,fontSize:12,textAlign:'right',width:48},
+ fret:{position:'absolute',right:0,top:7,color:palette.secondary,fontSize:12,textAlign:'right',width:36},
 });

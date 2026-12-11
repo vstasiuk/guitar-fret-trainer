@@ -761,7 +761,7 @@ function Trainer() {
                 </SettingsGroup>
               </>
             )}
-            {page === 'chords' && <ChordsScreen settings={settings} />}
+            {page === 'chords' && <ChordsScreen settings={settings} showDetails={offset => pageScroll.current?.scrollTo({ y: offset + space.xl, animated: true })} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} />}
             {page === 'tuner' && <TunerScreen language={settings.language} />}
             {page === 'history' && <PracticeHistory language={settings.language} />}

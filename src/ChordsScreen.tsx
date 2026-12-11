@@ -1,5 +1,5 @@
-import {useEffect,useState} from 'react';
-import {Pressable,Text,TextInput,View,StyleSheet} from 'react-native';
+import {useEffect,useRef,useState} from 'react';
+import {AppState,Keyboard,Pressable,Text,TextInput,View,StyleSheet} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {requireOptionalNativeModule} from 'expo';
 import {catalog,chordName,chordTypes,pitches,popular,roots,searchChords} from './chords';
@@ -11,43 +11,38 @@ import type {Settings} from './music';
 import {palette,radius,space,type} from './design';
 const audio=requireOptionalNativeModule<{playChord?:(pitches:number[],arpeggio:boolean)=>Promise<void>;stop:()=>Promise<void>}>('GuitarAudio');
 const key='chords.history.v1';
-type History={favorites:string[];recent:string[]};
+type History={favorites:string[];recent:string[];popularExpanded?:boolean};
 type Filter='any'|'easy'|'open'|'barre'|'noBarre';
 const valid=(v:unknown):string[]=>Array.isArray(v)?[...new Set(v.filter((id):id is string=>typeof id==='string'&&catalog.some(c=>c.id===id)))]:[];
 function Chip({label,selected,onPress}:{label:string;selected?:boolean;onPress:()=>void}) {
  return <Pressable accessibilityRole="button" accessibilityState={{selected:!!selected}} onPress={onPress} style={[styles.chip,selected&&styles.selected]}><Text style={[styles.chipText,selected&&styles.selectedText]}>{label}</Text></Pressable>;
 }
-export function ChordsScreen({settings}:{settings:Settings}) {
+export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetails:(offset:number)=>void}) {
  const t=chordTranslations[settings.language],flat=settings.notation==='flat';
  const [query,setQuery]=useState(''),[id,setId]=useState('Am'),[index,setIndex]=useState(0),[filter,setFilter]=useState<Filter>('any');
- const [expanded,setExpanded]=useState(true),[history,setHistory]=useState<History>({favorites:[],recent:[]}),[ready,setReady]=useState(false),[error,setError]=useState(false),[audioError,setAudioError]=useState(false);
- useEffect(()=>{let active=true;void AsyncStorage.getItem(key).then(raw=>{if(active&&raw){const data=JSON.parse(raw);setHistory({favorites:valid(data?.favorites),recent:valid(data?.recent).slice(0,18)});}}).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setReady(true);});return()=>{active=false;void audio?.stop().catch(()=>{});};},[]);
+ const [history,setHistory]=useState<History>({favorites:[],recent:[]}),[ready,setReady]=useState(false),[error,setError]=useState(false),[audioError,setAudioError]=useState(false);
+ useEffect(()=>{let active=true;void AsyncStorage.getItem(key).then(raw=>{if(active&&raw){const data=JSON.parse(raw);setHistory({favorites:valid(data?.favorites),recent:valid(data?.recent).slice(0,18),popularExpanded:data?.popularExpanded!==false});}}).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setReady(true);});return()=>{active=false;void audio?.stop().catch(()=>{});};},[]);
  useEffect(()=>{if(ready)void AsyncStorage.setItem(key,JSON.stringify(history)).catch(()=>setError(true));},[history,ready]);
+ useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state!=='active')void audio?.stop().catch(()=>{});});return()=>sub.remove();},[]);
+ const anchor=useRef({screen:0,card:0,pending:false});
  const chord=catalog.find(c=>c.id===id)!;
- const favorite=history.favorites.includes(id);
+ const favorite=history.favorites.includes(id),expanded=history.popularExpanded!==false;
  const name=(id:string)=>chordName(catalog.find(c=>c.id===id)!,flat).replace('#','♯').replace(/b/g,'♭');
- function choose(next:string){setId(next);setIndex(0);setFilter('any');setQuery('');setAudioError(false);void audio?.stop().catch(()=>{});if(ready)setHistory(h=>({...h,recent:[next,...h.recent.filter(x=>x!==next)].slice(0,18)}));}
+ function choose(next:string, jump=true){Keyboard.dismiss();setId(next);setIndex(0);setFilter('any');setQuery('');setAudioError(false);void audio?.stop().catch(()=>{});if(ready)setHistory(h=>({...h,recent:[next,...h.recent.filter(x=>x!==next)].slice(0,18)}));if(jump){if(query.trim())anchor.current.pending=true;else showDetails(anchor.current.screen+anchor.current.card);}}
  function toggle(){if(ready)setHistory(h=>({...h,favorites:favorite?h.favorites.filter(x=>x!==id):[id,...h.favorites]}));}
  const easy=(s:Shape)=>!s.barre&&Math.max(...s.frets)<=4&&Math.max(...s.fingers)<=3;
  const shapes=chord.shapes.filter(s=>filter==='any'||(filter==='easy'?easy(s):filter==='open'?s.frets.includes(0):filter==='barre'?!!s.barre:!s.barre));
  const shape=shapes[index];
  function play(arpeggio:boolean){if(!shape||!audio?.playChord)return;setAudioError(false);void audio.playChord(pitches(shape),arpeggio).catch(()=>setAudioError(true));}
  const group=(ids:string[])=><View style={styles.group}>{ids.map(c=><Chip key={c} label={name(c)} selected={id===c} onPress={()=>choose(c)}/>)}</View>;
- return <View style={styles.screen}>
+ return <View style={styles.screen} onLayout={e=>{anchor.current.screen=e.nativeEvent.layout.y;}}>
    <TextInput accessibilityLabel={t.search} placeholder={t.search} placeholderTextColor={palette.secondary} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} style={styles.input} />
    {query.trim()?<View style={styles.group}>{searchChords(query).length?searchChords(query).map(c=><Chip key={c.id} label={name(c.id)} onPress={()=>choose(c.id)}/>):<Text style={styles.secondary}>{t.empty}</Text>}</View>:<>
      <View style={styles.card}>
-       <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} style={styles.headingRow}><Text style={styles.heading}>{t.popular}</Text><Text style={styles.heading}>{expanded?'⌃':'⌄'}</Text></Pressable>
+       <Pressable accessibilityRole="button" accessibilityState={{expanded}} disabled={!ready} onPress={()=>setHistory(h=>({...h,popularExpanded:!expanded}))} style={styles.headingRow}><Text style={styles.heading}>{t.popular}</Text><Text style={styles.heading}>{expanded?'⌃':'⌄'}</Text></Pressable>
        {expanded&&group(popular)}
      </View>
-     {history.favorites.length>0&&<View style={styles.card}><Text style={styles.heading}>{t.favorites}</Text>{group(history.favorites)}</View>}
-     {history.recent.length>0&&<View style={styles.card}><Text style={styles.heading}>{t.recent}</Text>{group(history.recent)}</View>}
-     <Text style={styles.heading}>{t.all}</Text>
-     <Text style={styles.secondary}>{t.root}</Text>
-     <View style={styles.group}>{roots.map((r,i)=><Chip key={r} label={noteLabel(i,flat?'flat':'sharp')} selected={i===chord.root} onPress={()=>choose(r+chord.suffix)}/>)}</View>
-     <Text style={styles.secondary}>{t.quality}</Text>
-     <View style={styles.group}>{chordTypes.map(([suffix])=><Chip key={suffix} label={suffix===''?t.major:suffix==='m'?t.minor:suffix.replace('b','♭')} selected={suffix===chord.suffix} onPress={()=>choose(roots[chord.root]+suffix)}/>)}</View>
-     <View style={styles.card}>
+     <View style={styles.card} onLayout={e=>{anchor.current.card=e.nativeEvent.layout.y;if(anchor.current.pending){anchor.current.pending=false;showDetails(anchor.current.screen+anchor.current.card);}}}>
        <View style={styles.headingRow}><Text style={styles.title}>{name(id)}</Text><Pressable accessibilityRole="button" accessibilityLabel={favorite?t.remove:t.add} accessibilityState={{selected:favorite,disabled:!ready}} disabled={!ready} onPress={toggle} style={styles.chip}><Text style={styles.heading}>{favorite?'♥':'♡'}</Text></Pressable></View>
        <Text style={styles.secondary}>{t.notes}: {chord.notes.map(n=>noteLabel(n,flat?'flat':'sharp')).join(' – ')}</Text>
        <View style={styles.group}>{(['any','easy','open','noBarre','barre'] as const).map(f=><Chip key={f} label={t[f]} selected={filter===f} onPress={()=>{setFilter(f);setIndex(0);void audio?.stop().catch(()=>{});}}/>)}</View>
@@ -58,6 +53,14 @@ export function ChordsScreen({settings}:{settings:Settings}) {
          {audioError&&<Text style={styles.secondary}>{t.unavailable}</Text>}
        </>:<Text style={styles.secondary}>{t.noShapes}</Text>}
      </View>
+     {history.favorites.length>0&&<View style={styles.card}><Text style={styles.heading}>{t.favorites}</Text>{group(history.favorites)}</View>}
+     {history.recent.length>0&&<View style={styles.card}><Text style={styles.heading}>{t.recent}</Text>{group(history.recent)}</View>}
+     <Text style={styles.heading}>{t.all}</Text>
+     <Text style={styles.secondary}>{t.root}</Text>
+     <View style={styles.group}>{roots.map((r,i)=><Chip key={r} label={noteLabel(i,flat?'flat':'sharp')} selected={i===chord.root} onPress={()=>choose(r+chord.suffix,false)}/>)}</View>
+     <Text style={styles.secondary}>{t.quality}</Text>
+     <View style={styles.group}>{chordTypes.map(([suffix])=><Chip key={suffix} label={suffix===''?t.major:suffix==='m'?t.minor:suffix.replace('b','♭')} selected={suffix===chord.suffix} onPress={()=>choose(roots[chord.root]+suffix)}/>)}</View>
+
    </>}
    {error&&<Text style={styles.secondary}>{t.storage}</Text>}
  </View>;
