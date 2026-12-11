@@ -73,13 +73,32 @@ function shapesFor(id:string,root:number,notes:number[]):Shape[] {
   }
   return [...chosen,...sorted.filter(s=>!chosen.includes(s))].slice(0,6);
 }
-export const catalog:Chord[]=roots.flatMap((name,root)=>chordTypes.map(([suffix,formula])=>{
+let cachedCatalog:Chord[]|undefined;
+export function getCatalog():Chord[] {
+ return cachedCatalog ??= roots.flatMap((name,root)=>chordTypes.map(([suffix,formula])=>{
   const id=name+suffix,notes=formula.split(' ').map(n=>(root+Number(n))%12);
   return {id,root,suffix,notes,shapes:shapesFor(id,root,notes)};
 }));
+}
 export function chordName(chord:Chord, flat=false) {return (flat?flats:roots)[chord.root]+chord.suffix;}
 export function searchChords(query:string) {
   const q=query.trim().replace(/♯/g,'#').replace(/♭/g,'b').replace(/\s/g,'').toLowerCase();
   const matches=(c:Chord)=>[c.id,chordName(c,true)].map(x=>x.toLowerCase());
-  return catalog.filter(c=>matches(c).some(x=>x.startsWith(q))).sort((a,b)=>Number(matches(b).includes(q))-Number(matches(a).includes(q)));
+  return getCatalog().filter(c=>matches(c).some(x=>x.startsWith(q))).sort((a,b)=>Number(matches(b).includes(q))-Number(matches(a).includes(q)));
+}
+
+// Label the theoretical chord degrees, rather than arbitrary pitch-class enharmonics.
+export function chordNotes(chord:Chord,flat=false):string[] {
+  const letters=['C','D','E','F','G','A','B'];
+  const natural=[0,2,4,5,7,9,11];
+  const rootLetter=letters.indexOf((flat?flats:roots)[chord.root][0]);
+  return chord.notes.map(note=>{
+    const interval=(note-chord.root+12)%12;
+    const degree=interval===0?0:interval===2?1:interval===3||interval===4?2:
+      interval===5?3:interval===6||interval===7||interval===8?4:
+      interval===9&&chord.suffix!=='dim7'?5:6;
+    const letter=(rootLetter+degree)%7;
+    const accidental=(note-natural[letter]+18)%12-6;
+    return letters[letter]+(accidental<0?'♭'.repeat(-accidental):'♯'.repeat(accidental));
+  });
 }

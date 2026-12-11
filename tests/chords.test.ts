@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {catalog,pitches,popular,searchChords} from '../src/chords.ts';
+import {getCatalog,chordNotes,pitches,popular,searchChords} from '../src/chords.ts';
+const catalog=getCatalog();
 test('all 216 chords have valid playable shapes',()=>{
   assert.equal(catalog.length,216);
   for(const c of catalog) {
@@ -19,4 +20,20 @@ test('enharmonic search, popular chords and open C',()=>{
   assert.equal(searchChords('F♯m')[0].id,'F#m');
   for(const id of popular) assert.equal(searchChords(id)[0].id,id);
   assert.deepEqual(searchChords('C')[0].shapes[0].frets,[-1,3,2,0,1,0]);
+});
+
+test('theoretical note spellings, safe audio range and barre geometry',()=>{
+  assert.deepEqual(chordNotes(searchChords('Fm')[0]),['F','A♭','C']);
+  assert.deepEqual(chordNotes(searchChords('Cdim7')[0]),['C','E♭','G♭','B♭♭']);
+  assert.deepEqual(chordNotes(searchChords('Bbmaj7')[0],true),['B♭','D','F','A']);
+  for(const chord of catalog) for(const shape of chord.shapes) {
+    assert.ok(pitches(shape).every(p=>p>=36&&p<=83));
+    assert.ok(shape.frets.every((f,i)=>f>0?shape.fingers[i]>0:shape.fingers[i]===0));
+    if(shape.barre) {
+      const {from,to,fret}=shape.barre;
+      assert.ok(shape.frets.slice(from,to+1).every(f=>f>=fret));
+      assert.equal(shape.fingers[from],1);
+      assert.equal(shape.fingers[to],1);
+    }
+  }
 });
