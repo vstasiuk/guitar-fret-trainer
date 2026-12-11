@@ -1,12 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { palette, radius, space, type } from './design';
+import { chordTranslations } from './chordTranslations';
 import { translations } from './translations';
 import { tunerTranslations } from './tunerTranslations';
 import { metronomeTranslations } from './metronomeTranslations';
 import type { Exercise, Settings } from './music';
 
 type Tab = 'home' | 'history' | 'settings';
-type Tool = 'tuner' | 'metronome' | 'map' | 'theory';
+type Tool = 'tuner' | 'metronome' | 'map' | 'theory' | 'chords';
 type Destination = Tool | 'practice-settings';
 type Props = {
   settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
@@ -26,6 +27,7 @@ function ExerciseTile({ label, symbol, primary, disabled, onPress }: {
 export function PracticeHome({ settings, ready, playable, findExercise, start, open, tapTitle }: Props) {
   const t = translations[settings.language];
   const tools: { page: Tool; icon: string; label: string; disabled?: boolean }[] = [
+    { page: 'chords', icon: '♫', label: chordTranslations[settings.language].title, disabled: !ready },
     { page: 'tuner', icon: '∿', label: tunerTranslations[settings.language].title },
     { page: 'metronome', icon: '◴', label: metronomeTranslations[settings.language].title },
     { page: 'map', icon: '▦', label: t.map, disabled: !ready },

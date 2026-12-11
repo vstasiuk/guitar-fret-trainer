@@ -15,6 +15,8 @@ import { loadPractice, savePractice } from './practiceStorage';
 import { useStoreUpdates } from './useStoreUpdates';
 import { Fretboard } from './Fretboard';
 import { palette, radius, space, type } from './design';
+import { ChordsScreen } from './ChordsScreen';
+import { chordTranslations } from './chordTranslations';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
 import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayout';
@@ -62,7 +64,7 @@ const emptySearch: NoteSearch = { found: [], hadMistake: false };
 
 type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch; hintOpen?: boolean; retrying?: boolean };
 type Answer = { correct: boolean; selected?: Position };
-type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome';
+type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome' | 'chords';
 
 function Button({ children, onPress, secondary, disabled }: {
   children: ReactNode;
@@ -546,6 +548,7 @@ function Trainer() {
     <Pressable accessibilityRole="button" onPress={toggleOrientation} style={styles.orientationHint}><Text style={styles.orientationHintText}>{text.landscapeHint} · {text.landscape} ›</Text></Pressable>;
   const orientationError = orientationFailed && <Text style={styles.incorrect}>{text.orientationError}</Text>;
   const title = page === 'home' ? appConfig.name
+    : page === 'chords' ? chordTranslations[settings.language].title
     : page === 'metronome' ? metronomeTranslations[settings.language].title
     : page === 'tuner' ? tunerTranslations[settings.language].title
     : page === 'history' ? text.history
@@ -721,7 +724,7 @@ function Trainer() {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" hidden={wide} />
       {page === 'quiz' ? renderSession() : (
-        <ScrollView ref={pageScroll} key={page} contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
+        <ScrollView keyboardShouldPersistTaps="handled" ref={pageScroll} key={page} contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
           <View style={[styles.content, page === 'home' && styles.homeContent, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
             {page === 'map' || page === 'theory' ? <View style={styles.quizHeader}>
               {compactHomeButton}
@@ -758,6 +761,7 @@ function Trainer() {
                 </SettingsGroup>
               </>
             )}
+            {page === 'chords' && <ChordsScreen settings={settings} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} />}
             {page === 'tuner' && <TunerScreen language={settings.language} />}
             {page === 'history' && <PracticeHistory language={settings.language} />}
