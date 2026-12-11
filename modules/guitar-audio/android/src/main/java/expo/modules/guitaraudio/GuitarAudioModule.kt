@@ -2,43 +2,59 @@ package expo.modules.guitaraudio
 
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.os.Handler
+import android.os.Looper
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.functions.Queues
 
 class GuitarAudioModule : Module() {
   private var pool: SoundPool? = null
   private val sampleIds = mutableMapOf<Int, Int>()
   private val loaded = mutableSetOf<Int>()
-  private var pending: Int? = null
-  private var stream = 0
-  private var pendingRate = 1f
+  private val streams = mutableListOf<Int>()
+  private val handler = Handler(Looper.getMainLooper())
+  private var pending: List<Int> = emptyList()
+  private var rate = 1f
+  private var arpeggio = false
+  private var generation = 0
 
   override fun definition() = ModuleDefinition {
     Name("GuitarAudio")
-
     AsyncFunction("play") { pitch: Int ->
-      if (pitch in 36..83) play(pitch)
-    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
-
+      if (pitch in 36..83) play(listOf(pitch))
+    }.runOnQueue(Queues.MAIN)
     AsyncFunction("playCalibrated") { pitch: Int, a4: Int ->
-      if (pitch in 36..83 && a4 in 415..466) play(pitch, a4 / 440f)
-    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
-
-    AsyncFunction("stop") {
-      pending = null
-      pool?.stop(stream)
-    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
-
+      if (pitch in 36..83 && a4 in 415..466) play(listOf(pitch), a4 / 440f)
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("playChord") { pitches: List<Int>, sequential: Boolean ->
+      if (pitches.size in 1..6 && pitches.all { it in 36..83 }) play(pitches, sequential = sequential)
+    }.runOnQueue(Queues.MAIN)
+    AsyncFunction("stop") { stop() }.runOnQueue(Queues.MAIN)
     OnDestroy {
-      pool?.release()
-      pool = null
+      handler.post {
+        stop()
+        pool?.release()
+        pool = null
+        loaded.clear()
+        sampleIds.clear()
+      }
     }
   }
 
-  private fun play(pitch: Int, rate: Float = 1f) {
+  private fun stop() {
+    generation++
+    pending = emptyList()
+    handler.removeCallbacksAndMessages(null)
+    streams.forEach { pool?.stop(it) }
+    streams.clear()
+  }
+
+  private fun play(pitches: List<Int>, rate: Float = 1f, sequential: Boolean = false) {
     val context = appContext.reactContext ?: return
+    stop()
     val sounds = pool ?: SoundPool.Builder()
-      .setMaxStreams(1)
+      .setMaxStreams(6)
       .setAudioAttributes(AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_GAME)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -47,24 +63,45 @@ class GuitarAudioModule : Module() {
       .also { created ->
         pool = created
         created.setOnLoadCompleteListener { source, sample, status ->
-          if (status == 0 && pool === source) {
-            loaded.add(sample)
-            if (pending == sample) start(source, sample)
+          handler.post {
+            if (pool === source && status == 0) {
+              loaded.add(sample)
+              startWhenReady(source)
+            } else if (pool === source) {
+              sampleIds.entries.removeAll { it.value == sample }
+              if (pending.contains(sample)) stop()
+            }
           }
         }
       }
-
-    sounds.stop(stream)
-    pending = null
-    pendingRate = rate
-    val sample = sampleIds.getOrPut(pitch) {
-      context.assets.openFd("guitar_$pitch.wav").use { sounds.load(it, 1) }
+    this.rate = rate
+    arpeggio = sequential
+    pending = pitches.map { pitch ->
+      sampleIds.getOrPut(pitch) {
+        context.assets.openFd("guitar_$pitch.wav").use { sounds.load(it, 1) }
+      }
     }
-    if (sample in loaded) start(sounds, sample) else pending = sample
+    if (pending.contains(0)) {
+      sampleIds.entries.removeAll { it.value == 0 }
+      stop()
+      return
+    }
+    startWhenReady(sounds)
   }
 
-  private fun start(sounds: SoundPool, sample: Int) {
-    pending = null
-    stream = sounds.play(sample, 1f, 1f, 1, 0, pendingRate)
+  private fun startWhenReady(sounds: SoundPool) {
+    if (pending.isEmpty() || !pending.all { it in loaded }) return
+    val samples = pending
+    pending = emptyList()
+    val token = generation
+    val volume = if (samples.size == 1) 1f else 0.8f / kotlin.math.sqrt(samples.size.toFloat())
+    samples.forEachIndexed { i, sample ->
+      handler.postDelayed({
+        if (generation == token && pool === sounds) {
+          val stream = sounds.play(sample, volume, volume, 1, 0, rate)
+          if (stream != 0) streams.add(stream)
+        }
+      }, i * if (arpeggio) 160L else 12L)
+    }
   }
 }
