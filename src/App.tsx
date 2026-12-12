@@ -658,10 +658,10 @@ function Trainer() {
     const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
     const touchStaffTarget = usingStaff ? staffPlacement(target.pitch, spelling) : undefined;
     const findStaffEnabled = guitar ? settings.guitarStaff : settings.touchFindStaff ?? usingStaff;
-    const findStaffTarget = findingOnString && findStaffEnabled
+    const wideFind = wide && findingOnString;
+    const findStaffTarget = findingOnString && (findStaffEnabled || wideFind)
       ? touchStaffTarget ?? staffPlacement(target.pitch, spelling)
       : undefined;
-    const wideFind = wide && findingOnString;
     const expected = noteLabel(target.note, notation);
     const guitarLabel = soundingNoteLabel(target.pitch, notation);
     const touchLabel = touchStaffTarget?.label ?? expected;
@@ -692,7 +692,9 @@ function Trainer() {
       ]} value={guitar ? 'guitar' : 'touch'} onChange={value => changeAnswerMethod(value === 'guitar')} />
     );
     const findStaff = findStaffTarget && (
-      <View style={styles.findStaff}>
+      <View style={[styles.findStaff, !findStaffEnabled && styles.hiddenFindStaff]}
+        accessibilityElementsHidden={!findStaffEnabled}
+        importantForAccessibility={findStaffEnabled ? 'auto' : 'no-hide-descendants'}>
         <StaffNote placement={findStaffTarget} label={guitar ? guitarLabel : findStaffTarget.label} />
       </View>
     );
@@ -941,6 +943,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   staffToggleSlash: { position: 'absolute', alignSelf: 'center', width: 24, height: 2, borderRadius: 1,
     backgroundColor: palette.onAccent, transform: [{ rotate: '-45deg' }] },
   findStaff: { alignSelf: 'center' },
+  hiddenFindStaff: { opacity: 0 },
   rotateGlyph: { width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
   phoneOutline: { width: 22, height: 13, borderWidth: 1.8, borderColor: palette.accent, borderRadius: 3 },
   portraitOutline: { width: 13, height: 22 },
@@ -962,7 +965,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   theoryWideContent: { maxWidth: '100%', gap: space.xs },
   wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
   wideContent: { flex: 1, maxWidth: '100%', gap: 4 },
-  wideFindControls: { width: '38%', maxWidth: 230, justifyContent: 'center', gap: 4 },
+  wideFindControls: { width: '38%', maxWidth: 230, gap: 4 },
   wideFindActionRow: { flexWrap: 'wrap' },
   widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
   wideBoardRow: { flex: 1, minHeight: 208, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
