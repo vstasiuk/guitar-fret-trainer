@@ -1,21 +1,15 @@
 import { themedStyles } from './theme';
 import { useEffect, useRef, useState } from 'react';
-import { requireOptionalNativeModule } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
 import { beatsInBar, exerciseSettings, initialMetronome, meters, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
 import type { MetronomeSettings, Subdivision } from './metronome';
 import { ThemedSwitch } from './settingsUI';
 import { MetronomePresets } from './MetronomePresets';
 import { metronomeTranslations } from './metronomeTranslations';
+import { useMetronomePlayback } from './useMetronomePlayback';
 
-type Beat = {beat: number; subdivision: number; bar: number};
-const native = requireOptionalNativeModule<{
-  start(bpm: number, beats: number, subdivision: number, accent: boolean): Promise<void>;
-  stop(): Promise<void>;
-  addListener(event: 'onBeat', listener: (beat: Beat) => void): {remove(): void};
-}>('Metronome');
 const key = 'metronome-settings.v1';
 
 function Button({ label, selected, disabled, stopping, onPress }: {label: string; selected?: boolean; disabled?: boolean; stopping?: boolean; onPress(): void}) {
@@ -32,37 +26,15 @@ export function MetronomeScreen({language}: {language: Language}) {
   const [practice, setPractice] = useState(false);
   const [exercise, setExercise] = useState<number>();
   const [exerciseTempos, setExerciseTempos] = useState<Record<number, number>>({});
-  const [playing, setPlaying] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const [beat, setBeat] = useState<Beat>({beat: -1, subdivision: -1, bar: 0});
-  const mounted = useRef(false);
-  const generation = useRef(0);
-  const active = useRef(false);
+  const { available, playing, busy, error, beat, active, pending, start: startPlayback, stop } = useMetronomePlayback();
   const taps = useRef<number[]>([]);
-  const pending = useRef(false);
-  const operations = useRef<Promise<void>>(Promise.resolve());
-  const enqueue = (operation: () => Promise<void>) => {
-    const result = operations.current.then(operation);
-    operations.current = result.catch(() => {});
-    return result;
-  };
-  const stop = async () => {
-    generation.current++;
-    active.current = false;
-    pending.current = false;
-    if (mounted.current) { setPlaying(false); setBusy(false); setBeat({beat:-1, subdivision:-1, bar:0}); }
-    await enqueue(async () => { await native?.stop(); }).catch(() => {});
-  };
 
   useEffect(() => {
-    mounted.current = true;
+    let mounted = true;
     void AsyncStorage.getItem(key).then(raw => {
-      if (mounted.current && raw) setSettings(normalizeMetronome(JSON.parse(raw)));
-    }).catch(() => {}).finally(() => { if (mounted.current) setReady(true); });
-    const sub = native?.addListener('onBeat', value => { if(active.current) setBeat(value); });
-    const lifecycle = AppState.addEventListener('change', state => { if(state !== 'active') void stop(); });
-    return () => { mounted.current = false; sub?.remove(); lifecycle.remove(); void stop(); };
+      if (mounted && raw) setSettings(normalizeMetronome(JSON.parse(raw)));
+    }).catch(() => {}).finally(() => { if (mounted) setReady(true); });
+    return () => { mounted = false; };
   }, []);
   useEffect(() => { if (ready) void AsyncStorage.setItem(key, JSON.stringify(settings)).catch(() => {}); }, [settings, ready]);
 
@@ -76,22 +48,8 @@ export function MetronomeScreen({language}: {language: Language}) {
     setExercise(undefined);
     setSettings(value => normalizeMetronome({...value, ...next}));
   };
-  const start = async (next: MetronomeSettings = settings, restart = false) => {
-    if (!native || !ready || pending.current || (!restart && active.current)) return;
-    const token = ++generation.current;
-    pending.current = true;
-    setBusy(true); setError(false); active.current = false;
-    setPlaying(false); setBeat({beat:-1, subdivision:-1, bar:0});
-    try {
-      await enqueue(async () => {
-        if (token !== generation.current || !mounted.current) return;
-        active.current = true;
-        await native.start(next.bpm, beatsInBar(next.meter), next.subdivision, next.accent);
-      });
-      if (token !== generation.current || !mounted.current) return;
-      setPlaying(true);
-    } catch { if (mounted.current && token === generation.current) { active.current = false; setError(true); } }
-    finally { if (mounted.current && token === generation.current) { pending.current = false; setBusy(false); } }
+  const start = (next: MetronomeSettings = settings, restart = false) => {
+    if (ready) void startPlayback(next, restart);
   };
   const tap = () => {
     const now = Date.now();
@@ -112,7 +70,7 @@ export function MetronomeScreen({language}: {language: Language}) {
     }
   };
   const apply = (index: number) => {
-    if (!ready || busy || pending.current || !native) return;
+    if (!ready || busy || pending.current || !available) return;
     const next = exerciseSettings(settings, index, exerciseTempos[index]);
     setSettings(next);
     setExercise(index);
@@ -130,7 +88,7 @@ export function MetronomeScreen({language}: {language: Language}) {
     </View>
     <Text style={styles.big}>{settings.bpm} BPM</Text>
     <MetronomePresets language={language} settings={settings} canSave={ready && !busy}
-      canPlay={!!native && ready && !busy} onPlay={next => {
+      canPlay={available && ready && !busy} onPlay={next => {
         if (pending.current) return;
         setPractice(false);
         setExercise(undefined);
@@ -138,10 +96,10 @@ export function MetronomeScreen({language}: {language: Language}) {
         void start(next, active.current);
       }} transport={(
         <Pressable accessibilityRole="button" accessibilityLabel={playing ? t.stop : t.start}
-          disabled={!native || busy || !ready}
-          onPress={() => void (playing ? stop() : start())}
+          disabled={!available || busy || !ready}
+          onPress={() => { if (playing) void stop(); else start(); }}
           style={({ pressed }) => [styles.transport, playing ? styles.stopButton : styles.selected,
-            (!native || busy || !ready) && styles.disabled, pressed && styles.transportPressed]}>
+            (!available || busy || !ready) && styles.disabled, pressed && styles.transportPressed]}>
           <View style={playing ? styles.stopIcon : styles.playIcon} />
           <Text style={[styles.transportText, playing ? styles.stopText : styles.selectedText]}>{playing ? t.stop : t.start}</Text>
         </Pressable>
@@ -178,7 +136,7 @@ export function MetronomeScreen({language}: {language: Language}) {
     <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
     <Text style={styles.muted}>{t.divisions[settings.subdivision-1]}</Text>
     <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><ThemedSwitch accessibilityLabel={t.accent} value={settings.accent} disabled={locked} onValueChange={accent=>change({accent})}/></View>
-    {!native && <Text style={styles.muted}>{t.unavailable}</Text>}
+    {!available && <Text style={styles.muted}>{t.unavailable}</Text>}
     {error && <Text style={styles.muted}>{t.error}</Text>}
     <Text style={styles.muted}>{t.hint}</Text>
     {practice && <>
@@ -201,7 +159,7 @@ export function MetronomeScreen({language}: {language: Language}) {
           </View>;
         })}</View>
         {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
-        <Button label={exercise===i && playing ? t.stop : t.apply} selected={exercise===i} stopping={exercise===i && playing} disabled={!ready || busy || !native} onPress={()=>{ if (exercise===i && playing) void stop(); else apply(i); }}/>
+        <Button label={exercise===i && playing ? t.stop : t.apply} selected={exercise===i} stopping={exercise===i && playing} disabled={!ready || busy || !available} onPress={()=>{ if (exercise===i && playing) void stop(); else apply(i); }}/>
       </View>)}
       <Text style={styles.muted}>{t.count}</Text>
     </>}
