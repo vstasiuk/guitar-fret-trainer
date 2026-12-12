@@ -21,10 +21,11 @@ type Props = {
   tapped?: Position;
   solution?: Position;
   found?: readonly Position[];
+  focusFret?: number;
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, wide, example, target, tapped, solution, found, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, example, target, tapped, solution, found, focusFret, onSelect }: Props) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
@@ -41,10 +42,11 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
   const text = translations[settings.language];
 
   useEffect(() => {
-    const leadingColumns = target ? Math.max(0, target.fret - first - 2) : 0;
+    const leadingColumns = focusFret !== undefined ? Math.max(0, focusFret - first)
+      : target ? Math.max(0, target.fret - first - 2) : 0;
     const offset = leadingColumns > 0 ? leadingColumns * columnWidth - widthDifference : 0;
     scroll.current?.scrollTo({ x: offset, animated: false });
-  }, [first, target, columnWidth, widthDifference]);
+  }, [first, target, focusFret, columnWidth, widthDifference]);
 
   return (
     <View style={[styles.board, wide && { flex: 1 }]} onLayout={({ nativeEvent: { layout } }) => setSize(old => old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height })}>

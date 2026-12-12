@@ -666,9 +666,10 @@ function Trainer() {
     const guitarLabel = soundingNoteLabel(target.pitch, notation);
     const touchLabel = touchStaffTarget?.label ?? expected;
     const answerLabel = feedback?.guitar ? guitarLabel : naming ? touchLabel : text.answerOnString(touchLabel, target.string);
-    const foundPositions = feedback?.guitar
+    const guitarMatches = feedback?.guitar
       ? playablePositions.filter(position => matchesFindPosition(target, position, 'find-all', 'staff'))
-      : findingAll ? search.found : undefined;
+      : undefined;
+    const foundPositions = guitarMatches ?? (findingAll ? search.found : undefined);
     const shownNote = usingStaff ? (findingAll || findStaffEnabled ? undefined : touchLabel) : expected;
     const prompt = guitar ? `${guitarText.prompt} · ${guitarLabel}`
       : findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
@@ -698,6 +699,27 @@ function Trainer() {
       {(guitarPractice.status === 'error' || guitarPractice.status === 'denied') &&
         <Button onPress={guitarPractice.retry}>{guitarText.retry}</Button>}
     </>;
+    const questionActions = feedback ? (
+      <>
+        {!findingAll && <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(answerLabel)}</Text>}
+        <Button onPress={() => nextQuestion()}>{index === questions.length - 1 ? text.showResults : text.next}</Button>
+      </>
+    ) : missed && hintPosition && (
+      <>
+        <Text accessibilityLiveRegion="polite" style={session.hintOpen ? styles.muted : styles.incorrect}>
+          {session.hintOpen
+            ? naming || guitar ? text.nameHint(strings[target.string - 1].name, target.fret)
+              : text.searchHint(hintPosition.string, strings[hintPosition.string - 1].name)
+            : guitar ? guitarText.wrong : naming ? text.tryAgain : text.wrongPosition}
+        </Text>
+        <View style={[styles.actionRow, wideFind && styles.wideFindActionRow]}>
+          {session.retrying && <Button secondary onPress={() => nextQuestion(true)}>{text.skip}</Button>}
+          {!session.hintOpen && <View style={styles.hintAction}>
+            <Button onPress={() => setSession({ ...session, hintOpen: true })}>{text.hint}</Button>
+          </View>}
+        </View>
+      </>
+    );
 
     return (
       <>
@@ -739,6 +761,7 @@ function Trainer() {
                   {findStaff}
                 </View>
                 {guitarStatus}
+                {questionActions}
               </View>}
               {findingAll && (
                 <View style={[styles.noteRow, wide && styles.wideMapNote]}>
@@ -758,6 +781,7 @@ function Trainer() {
                   tapped={feedback?.guitar ? undefined : feedback?.selected ?? search.mistake}
                   solution={!foundPositions && (feedback || (guitar && session.hintOpen)) ? target : undefined}
                   found={foundPositions}
+                  focusFret={guitarMatches?.length ? Math.min(...guitarMatches.map(({ fret }) => fret)) : undefined}
                   onSelect={!guitar && !naming && !feedback ? (position) => answer(position, position.pitch) : undefined}
                 />
               </>}
@@ -785,31 +809,11 @@ function Trainer() {
             )}
           </View>
         </ScrollView>
-        {(feedback || missed) && (
+        {!wideFind && questionActions && (
           <View style={[styles.footer, wide && styles.wideFooter]}>
             <ScrollView bounces={false} contentContainerStyle={styles.footerInset}>
               <View style={[styles.content, wide && styles.wideActions]}>
-                {feedback ? (
-                  <>
-                    {!findingAll && <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(answerLabel)}</Text>}
-                    <Button onPress={() => nextQuestion()}>{index === questions.length - 1 ? text.showResults : text.next}</Button>
-                  </>
-                ) : hintPosition && (
-                  <>
-                    <Text accessibilityLiveRegion="polite" style={session.hintOpen ? styles.muted : styles.incorrect}>
-                      {session.hintOpen
-                        ? naming || guitar ? text.nameHint(strings[target.string - 1].name, target.fret)
-                          : text.searchHint(hintPosition.string, strings[hintPosition.string - 1].name)
-                        : guitar ? guitarText.wrong : naming ? text.tryAgain : text.wrongPosition}
-                    </Text>
-                    <View style={styles.actionRow}>
-                      {session.retrying && <Button secondary onPress={() => nextQuestion(true)}>{text.skip}</Button>}
-                      {!session.hintOpen && <View style={styles.hintAction}>
-                        <Button onPress={() => setSession({ ...session, hintOpen: true })}>{text.hint}</Button>
-                      </View>}
-                    </View>
-                  </>
-                )}
+                {questionActions}
               </View>
             </ScrollView>
           </View>
@@ -961,6 +965,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   wideFindControls: { width: '38%', maxWidth: 230, justifyContent: 'center', gap: 4 },
   wideFindControlRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   wideFindMethod: { flex: 1, minWidth: 0 },
+  wideFindActionRow: { flexWrap: 'wrap' },
   widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
   wideBoardRow: { flex: 1, minHeight: 208, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
   wideMapNote: { flexDirection: 'column', justifyContent: 'center', alignItems: 'center', maxWidth: 110, gap: 4 },
