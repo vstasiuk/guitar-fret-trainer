@@ -26,7 +26,7 @@ import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayou
 import { compactNoteRow, shouldSuggestLandscape } from './fretboardLayout';
 import { adjacentTheoryTopic, examples, restoreTheoryTopic, theoryLessons, theoryTopics } from './theory';
 import type { TheoryTopic } from './theory';
-import { theoryPracticeText, theoryQuestions } from './theoryPractice';
+import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theoryPractice';
 import { StaffNote } from './StaffNote';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
@@ -268,19 +268,28 @@ function TheoryPractice({ settings, wide, topic, onClose }: {
   const styles = useStyles();
   const text = translations[settings.language];
   const practiceText = theoryPracticeText[settings.language];
+  const guitarText = guitarPracticeTranslations[settings.language];
   const questions = theoryQuestions[topic];
-  const [index, setIndex] = useState(0);
-  const [mistake, setMistake] = useState<Position>();
-  const [solved, setSolved] = useState(false);
-  const [firstTry, setFirstTry] = useState(0);
-  const back = <Button secondary onPress={onClose}>{practiceText.back}</Button>;
+  const [input, setInput] = useState<'touch' | 'guitar'>('touch');
+  const [progress, setProgress] = useState<{
+    index: number;
+    firstTry: number;
+    mistake?: Position | true;
+    solvedBy?: 'touch' | 'guitar';
+  }>({ index: 0, firstTry: 0 });
+  const { index, firstTry, mistake, solvedBy } = progress;
+  const guitar = input === 'guitar';
   const question = questions[index];
+  const guitarPractice = useGuitarPractice(guitar && !!question, () => guitarAudio?.stop(), pitch => {
+    if (guitar) submit(pitch);
+  });
+  const back = <Button secondary onPress={onClose}>{practiceText.back}</Button>;
   if (!question) return <>
     <View style={styles.result}>
       <Text style={styles.score}>{firstTry} / {questions.length}</Text>
       <Text style={styles.muted}>{text.firstTry}</Text>
     </View>
-    <Button onPress={() => { setIndex(0); setFirstTry(0); }}>{text.newExercise}</Button>
+    <Button onPress={() => setProgress({ index: 0, firstTry: 0 })}>{text.newExercise}</Button>
     {back}
   </>;
 
@@ -294,33 +303,59 @@ function TheoryPractice({ settings, wide, topic, onClose }: {
   const boardSettings: Settings = { ...settings, mode: 'advanced', notation, noteColors: false,
     first: Math.max(0, Math.min(...fretsShown) - 1), last: Math.min(12, Math.max(...fretsShown) + 1),
     strings: strings.map(string => string.number) };
-  function select(position: Position) {
-    playNote(position.pitch, settings.noteSound);
-    if (source && samePosition(source, position)) return;
-    if (!samePosition(target, position)) {
-      setMistake(position);
-      return;
-    }
-    if (!mistake) setFirstTry(firstTry + 1);
-    setMistake(undefined);
-    setSolved(true);
+  function submit(answer: Position | number) {
+    if (!question) return;
+    const correct = gradeTheoryAnswer(question, answer);
+    if (correct === undefined) return;
+    const heard = typeof answer === 'number';
+    setProgress(current => {
+      if (current.index !== index || current.solvedBy) return current;
+      if (!correct) return { ...current, mistake: heard ? true : answer };
+      return { ...current, solvedBy: heard ? 'guitar' : 'touch', mistake: undefined,
+        firstTry: current.firstTry + Number(!current.mistake) };
+    });
   }
 
-  return <>
-    <Text style={styles.muted}>{theoryLessons[settings.language][topic].title} · {text.question(index + 1, questions.length)}</Text>
-    <Text accessibilityRole="header" style={wide ? styles.widePracticePrompt : styles.prompt}>{prompt}</Text>
-    <View style={wide ? styles.wideBoardRow : undefined}>
-      <Fretboard key={index} settings={boardSettings} wide={wide} reference={source} tapped={mistake}
-        found={solved ? [target] : undefined} onSelect={solved ? undefined : select} />
-    </View>
-    {solved && <>
-      <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(noteLabel(target.note, notation))}</Text>
-      <Button onPress={() => { setSolved(false); setIndex(index + 1); }}>
+  const inputChoice = <SettingsSegments vertical={wide} options={[
+    { value: 'touch', label: guitarText.touch },
+    { value: 'guitar', label: guitarText.guitar },
+  ]} value={input} onChange={setInput} />;
+  const guitarStatus = guitar && !solvedBy && <>
+    <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
+    {guitarPractice.status === 'listening' && <Text style={styles.muted}>{practiceText.guitarHint}</Text>}
+    {(guitarPractice.status === 'error' || guitarPractice.status === 'denied') && (
+      <Button secondary onPress={guitarPractice.retry}>{guitarText.retry}</Button>
+    )}
+  </>;
+  const visibleMistake = guitar ? mistake === true : typeof mistake === 'object';
+  const feedback = solvedBy ? <>
+      <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(solvedBy === 'guitar'
+        ? soundingNoteLabel(target.pitch, notation) : noteLabel(target.note, notation))}</Text>
+      <Button onPress={() => setProgress(current => current.index === index
+        ? { index: index + 1, firstTry: current.firstTry } : current)}>
         {index + 1 === questions.length ? text.showResults : text.next}
       </Button>
-    </>}
-    {mistake && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>{text.tryAgain}</Text>}
-    {back}
+    </> : visibleMistake && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>
+      {guitar ? guitarText.wrong : text.tryAgain}
+    </Text>;
+  const found = solvedBy === 'guitar' ? availablePositions(boardSettings).filter(position => position.pitch === target.pitch)
+    : solvedBy === 'touch' ? [target] : undefined;
+  return <>
+    <Text style={styles.muted}>{theoryLessons[settings.language][topic].title} · {text.question(index + 1, questions.length)}</Text>
+    {!wide && inputChoice}
+    <Text accessibilityRole="header" style={wide ? styles.widePracticePrompt : styles.prompt}>{prompt}</Text>
+    {!wide && guitarStatus}
+    <View style={wide ? styles.wideBoardRow : undefined}>
+      {wide && <View style={styles.wideFindControls}>{inputChoice}{guitarStatus}{feedback}{back}</View>}
+      <Fretboard key={index} settings={boardSettings} wide={wide} reference={source}
+        tapped={!guitar && typeof mistake === 'object' ? mistake : undefined} found={found}
+        focusFret={solvedBy === 'guitar' && found?.length ? Math.min(...found.map(({ fret }) => fret)) : undefined}
+        onSelect={guitar || solvedBy ? undefined : position => {
+          playNote(position.pitch, settings.noteSound);
+          submit(position);
+        }} />
+    </View>
+    {!wide && <>{feedback}{back}</>}
   </>;
 }
 

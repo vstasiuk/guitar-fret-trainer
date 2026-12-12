@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { adjacentTheoryTopic, restoreTheoryTopic, theoryTopics } from '../src/theory.ts';
-import { theoryQuestions } from '../src/theoryPractice.ts';
+import { gradeTheoryAnswer, theoryQuestions } from '../src/theoryPractice.ts';
+import { positionAt } from '../src/music.ts';
 
 test('theory restores valid topics and falls back to the first for missing or invalid values', () => {
   for (const topic of theoryTopics) assert.equal(restoreTheoryTopic(topic), topic);
@@ -35,4 +36,19 @@ test('each theory lesson has playable questions with the intended musical relati
       }
     }
   }
+});
+
+test('theory answers check the requested position on screen and exact pitch with a guitar', () => {
+  const octave = theoryQuestions.octaves[0];
+  const samePitchOnAnotherString = positionAt(5, 10);
+  assert.equal(samePitchOnAnotherString.pitch, octave.target.pitch);
+  assert.equal(gradeTheoryAnswer(octave, samePitchOnAnotherString), false);
+  assert.equal(gradeTheoryAnswer(octave, samePitchOnAnotherString.pitch), true);
+  assert.equal(gradeTheoryAnswer(octave, octave.target.pitch - 12), false);
+  assert.equal(gradeTheoryAnswer(octave, octave.target), true);
+
+  const unison = theoryQuestions.unison[0];
+  assert.ok('source' in unison);
+  assert.equal(gradeTheoryAnswer(unison, unison.source), undefined);
+  assert.equal(gradeTheoryAnswer(unison, unison.source.pitch), true);
 });
