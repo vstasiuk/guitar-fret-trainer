@@ -93,6 +93,10 @@ export function samePosition(left: Position, right: Position) {
   return left.string === right.string && left.fret === right.fret;
 }
 
+export function positionKey(position: Position) {
+  return `${position.string}:${position.fret}`;
+}
+
 export function sameStringAndNote(left: Position, right: Position) {
   return left.string === right.string && left.note === right.note;
 }
@@ -122,7 +126,7 @@ export function selectNotePosition(search: NoteSearch, position: Position, targe
 }
 
 export function questionKey(position: Position, exercise: Exercise, display: NoteDisplay, guitar: boolean) {
-  if (exercise === 'name') return `${position.string}:${position.fret}`;
+  if (exercise === 'name') return positionKey(position);
   const note = guitar || display === 'staff' ? position.pitch : position.note;
   return exercise === 'find' && !guitar ? `${position.string}:${note}` : String(note);
 }

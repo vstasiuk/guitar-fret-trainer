@@ -3,14 +3,16 @@ import type { ComponentRef } from 'react';
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, samePosition, strings } from './music';
+import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, positionKey, samePosition, strings } from './music';
 import type { Position, Settings } from './music';
+import type { KnowledgeStatus, PositionKnowledge } from './practiceHistory';
 import { fretboardLayout, fretLabelWidth } from './fretboardLayout';
 import { radius } from './design';
 import { themedStyles } from './theme';
 import { translations } from './translations';
 
 const markers = [3, 5, 7, 9, 12];
+export const knowledgeSymbols = { unseen: '·', review: '!', known: '✓' } satisfies Record<KnowledgeStatus, string>;
 
 type Props = {
   settings: Settings;
@@ -21,11 +23,12 @@ type Props = {
   tapped?: Position;
   solution?: Position;
   found?: readonly Position[];
+  knowledge?: ReadonlyMap<string, PositionKnowledge>;
   focusFret?: number;
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, wide, example, target, tapped, solution, found, focusFret, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, example, target, tapped, solution, found, knowledge, focusFret, onSelect }: Props) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
@@ -66,7 +69,9 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
             <Text style={[styles.index, compactIndex]}>{fret}</Text>
             {strings.map((string) => {
               const position = positionAt(string.number, fret);
-              const enabled = map || settings.strings.includes(string.number);
+              const noteAllowed = settings.mode === 'advanced' || naturalNotes.includes(position.note);
+              const enabled = (map || settings.strings.includes(string.number)) && (!knowledge || noteAllowed);
+              const knowledgeStatus = knowledge && enabled ? knowledge.get(positionKey(position))?.status ?? 'unseen' : undefined;
               const highlighted = target && samePosition(target, position);
               const selected = tapped && samePosition(tapped, position);
               const correct = enabled && (
@@ -75,16 +80,20 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
                 ))
               );
               const exampleNote = example?.some((item) => samePosition(item, position));
-              const showNote = exampleNote || correct || (map && (
-                settings.mode === 'advanced' || naturalNotes.includes(position.note)
-              ));
+              const showNote = exampleNote || correct || (map && noteAllowed);
               const label = noteLabel(position.note, notation);
               const color = showNote && settings.noteColors ? noteColor(position.note) : undefined;
               const wrong = selected && !example && !map && !correct;
               const content = (
                 <>
                   <View style={[styles.wire, { height: 1 + string.number * 0.3 }]} />
-                  {(highlighted || selected || showNote) && (
+                  {knowledgeStatus ? (
+                    <View style={[styles.dot, knowledgeStatus === 'known' && styles.correct,
+                      knowledgeStatus === 'unseen' && styles.knowledgeUnseen]}>
+                      <Text style={[styles.note, knowledgeStatus === 'known' && styles.correctNote,
+                        knowledgeStatus === 'review' && styles.knowledgeReviewNote]}>{knowledgeSymbols[knowledgeStatus]}</Text>
+                    </View>
+                  ) : (highlighted || selected || showNote) && (
                     <View style={[
                       styles.dot,
                       highlighted && styles.target,
@@ -101,15 +110,16 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
                 </>
               );
               const cell = [styles.cell, rowSize, fret === 0 && styles.open, !enabled && styles.inactive,
-                (map || exampleNote) && selected && styles.mapSelected];
+                (map || exampleNote || knowledge) && selected && styles.mapSelected];
               const description = text.fretPosition(string.number, fret);
               if (onSelect && enabled && (!(map || example) || showNote)) {
                 return (
                   <Pressable
                     key={string.number}
                     accessibilityRole="button"
-                    accessibilityLabel={showNote ? `${description}, ${label}` : description}
-                    accessibilityState={map || example ? { selected: Boolean(selected) }
+                    accessibilityLabel={knowledgeStatus ? `${description}, ${text.knowledgeStatus[knowledgeStatus]}`
+                      : showNote ? `${description}, ${label}` : description}
+                    accessibilityState={map || example || knowledge ? { selected: Boolean(selected) }
                       : found ? { selected: Boolean(correct) } : undefined}
                     style={({ pressed }) => [...cell, pressed && styles.pressed]}
                     onPress={() => onSelect(position)}
@@ -165,6 +175,8 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   targetNote: { color: '#14271D' },
   wrongNote: { color: palette.onError },
   correctNote: { color: palette.onAccent },
+  knowledgeUnseen: { backgroundColor: palette.tint },
+  knowledgeReviewNote: { color: palette.warning },
   coloredNote: { color: '#FFFFFF' },
   footer: { height: 28, alignItems: 'center' },
   marker: { color: palette.warning, fontSize: 16 },

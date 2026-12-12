@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,11 +9,11 @@ import type { ComponentRef, ReactNode } from 'react';
 import { expo as appConfig } from '../app.json';
 import { version } from '../package.json';
 import { openReviewPage, recordFinishedExercise } from './storeReview';
-import { practiceDay, practiceResult, practiceStreak, practiceWeek, weakPractice } from './practiceHistory';
+import { fretboardKnowledge, practiceDay, practiceResult, practiceStreak, practiceWeek, weakPractice } from './practiceHistory';
 import type { PracticeEntry, WeakPractice } from './practiceHistory';
 import { loadPractice, savePractice } from './practiceStorage';
 import { useStoreUpdates } from './useStoreUpdates';
-import { Fretboard } from './Fretboard';
+import { Fretboard, knowledgeSymbols } from './Fretboard';
 import { radius, space, type } from './design';
 import { ThemeProvider, themedStyles, useTheme } from './theme';
 import { ChordsScreen } from './ChordsScreen';
@@ -27,7 +27,7 @@ import type { TheoryTopic } from './theory';
 import { StaffNote } from './StaffNote';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
-  naturalNotes, noteColor, noteLabel, preferredLanguage, readSettings, samePosition, selectNotePosition, soundingNoteLabel, strings,
+  naturalNotes, noteColor, noteLabel, positionKey, preferredLanguage, readSettings, samePosition, selectNotePosition, soundingNoteLabel, strings,
 } from './music';
 import type { Exercise, Position, Settings } from './music';
 import { staffPlacement } from './staff';
@@ -333,10 +333,40 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, boardHeight }: {
   </>;
 }
 
-function PracticeHistory({ settings, ready, onReview }: {
+function PracticeKnowledgeMap({ settings, entries, onPractice }: {
+  settings: Settings;
+  entries: readonly PracticeEntry[];
+  onPractice: (position: Position) => void;
+}) {
+  const styles = useStyles();
+  const text = translations[settings.language];
+  const [selected, setSelected] = useState<Position>();
+  const knowledge = useMemo(() => fretboardKnowledge(entries), [entries]);
+  const result = selected ? knowledge.get(positionKey(selected)) : undefined;
+  const seconds = result?.averageMs === undefined ? undefined : new Intl.NumberFormat(settings.language, {
+    maximumFractionDigits: 1,
+  }).format(result.averageMs / 1000);
+  return <>
+    <Text style={styles.muted}>{text.knowledgeMapHint}</Text>
+    <Text style={styles.muted}>{(['unseen', 'review', 'known'] as const).map(status =>
+      `${knowledgeSymbols[status]} ${text.knowledgeStatus[status]}`).join('   ')}</Text>
+    <Fretboard settings={settings} knowledge={knowledge} tapped={selected} onSelect={setSelected} />
+    {selected && <>
+      <Text accessibilityLiveRegion="polite" style={styles.lessonText}>
+        {text.fretPosition(selected.string, selected.fret)} · {text.knowledgeStatus[result?.status ?? 'unseen']}
+      </Text>
+      <Text style={styles.muted}>{text.knowledgeCounts(result?.correct ?? 0, result?.incorrect ?? 0)}</Text>
+      {seconds !== undefined && <Text style={styles.muted}>{text.knowledgeAverage(seconds)}</Text>}
+      <Button secondary onPress={() => onPractice(selected)}>{text.practicePosition}</Button>
+    </>}
+  </>;
+}
+
+function PracticeHistory({ settings, ready, onReview, onPracticePosition }: {
   settings: Settings;
   ready: boolean;
   onReview: (review: WeakPractice) => void;
+  onPracticePosition: (position: Position) => void;
 }) {
   const styles = useStyles();
   const ui = useSettingsStyles();
@@ -392,6 +422,9 @@ function PracticeHistory({ settings, ready, onReview }: {
         </View>
       </View>
       {review && <Button onPress={() => onReview(review)}>{text.reviewWeakSpots}</Button>}
+      {ready && <CollapsibleSettingsGroup title={text.knowledgeMap} icon="▦" initiallyExpanded={false}>
+        <PracticeKnowledgeMap settings={settings} entries={entries} onPractice={onPracticePosition} />
+      </CollapsibleSettingsGroup>}
       {!entries.length && <Text style={styles.lessonText}>{text.historyEmpty}</Text>}
       <Text style={styles.heading}>{text.finishedCount(entries.length)}</Text>
       {entries.slice(0, limit).map((entry, index) => (
@@ -925,7 +958,8 @@ function Trainer() {
             </>}
             {(page === 'tuner' || page === 'guitar-tuning') && <TunerScreen language={settings.language} />}
             {page === 'guitar-tuning' && <Button onPress={beginGuitarPractice}>{guitarStartLabel}</Button>}
-            {page === 'history' && <PracticeHistory settings={settings} ready={ready} onReview={startWeakPractice} />}
+            {page === 'history' && <PracticeHistory settings={settings} ready={ready} onReview={startWeakPractice}
+              onPracticePosition={position => start('name', [position])} />}
             {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
               boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
               onTopicChange={topic => {
