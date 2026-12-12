@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { positionAt } from '../src/music.ts';
+import { createSession, finishQuestion, switchFindInput } from '../src/practiceSession.ts';
+
+const questions = [positionAt(6, 3), positionAt(2, 1), positionAt(1, 5)];
+
+test('opening or accepting guitar setup preserves the current question and attempts', () => {
+  const started = {
+    ...createSession('find', questions, false),
+    index: 1,
+    answers: [{ correct: true, selected: questions[0] }],
+    retrying: true,
+    hintOpen: true,
+  };
+  const request = switchFindInput(started, true);
+  assert.equal(request.offerSetup, true);
+  assert.equal(request.session, started);
+  const accepted = switchFindInput(request.session, true, true);
+  assert.equal(accepted.offerSetup, false);
+  assert.deepEqual(accepted.session, { ...started, guitar: true, guitarSetupOffered: true });
+
+  const touch = switchFindInput(accepted.session, false);
+  assert.equal(touch.session.guitar, false);
+  assert.equal(switchFindInput(touch.session, true).offerSetup, false);
+  assert.equal(switchFindInput(createSession('find', questions, false), true).offerSetup, true);
+});
+
+test('changing questions preserves the session input and records the final skipped question', () => {
+  const started = createSession('find', questions, true);
+  const answered = { ...started, answers: [{ correct: true, guitar: true }] };
+  const next = finishQuestion(answered);
+  assert.equal(next.done, false);
+  assert.equal(next.session.index, 1);
+  const touch = switchFindInput(next.session, false).session;
+  const skipped = finishQuestion({ ...touch, retrying: true, hintOpen: true }, true);
+  assert.equal(skipped.session.index, 2);
+  assert.equal(skipped.session.retrying, false);
+  assert.equal(skipped.session.hintOpen, false);
+  assert.equal(switchFindInput(skipped.session, true).offerSetup, false);
+  const last = finishQuestion(skipped.session, true);
+  assert.equal(last.done, true);
+  assert.deepEqual(last.session.answers, [{ correct: true, guitar: true }, { correct: false }, { correct: false }]);
+});
+
+test('other exercises keep their original input', () => {
+  for (const exercise of ['name', 'find-all'] as const) {
+    const started = createSession(exercise, questions, false);
+    assert.deepEqual(switchFindInput(started, true), { session: started, offerSetup: false });
+  }
+});
