@@ -9,8 +9,8 @@ import type { ComponentRef, ReactNode } from 'react';
 import { expo as appConfig } from '../app.json';
 import { version } from '../package.json';
 import { openReviewPage, recordFinishedExercise } from './storeReview';
-import { practiceDay, practiceStreak, practiceWeek } from './practiceHistory';
-import type { PracticeEntry } from './practiceHistory';
+import { practiceDay, practiceResult, practiceStreak, practiceWeek, weakPractice } from './practiceHistory';
+import type { PracticeEntry, WeakPractice } from './practiceHistory';
 import { loadPractice, savePractice } from './practiceStorage';
 import { useStoreUpdates } from './useStoreUpdates';
 import { Fretboard } from './Fretboard';
@@ -36,6 +36,7 @@ import { metronomeTranslations } from './metronomeTranslations';
 import { TunerScreen } from './TunerScreen';
 import { guitarPracticeTranslations } from './guitarPracticeTranslations';
 import { useGuitarPractice } from './useGuitarPractice';
+import { useQuestionTimer } from './useQuestionTimer';
 import { createSession, finishQuestion, switchFindInput } from './practiceSession';
 import type { Session } from './practiceSession';
 import { tunerTranslations } from './tunerTranslations';
@@ -332,9 +333,14 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, boardHeight }: {
   </>;
 }
 
-function PracticeHistory({ language }: { language: Settings['language'] }) {
+function PracticeHistory({ settings, ready, onReview }: {
+  settings: Settings;
+  ready: boolean;
+  onReview: (review: WeakPractice) => void;
+}) {
   const styles = useStyles();
   const ui = useSettingsStyles();
+  const { language } = settings;
   const text = translations[language];
   const [entries, setEntries] = useState<PracticeEntry[]>();
   const [error, setError] = useState(false);
@@ -352,6 +358,7 @@ function PracticeHistory({ language }: { language: Settings['language'] }) {
   if (error) return <Text style={styles.incorrect}>{text.historyError}</Text>;
   if (!entries) return <Text style={styles.muted}>{text.historyLoading}</Text>;
   const streak = practiceStreak(entries, today);
+  const review = ready ? weakPractice(entries, settings) : undefined;
   const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const weekday = new Intl.DateTimeFormat(language, { weekday: 'short', timeZone: 'UTC' });
   return (
@@ -384,6 +391,7 @@ function PracticeHistory({ language }: { language: Settings['language'] }) {
           <Text style={styles.streakRecord}>{text.bestStreak(streak.best)}</Text>
         </View>
       </View>
+      {review && <Button onPress={() => onReview(review)}>{text.reviewWeakSpots}</Button>}
       {!entries.length && <Text style={styles.lessonText}>{text.historyEmpty}</Text>}
       <Text style={styles.heading}>{text.finishedCount(entries.length)}</Text>
       {entries.slice(0, limit).map((entry, index) => (
@@ -402,7 +410,7 @@ function Trainer() {
   const theme = useTheme();
   const styles = useStyles();
   const [page, setPage] = useState<Page>('home');
-  const [guitarSetupSource, setGuitarSetupSource] = useState<'home' | 'quiz' | 'result'>('home');
+  const [guitarSetupSource, setGuitarSetupSource] = useState<'home' | 'quiz' | 'result' | 'history'>('home');
   const [deviceLanguage] = useState(() => preferredLanguage(getLocales().map(({ languageCode }) => languageCode)));
   const [settings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
   const [ready, setReady] = useState(false);
@@ -467,26 +475,29 @@ function Trainer() {
   const [session, setSession] = useState<Session | null>(null);
   const guitarPractice = useGuitarPractice(page === 'quiz' && !!session?.guitar, () => guitarAudio?.stop(), pitch => {
     if (page !== 'quiz' || !session?.guitar) return;
+    const elapsedMs = readQuestionTime();
     setSession(current => {
       if (!current?.guitar || current.index !== session.index || current.questions !== session.questions || current.answers[current.index]) return current;
       if (pitch !== current.questions[current.index].pitch) {
-        return current.retrying && !current.hintOpen ? current : { ...current, retrying: true, hintOpen: false };
+        return { ...current, retrying: true, hintOpen: false, wrongAttempts: (current.wrongAttempts ?? 0) + 1 };
       }
-      return { ...current, answers: [...current.answers, { correct: !current.retrying, guitar: true }] };
+      return { ...current, answers: [...current.answers, {
+        correct: !current.retrying, guitar: true, mistakes: current.wrongAttempts, elapsedMs,
+      }] };
     });
   });
+  const readQuestionTime = useQuestionTimer(session?.questions, session?.index, session?.guitar === true,
+    page === 'quiz' && !!session && !session.answers[session.index] && (!session.guitar || guitarPractice.status === 'listening'));
   const savedResult = useRef<Session | null>(null);
   const [historySaveFailed, setHistorySaveFailed] = useState(false);
   useEffect(() => {
     if (page !== 'result' || !session || savedResult.current === session) return;
     savedResult.current = session;
-    const finished = new Date();
     setHistorySaveFailed(false);
-    void savePractice({ finishedAt: finished.getTime(), day: practiceDay(finished), exercise: session.exercise,
-      correct: session.answers.filter(answer => answer.correct).length, total: session.questions.length })
+    void savePractice(practiceResult(session, settings.noteDisplay, new Date()))
       .then(() => setPracticeRevision(n => n + 1))
       .catch(() => setHistorySaveFailed(true));
-  }, [page, session]);
+  }, [page, session, settings.noteDisplay]);
   const currentPage = useRef(page);
   currentPage.current = page;
   const recordedSession = useRef<Session | null>(null);
@@ -549,6 +560,16 @@ function Trainer() {
     start(exercise);
   }
 
+  function startWeakPractice({ exercise, guitar, questions }: WeakPractice) {
+    if (!guitar) {
+      start(exercise, questions);
+      return;
+    }
+    setSession(createSession(exercise, questions, true));
+    setGuitarSetupSource('history');
+    setPage('guitar-setup');
+  }
+
   function changeAnswerMethod(guitar: boolean) {
     if (!session) return;
     const next = switchFindInput(session, guitar);
@@ -565,12 +586,13 @@ function Trainer() {
       setSession(current => current && switchFindInput(current, true, true).session);
       setPage('quiz');
     } else {
-      start('find', undefined, true);
+      start('find', guitarSetupSource === 'history' ? session?.questions : undefined, true);
     }
   }
 
   function answer(value: number | Position, pitch: number) {
     if (session?.guitar) return;
+    const elapsedMs = readQuestionTime();
     playNote(pitch, settings.noteSound);
     setSession((current) => {
       if (!current || current.guitar || current.answers[current.index]) return current;
@@ -579,18 +601,22 @@ function Trainer() {
         const targets = playablePositions.filter((position) => matchesFindPosition(target, position, 'find-all', settings.noteDisplay));
         const search = selectNotePosition(current.search, value, targets);
         if (search === current.search) return current;
+        const wrongAttempts = (current.wrongAttempts ?? 0) + Number(Boolean(search.mistake));
         const answers = search.found.length === targets.length
-          ? [...current.answers, { correct: !search.hadMistake }]
+          ? [...current.answers, { correct: !search.hadMistake, elapsedMs, mistakes: wrongAttempts, targetCount: targets.length }]
           : current.answers;
-        return { ...current, search, answers, hintOpen: false };
+        return { ...current, search, answers, hintOpen: false, wrongAttempts };
       }
       const selected = typeof value === 'number' ? undefined : value;
       const correct = selected ? matchesFindPosition(target, selected, 'find', settings.noteDisplay)
         : value === (usingStaff ? target.pitch : target.note);
       if (!correct) {
-        return { ...current, retrying: true, hintOpen: false, search: { ...current.search, mistake: selected } };
+        return { ...current, retrying: true, hintOpen: false, search: { ...current.search, mistake: selected },
+          wrongAttempts: (current.wrongAttempts ?? 0) + 1 };
       }
-      return { ...current, answers: [...current.answers, { correct: !current.retrying, selected }] };
+      return { ...current, answers: [...current.answers, {
+        correct: !current.retrying, selected, elapsedMs, mistakes: current.wrongAttempts,
+      }] };
     });
   }
 
@@ -855,7 +881,8 @@ function Trainer() {
                 </Pressable>
               ) : page === 'guitar-setup' && guitarSetupSource !== 'home' ? (
                 <Pressable accessibilityRole="button" onPress={() => setPage(guitarSetupSource)} hitSlop={8} style={styles.back}>
-                  <Text style={styles.backText}>‹ {guitarSetupSource === 'quiz' ? guitarText.touch : text.result}</Text>
+                  <Text style={styles.backText}>‹ {guitarSetupSource === 'quiz' ? guitarText.touch
+                    : guitarSetupSource === 'history' ? text.progressTab : text.result}</Text>
                 </Pressable>
               ) : page !== 'history' && page !== 'settings' && homeButton}
               <Text accessibilityRole="header" style={styles.title}>{title}</Text>
@@ -898,7 +925,7 @@ function Trainer() {
             </>}
             {(page === 'tuner' || page === 'guitar-tuning') && <TunerScreen language={settings.language} />}
             {page === 'guitar-tuning' && <Button onPress={beginGuitarPractice}>{guitarStartLabel}</Button>}
-            {page === 'history' && <PracticeHistory language={settings.language} />}
+            {page === 'history' && <PracticeHistory settings={settings} ready={ready} onReview={startWeakPractice} />}
             {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
               boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
               onTopicChange={topic => {

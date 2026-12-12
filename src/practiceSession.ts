@@ -1,6 +1,14 @@
 import type { Exercise, NoteSearch, Position } from './music';
 
-export type Answer = { correct: boolean; selected?: Position; guitar?: boolean };
+export type Answer = {
+  correct: boolean;
+  selected?: Position;
+  guitar?: boolean;
+  mistakes?: number;
+  skipped?: boolean;
+  elapsedMs?: number;
+  targetCount?: number;
+};
 export type Session = {
   exercise: Exercise;
   guitar: boolean;
@@ -11,6 +19,7 @@ export type Session = {
   search: NoteSearch;
   hintOpen?: boolean;
   retrying?: boolean;
+  wrongAttempts?: number;
 };
 
 const emptySearch: NoteSearch = { found: [], hadMistake: false };
@@ -31,11 +40,15 @@ export function finishQuestion(session: Session, skipped = false) {
   return {
     session: {
       ...session,
-      answers: skipped ? [...session.answers, { correct: false }] : session.answers,
+      answers: skipped ? [...session.answers, {
+        correct: false, skipped: true, mistakes: session.wrongAttempts ?? 1,
+        ...(session.guitar ? { guitar: true } : {}),
+      }] : session.answers,
       index: done ? session.index : session.index + 1,
       search: emptySearch,
       hintOpen: false,
       retrying: false,
+      wrongAttempts: undefined,
     },
     done,
   };

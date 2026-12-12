@@ -40,7 +40,12 @@ test('changing questions preserves the session input and records the final skipp
   assert.equal(switchFindInput(skipped.session, true).offerSetup, false);
   const last = finishQuestion(skipped.session, true);
   assert.equal(last.done, true);
-  assert.deepEqual(last.session.answers, [{ correct: true, guitar: true }, { correct: false }, { correct: false }]);
+  assert.deepEqual(last.session.answers, [
+    { correct: true, guitar: true }, { correct: false, skipped: true, mistakes: 1 }, { correct: false, skipped: true, mistakes: 1 },
+  ]);
+  const guitarSkip = finishQuestion({ ...next.session, wrongAttempts: 3 }, true);
+  assert.deepEqual(guitarSkip.session.answers[1], { correct: false, skipped: true, mistakes: 3, guitar: true });
+  assert.equal(guitarSkip.session.wrongAttempts, undefined);
 });
 
 test('other exercises keep their original input', () => {

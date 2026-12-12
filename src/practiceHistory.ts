@@ -1,4 +1,17 @@
-import type { Exercise } from './music.ts';
+import { availablePositions, questionKey } from './music.ts';
+import type { Exercise, NoteDisplay, Position, Settings } from './music.ts';
+import type { Session } from './practiceSession.ts';
+
+type PracticeAnswer = {
+  position: Position;
+  selected?: Position;
+  correct: boolean;
+  solved: boolean;
+  guitar: boolean;
+  mistakes: number;
+  elapsedMs?: number;
+  targetCount?: number;
+};
 
 export type PracticeEntry = {
   finishedAt: number;
@@ -6,7 +19,103 @@ export type PracticeEntry = {
   exercise: Exercise;
   correct: number;
   total: number;
+  details?: {
+    display: NoteDisplay;
+    answers: PracticeAnswer[];
+  };
 };
+
+export type WeakPractice = { exercise: Exercise; guitar: boolean; questions: Position[] };
+
+export function practiceResult(session: Session, display: NoteDisplay, finished: Date): PracticeEntry {
+  return {
+    finishedAt: finished.getTime(),
+    day: practiceDay(finished),
+    exercise: session.exercise,
+    correct: session.answers.filter(answer => answer.correct).length,
+    total: session.questions.length,
+    details: {
+      display,
+      answers: session.answers.map(({ correct, guitar, selected, skipped, mistakes, elapsedMs, targetCount }, index) => ({
+        position: session.questions[index], selected, correct, solved: !skipped, guitar: guitar === true,
+        mistakes: mistakes ?? Number(!correct), elapsedMs, targetCount,
+      })),
+    },
+  };
+}
+
+const reviewModes = [
+  { exercise: 'name', guitar: false },
+  { exercise: 'find', guitar: false },
+  { exercise: 'find-all', guitar: false },
+  { exercise: 'find', guitar: true },
+] as const;
+
+function reviewKey(exercise: Exercise, guitar: boolean, position: Position, display: NoteDisplay) {
+  return `${exercise}:${guitar}:${questionKey(position, exercise, display, guitar)}`;
+}
+
+type QuestionStats = {
+  correct: number;
+  incorrect: number;
+  outstanding: number;
+  slow: boolean;
+  timed: number;
+  totalMs: number;
+  lastFlagged: number;
+};
+
+function recordAnswer(stats: QuestionStats | undefined, exercise: Exercise, answer: PracticeAnswer, finishedAt: number) {
+  const result = stats ?? { correct: 0, incorrect: 0, outstanding: 0, slow: false, timed: 0, totalMs: 0, lastFlagged: 0 };
+  result.correct += Number(answer.solved);
+  result.incorrect += answer.mistakes;
+  result.outstanding = Math.max(0, result.outstanding + answer.mistakes - Number(answer.correct));
+  if (answer.correct && answer.elapsedMs !== undefined) {
+    const threshold = answer.guitar ? 8000 : 5000 * (exercise === 'find-all' ? answer.targetCount ?? 1 : 1);
+    result.slow = answer.elapsedMs > threshold;
+    result.totalMs += answer.elapsedMs;
+    result.timed++;
+  }
+  if (answer.mistakes > 0 || (answer.correct && result.slow)) result.lastFlagged = finishedAt;
+  return result;
+}
+
+function chronological(entries: readonly PracticeEntry[]) {
+  return [...entries].sort((left, right) => left.finishedAt - right.finishedAt);
+}
+
+function reviewPriority(stats: QuestionStats) {
+  return stats.outstanding * 2 + Number(stats.slow);
+}
+
+export function weakPractice(entries: readonly PracticeEntry[], settings: Settings): WeakPractice | undefined {
+  const positions = availablePositions(settings);
+  const eligible = new Map(reviewModes.flatMap(mode => positions.map(position => [
+    reviewKey(mode.exercise, mode.guitar, position, settings.noteDisplay), { ...mode, position },
+  ] as const)));
+  const scores = new Map<string, QuestionStats>();
+
+  for (const { details, exercise, finishedAt } of chronological(entries)) {
+    if (!details) continue;
+    for (const answer of details.answers) {
+      if (!answer.guitar && details.display !== settings.noteDisplay) continue;
+      const key = reviewKey(exercise, answer.guitar, answer.position, details.display);
+      if (!eligible.has(key)) continue;
+      scores.set(key, recordAnswer(scores.get(key), exercise, answer, finishedAt));
+    }
+  }
+
+  const ranked = [...scores].filter(([, score]) => reviewPriority(score) > 0)
+    .sort(([, left], [, right]) => reviewPriority(right) - reviewPriority(left) || right.lastFlagged - left.lastFlagged);
+  const primary = eligible.get(ranked[0]?.[0]);
+  if (!primary) return undefined;
+  const { exercise, guitar } = primary;
+  const questions = ranked.flatMap(([key]) => {
+    const candidate = eligible.get(key);
+    return candidate?.exercise === exercise && candidate.guitar === guitar ? [candidate.position] : [];
+  }).slice(0, 10);
+  return { exercise, guitar, questions };
+}
 
 // Encode the local calendar date at completion. DST and later travel do not move it.
 export function practiceDay(date: Date) {

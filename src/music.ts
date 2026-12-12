@@ -121,6 +121,12 @@ export function selectNotePosition(search: NoteSearch, position: Position, targe
   return { found: [...search.found, position], hadMistake: search.hadMistake };
 }
 
+export function questionKey(position: Position, exercise: Exercise, display: NoteDisplay, guitar: boolean) {
+  if (exercise === 'name') return `${position.string}:${position.fret}`;
+  const note = guitar || display === 'staff' ? position.pitch : position.note;
+  return exercise === 'find' && !guitar ? `${position.string}:${note}` : String(note);
+}
+
 export function makeQuestions(
   settings: Settings,
   exercise: Exercise,
@@ -129,10 +135,8 @@ export function makeQuestions(
 ): Position[] {
   const positions = availablePositions(settings);
   const guitar = exercise === 'find' && settings.findInput === 'guitar';
-  const candidates = exercise === 'name' ? positions : [...new Map(positions.map((position) => {
-    const note = guitar || settings.noteDisplay === 'staff' ? position.pitch : position.note;
-    return [exercise === 'find' && !guitar ? `${position.string}:${note}` : note, position] as const;
-  })).values()];
+  const candidates = exercise === 'name' ? positions : [...new Map(positions.map(position =>
+    [questionKey(position, exercise, settings.noteDisplay, guitar), position] as const)).values()];
 
   const questions: Position[] = [];
   while (questions.length < count && candidates.length > 0) {
