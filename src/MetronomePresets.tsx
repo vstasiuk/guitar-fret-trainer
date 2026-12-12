@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { normalizeMetronome } from './metronome';
 import type { MetronomeSettings } from './metronome';
 import { metronomePresetTranslations } from './metronomePresetTranslations';
+import { disambiguatePresetNames, presetNameMaxLength, presetNameTaken, suggestedPresetName } from './metronomePresetNames';
 import type { Language } from './music';
 import { radius, space } from './design';
 import { themedStyles, useTheme } from './theme';
@@ -19,10 +20,10 @@ async function loadPresets(): Promise<Preset[]> {
   const raw = await AsyncStorage.getItem(storageKey);
   const rows: unknown = raw === null ? [] : JSON.parse(raw);
   if (!Array.isArray(rows)) throw new Error('Invalid metronome presets');
-  return rows.flatMap((row: Partial<Preset> | null) =>
+  return disambiguatePresetNames(rows.flatMap((row: Partial<Preset> | null) =>
     typeof row?.id === 'string' && typeof row.name === 'string' && row.name.trim()
       ? [{ id: row.id, name: row.name.trim(), settings: normalizeMetronome(row.settings) }]
-      : []);
+      : []));
 }
 
 function Action({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
@@ -42,7 +43,7 @@ export function MetronomePresets({ language, settings, canSave, canPlay, onPlay,
   transport: ReactNode;
 }) {
   const styles = useStyles();
-  const { mode, palette } = useTheme();
+  const { mode } = useTheme();
   const t = metronomePresetTranslations[language];
   const [presets, setPresets] = useState<Preset[]>();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -95,8 +96,9 @@ export function MetronomePresets({ language, settings, canSave, canPlay, onPlay,
   }
 
   const name = editor?.preset.name.trim() ?? '';
+  const duplicate = !!(name && presets && presetNameTaken(name, presets, editor?.preset.id));
   function save() {
-    if (!editor || !presets || !name) return;
+    if (!editor || !presets || !name || duplicate) return;
     const item = { ...editor.preset, name };
     void write(editor.isNew ? [...presets, item] : presets.map(row => row.id === item.id ? item : row));
   }
@@ -105,7 +107,9 @@ export function MetronomePresets({ language, settings, canSave, canPlay, onPlay,
     <View style={styles.row}>
       <View style={styles.transport}>{transport}</View>
       <Action label={t.save} disabled={!canSave || !presets || writing || !!editor} onPress={() => {
-        setEditor({ preset: { id: Date.now() + '-' + Math.random().toString(36).slice(2), name: '', settings }, isNew: true });
+        if (!presets) return;
+        const id = Date.now() + '-' + Math.random().toString(36).slice(2);
+        setEditor({ preset: { id, name: suggestedPresetName(settings, presets), settings }, isNew: true });
       }} />
     </View>
     {loadFailed && <View style={styles.section}>
@@ -114,14 +118,14 @@ export function MetronomePresets({ language, settings, canSave, canPlay, onPlay,
     </View>}
     {editor && <View style={styles.section}>
       <Text style={styles.label}>{t.name}</Text>
-      <TextInput accessibilityLabel={t.name} autoFocus selectTextOnFocus maxLength={60}
-        placeholder={`${editor.preset.settings.bpm} BPM · ${editor.preset.settings.meter}`}
-        placeholderTextColor={palette.secondary} keyboardAppearance={mode} style={styles.input} value={editor.preset.name}
+      <TextInput accessibilityLabel={t.name} autoFocus selectTextOnFocus maxLength={presetNameMaxLength}
+        keyboardAppearance={mode} style={styles.input} value={editor.preset.name}
         editable={!writing} returnKeyType="done" onSubmitEditing={save}
         onChangeText={value => setEditor(current => current && { ...current, preset: { ...current.preset, name: value } })} />
+      {duplicate && <Text accessibilityLiveRegion="polite" style={styles.error}>{t.duplicate}</Text>}
       <View style={styles.row}>
         <Action label={t.cancel} disabled={writing} onPress={() => setEditor(undefined)} />
-        <Action label={t.save} disabled={writing || !name} onPress={save} />
+        <Action label={t.save} disabled={writing || !name || duplicate} onPress={save} />
       </View>
     </View>}
     {!!presets?.length && <View style={styles.section}>
@@ -159,5 +163,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
     color: palette.ink, fontSize: 16 },
   label: { color: palette.ink, fontSize: 16, fontWeight: '700' },
   detail: { color: palette.secondary, fontSize: 14 },
+  error: { color: palette.error, fontSize: 14 },
   dim: { opacity: 0.55 },
 }));
