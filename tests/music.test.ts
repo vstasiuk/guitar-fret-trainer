@@ -169,6 +169,17 @@ test('guitar staff visibility defaults on and persists separately from the touch
   assert.equal(readSettings('{"guitarStaff":"false"}').guitarStaff, true);
 });
 
+test('on-screen find staff visibility is an independent optional preference', () => {
+  const previous = readSettings('{"noteDisplay":"staff","guitarStaff":true}');
+  assert.equal(previous.touchFindStaff, undefined);
+  const settings = readSettings(JSON.stringify({ ...previous, touchFindStaff: false }));
+  assert.equal(settings.touchFindStaff, false);
+  assert.equal(settings.guitarStaff, true);
+  assert.equal(settings.noteDisplay, 'staff');
+  assert.equal(readSettings('{"touchFindStaff":true}').touchFindStaff, true);
+  assert.equal(readSettings('{"touchFindStaff":"true"}').touchFindStaff, undefined);
+});
+
 test('guitar prompts label the sounding octave while notation uses guitar treble', () => {
   const lowE = positionAt(6, 0);
   assert.equal(soundingNoteLabel(lowE.pitch, 'sharp'), 'E2');

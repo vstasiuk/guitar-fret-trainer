@@ -654,12 +654,14 @@ function Trainer() {
     const naming = exercise === 'name';
     const compact = !wide && compactAnswers && !usingStaff && settings.mode === 'basic';
     const findingAll = exercise === 'find-all';
+    const findingOnString = exercise === 'find';
     const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
     const touchStaffTarget = usingStaff ? staffPlacement(target.pitch, spelling) : undefined;
-    const guitarStaffTarget = guitar && settings.guitarStaff
+    const findStaffEnabled = guitar ? settings.guitarStaff : settings.touchFindStaff ?? usingStaff;
+    const findStaffTarget = findingOnString && findStaffEnabled
       ? touchStaffTarget ?? staffPlacement(target.pitch, spelling)
       : undefined;
-    const wideGuitar = wide && guitar;
+    const wideFind = wide && findingOnString;
     const expected = noteLabel(target.note, notation);
     const guitarLabel = soundingNoteLabel(target.pitch, notation);
     const touchLabel = touchStaffTarget?.label ?? expected;
@@ -667,7 +669,7 @@ function Trainer() {
     const foundPositions = feedback?.guitar
       ? playablePositions.filter(position => matchesFindPosition(target, position, 'find-all', 'staff'))
       : findingAll ? search.found : undefined;
-    const shownNote = usingStaff ? undefined : expected;
+    const shownNote = usingStaff ? (findingAll || findStaffEnabled ? undefined : touchLabel) : expected;
     const prompt = guitar ? `${guitarText.prompt} · ${guitarLabel}`
       : findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
         : naming ? text.namePrompt : text.findPrompt(shownNote, target.string);
@@ -682,13 +684,15 @@ function Trainer() {
       if (next.done) setPage('result');
     }
 
-    const answerMethod = exercise === 'find' && (
+    const answerMethod = findingOnString && (
       <SettingsSegments options={[
         { value: 'touch', label: guitarText.touch },
         { value: 'guitar', label: guitarText.guitar },
       ]} value={guitar ? 'guitar' : 'touch'} onChange={value => changeAnswerMethod(value === 'guitar')} />
     );
-    const guitarStaff = guitarStaffTarget && <StaffNote placement={guitarStaffTarget} label={guitarLabel} />;
+    const findStaff = findStaffTarget && (
+      <StaffNote placement={findStaffTarget} label={guitar ? guitarLabel : findStaffTarget.label} />
+    );
     const guitarStatus = guitar && !feedback && <>
       <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
       {(guitarPractice.status === 'error' || guitarPractice.status === 'denied') &&
@@ -703,16 +707,17 @@ function Trainer() {
               {compactHomeButton}
               {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
               <Text style={[styles.muted, styles.questionCount, wide && { flex: 0 }]}>{text.question(index + 1, questions.length)}</Text>
-              {guitar && (
+              {findingOnString && (
                 <Pressable accessibilityRole="switch" accessibilityLabel={text.staff}
-                  accessibilityState={{ checked: settings.guitarStaff }}
-                  onPress={() => updateSettings({ ...settings, guitarStaff: !settings.guitarStaff })}
-                  style={({ pressed }) => [styles.rotateButton, settings.guitarStaff && styles.staffToggleOn,
+                  accessibilityState={{ checked: findStaffEnabled }}
+                  onPress={() => updateSettings(guitar ? { ...settings, guitarStaff: !findStaffEnabled }
+                    : { ...settings, touchFindStaff: !findStaffEnabled })}
+                  style={({ pressed }) => [styles.rotateButton, findStaffEnabled && styles.staffToggleOn,
                     pressed && styles.pressed]}>
                   <View accessible={false} style={styles.staffToggleIcon}>
                     <Text allowFontScaling={false} style={[styles.staffToggleNote,
-                      settings.guitarStaff && styles.staffToggleNoteOn]}>♪</Text>
-                    {!settings.guitarStaff && <View style={styles.staffToggleSlash} />}
+                      findStaffEnabled && styles.staffToggleNoteOn]}>♪</Text>
+                    {!findStaffEnabled && <View style={styles.staffToggleSlash} />}
                   </View>
                 </Pressable>
               )}
@@ -721,29 +726,27 @@ function Trainer() {
             <View style={styles.track}>
               <View style={[styles.fill, { width: `${100 * ((index + Number(Boolean(feedback))) / questions.length)}%` }]} />
             </View>
-            {answerMethod && !wideGuitar && <View style={wide && styles.wideAnswerMethod}>{answerMethod}</View>}
+            {!wide && answerMethod}
             {!wide && <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>}
-            {!wide && guitarStaff && <View style={styles.guitarStaff}>{guitarStaff}</View>}
+            {!wide && findStaff && <View style={styles.findStaff}>{findStaff}</View>}
             {(!guitar || session.hintOpen || !!feedback) && orientationHint}{orientationError}
             {!wide && guitarStatus}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             <View style={wide ? styles.wideBoardRow : undefined}>
-              {wideGuitar && <View style={styles.wideFindControls}>
+              {wideFind && <View style={styles.wideFindControls}>
                 <View style={styles.wideFindControlRow}>
                   <View style={styles.wideFindMethod}>{answerMethod}</View>
-                  {guitarStaff}
+                  {findStaff}
                 </View>
                 {guitarStatus}
               </View>}
-              {(!guitar && ((touchStaffTarget && !naming) || findingAll)) && (
+              {findingAll && (
                 <View style={[styles.noteRow, wide && styles.wideMapNote]}>
-                  {touchStaffTarget && !naming && <StaffNote placement={touchStaffTarget} label={touchStaffTarget.label} />}
-                  {findingAll && (
-                    <Text accessibilityLiveRegion="polite" style={feedback ? styles.feedback : styles.muted}>
-                      {feedback && '✓ '}{text.found(search.found.length, playablePositions.filter((position) =>
-                        matchesFindPosition(target, position, 'find-all', settings.noteDisplay)).length)}
-                    </Text>
-                  )}
+                  {touchStaffTarget && <StaffNote placement={touchStaffTarget} label={touchStaffTarget.label} />}
+                  <Text accessibilityLiveRegion="polite" style={feedback ? styles.feedback : styles.muted}>
+                    {feedback && '✓ '}{text.found(search.found.length, playablePositions.filter((position) =>
+                      matchesFindPosition(target, position, 'find-all', settings.noteDisplay)).length)}
+                  </Text>
                 </View>
               )}
               {(!guitar || session.hintOpen || !!feedback) && <>
@@ -933,7 +936,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   staffToggleNoteOn: { color: palette.onAccent },
   staffToggleSlash: { position: 'absolute', alignSelf: 'center', width: 24, height: 2, borderRadius: 1,
     backgroundColor: palette.accent, transform: [{ rotate: '-45deg' }] },
-  guitarStaff: { alignSelf: 'center' },
+  findStaff: { alignSelf: 'center' },
   rotateGlyph: { width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
   phoneOutline: { width: 22, height: 13, borderWidth: 1.8, borderColor: palette.accent, borderRadius: 3 },
   portraitOutline: { width: 13, height: 22 },
@@ -955,7 +958,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   theoryWideContent: { maxWidth: '100%', gap: space.xs },
   wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
   wideContent: { flex: 1, maxWidth: '100%', gap: 4 },
-  wideAnswerMethod: { width: 340, maxWidth: '100%', alignSelf: 'center' },
   wideFindControls: { width: '38%', maxWidth: 230, justifyContent: 'center', gap: 4 },
   wideFindControlRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   wideFindMethod: { flex: 1, minWidth: 0 },

@@ -41,6 +41,7 @@ export type Settings = {
   notation: Notation;
   noteDisplay: NoteDisplay;
   guitarStaff: boolean;
+  touchFindStaff?: boolean;
   noteColors: boolean;
   noteSound: boolean;
   findMode: 'string' | 'all';
@@ -177,6 +178,7 @@ export function readSettings(raw: string | null, fallbackLanguage = defaults.lan
     notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
     noteDisplay: value.noteDisplay === 'staff' ? 'staff' : defaults.noteDisplay,
     guitarStaff: typeof value.guitarStaff === 'boolean' ? value.guitarStaff : defaults.guitarStaff,
+    ...(typeof value.touchFindStaff === 'boolean' ? { touchFindStaff: value.touchFindStaff } : {}),
     noteColors: value.noteColors === true,
     noteSound: typeof value.noteSound === 'boolean' ? value.noteSound : defaults.noteSound,
     findMode: value.findMode === 'all' ? 'all' : defaults.findMode,
