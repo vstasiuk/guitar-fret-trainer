@@ -133,8 +133,8 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
  </View>;
 }
 const styles=StyleSheet.create({
- screen:{gap:space.md},card:{backgroundColor:palette.settingsSurface,borderRadius:radius.lg,padding:space.md,gap:space.md,borderWidth:StyleSheet.hairlineWidth,borderColor:palette.border},
- input:{backgroundColor:palette.settingsSurface,borderRadius:radius.md,borderColor:palette.border,borderWidth:1,minHeight:48,paddingHorizontal:space.md,color:palette.ink,fontSize:17},
+ screen:{gap:space.md},card:{backgroundColor:palette.surface,borderRadius:radius.lg,padding:space.md,gap:space.md,borderWidth:StyleSheet.hairlineWidth,borderColor:palette.border},
+ input:{backgroundColor:palette.surface,borderRadius:radius.md,borderColor:palette.border,borderWidth:1,minHeight:48,paddingHorizontal:space.md,color:palette.ink,fontSize:17},
  filterValue:{...type.caption,color:palette.secondary,flexShrink:1,textAlign:'right'},
  headingRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:44,gap:space.sm},heading:{...type.heading,color:palette.ink,flexShrink:1},title:{...type.title,color:palette.ink},secondary:{...type.caption,color:palette.secondary},
  gridChip:{paddingHorizontal:space.xs},popularGrid:{gap:space.sm},popularRow:{flexDirection:'row',justifyContent:'center',gap:space.sm},

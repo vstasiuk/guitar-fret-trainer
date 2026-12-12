@@ -1,10 +1,10 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { palette } from './design';
 import { staffPlacement } from './staff';
 
 const staffLines = [0, 2, 4, 6, 8];
 const halfStep = 4;
-const musicPaper = '#FFFCF3';
 const trebleClef = require('../assets/treble-clef.png');
 const staffWidth = 84;
 const noteCenter = 58;
@@ -46,7 +46,7 @@ export function StaffNote({ placement, label, color }: Props) {
 }
 
 const styles = StyleSheet.create({
-  sheet: { width: staffWidth, backgroundColor: musicPaper, borderRadius: 6, position: 'relative' },
+  sheet: { width: staffWidth, backgroundColor: palette.surface, borderRadius: 6, position: 'relative' },
   line: { position: 'absolute', height: 1, left: 4, width: staffWidth - 8, backgroundColor: '#6A756B' },
   ledger: { left: noteCenter - 10, width: 20 },
   clef: { position: 'absolute', left: 8, width: 24, height: 52 },
@@ -60,6 +60,6 @@ const styles = StyleSheet.create({
   },
   note: {
     position: 'absolute', left: noteCenter - 7, width: 14, height: 9,
-    backgroundColor: musicPaper, borderRadius: 8, borderWidth: 2,
+    backgroundColor: palette.surface, borderRadius: 8, borderWidth: 2,
   },
 });
