@@ -1,20 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
-import { AppState, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
 import { PitchStabilizer, TuningProgress, TUNED_TOLERANCE_CENTS, tuningFor, tuningReading, DEFAULT_A4, MIN_A4, MAX_A4, normalizeA4 } from './tuner';
 import { tunerTranslations } from './tunerTranslations';
 import { SettingsChevron } from './settingsUI';
+import { guitarRecorder as tuner, loadCalibration, requestGuitarPermission, saveCalibration } from './guitarRecording';
 
-type TunerModule = {
-  start(): Promise<void>;
-  setTarget(frequency: number): Promise<void>;
-  stop(): Promise<void>;
-  requestPermission(): Promise<boolean>;
-  addListener(event: 'onPitch', callback: (event: { frequency: number; level?: number; failed?: boolean }) => void): { remove(): void };
-};
-const tuner = requireOptionalNativeModule<TunerModule>('GuitarTuner');
 const isForeground = () => AppState.currentState === 'active';
 const audio = requireOptionalNativeModule<{play(pitch: number): Promise<void>; playCalibrated?(pitch: number, a4: number): Promise<void>; stop(): Promise<void>}>('GuitarAudio');
 
@@ -68,9 +60,7 @@ export function TunerScreen({ language }: { language: Language }) {
       await audio?.stop();
       if (!isCurrent() || !isForeground()) return;
       requesting.current = true;
-      const allowed = Platform.OS === 'android'
-        ? await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO) === PermissionsAndroid.RESULTS.GRANTED
-        : await tuner.requestPermission();
+      const allowed = await requestGuitarPermission();
       requesting.current = false;
       if (!allowed) {
         if (mounted.current && wantsListening.current) {
@@ -130,9 +120,8 @@ export function TunerScreen({ language }: { language: Language }) {
         setError('error');
       }
     }, 500);
-    void AsyncStorage.getItem('tuner-a4.v1').then(raw => {
+    void loadCalibration().then(value => {
       if (!mounted.current) return;
-      const value = normalizeA4(raw !== null && /^\d{3}$/.test(raw) ? Number(raw) : DEFAULT_A4);
       calibration.current = value;
       setA4(value);
     }).catch(() => {}).finally(() => {
@@ -171,7 +160,7 @@ export function TunerScreen({ language }: { language: Language }) {
     setFrequency(0);
     setA4(value);
     void audio?.stop().catch(() => {});
-    void AsyncStorage.setItem('tuner-a4.v1', String(value)).catch(() => {});
+    void saveCalibration(value).catch(() => {});
   };
   const adjustSlider = (x: number) => {
     if (trackWidth.current > 0) changeCalibration(MIN_A4 + x / trackWidth.current * (MAX_A4 - MIN_A4));

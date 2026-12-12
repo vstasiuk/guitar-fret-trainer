@@ -22,56 +22,59 @@ class GuitarTunerModule : Module() {
     Name("GuitarTuner")
     Events("onPitch")
     AsyncFunction("setTarget") { frequency: Double -> targetHz = frequency }
-    AsyncFunction("start") {
-      stop()
-      val context = appContext.reactContext ?: error("No context")
-      check(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-      val size = 8192
-      val hop = 2048
-      val input = openInput()
-      val rate = input.sampleRate
-      Log.i("GuitarTuner", "Capture started: rate=$rate")
-
-      recorder = input
-      worker = Thread {
-        val buffer = ShortArray(size)
-        var frames = 0
-        var count = 0
-        try {
-          while (recorder === input) {
-            while (count < size && recorder === input) {
-              val read = input.read(buffer, count, size - count)
-              if (read <= 0) {
-                if (recorder === input) Log.e("GuitarTuner", "AudioRecord.read returned $read")
-                break
-              }
-              count += read
-            }
-            if (count != size) break
-            val samples = FloatArray(size) { buffer[it] / 32768f }
-            val level = signalLevel(samples)
-            val pitch = detectPitch(samples, rate, targetHz)
-            if (++frames % 10 == 1) Log.d("GuitarTuner", "level=$level frequency=$pitch")
-            buffer.copyInto(buffer, 0, hop, size)
-            count = size - hop
-            main.post {
-              if (recorder === input) sendEvent("onPitch", mapOf("frequency" to pitch, "level" to level))
-            }
-          }
-        } catch (e: Exception) {
-          Log.e("GuitarTuner", "Capture failed", e)
-        } finally {
-          main.post {
-            if (recorder === input) {
-              stop()
-              sendEvent("onPitch", mapOf("frequency" to 0.0, "level" to 0.0, "failed" to true))
-            }
-          }
-        }
-      }.also { it.start() }
-    }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+    AsyncFunction("start") { start(practice = false) }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
+    AsyncFunction("startPractice") { start(practice = true) }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
     AsyncFunction("stop") { stop() }.runOnQueue(expo.modules.kotlin.functions.Queues.MAIN)
     OnDestroy { stop() }
+  }
+
+  private fun start(practice: Boolean) {
+    stop()
+    val context = appContext.reactContext ?: error("No context")
+    check(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    val size = 8192
+    val hop = 2048
+    val input = openInput()
+    val rate = input.sampleRate
+    Log.i("GuitarTuner", "Capture started: rate=$rate")
+
+    recorder = input
+    worker = Thread {
+      val buffer = ShortArray(size)
+      var frames = 0
+      var count = 0
+      try {
+        while (recorder === input) {
+          while (count < size && recorder === input) {
+            val read = input.read(buffer, count, size - count)
+            if (read <= 0) {
+              if (recorder === input) Log.e("GuitarTuner", "AudioRecord.read returned $read")
+              break
+            }
+            count += read
+          }
+          if (count != size) break
+          val samples = FloatArray(size) { buffer[it] / 32768f }
+          val level = signalLevel(samples)
+          val pitch = detectPitch(samples, rate, if (practice) 0.0 else targetHz, if (practice) 750 else 450)
+          if (!practice && ++frames % 10 == 1) Log.d("GuitarTuner", "level=$level frequency=$pitch")
+          buffer.copyInto(buffer, 0, hop, size)
+          count = size - hop
+          main.post {
+            if (recorder === input) sendEvent("onPitch", mapOf("frequency" to pitch, "level" to level))
+          }
+        }
+      } catch (e: Exception) {
+        Log.e("GuitarTuner", "Capture failed", e)
+      } finally {
+        main.post {
+          if (recorder === input) {
+            stop()
+            sendEvent("onPitch", mapOf("frequency" to 0.0, "level" to 0.0, "failed" to true))
+          }
+        }
+      }
+    }.also { it.start() }
   }
 
   private fun openInput(): AudioRecord {
@@ -112,10 +115,10 @@ internal fun signalLevel(samples: FloatArray): Double {
   return sqrt(samples.sumOf { (it - mean) * (it - mean) } / samples.size)
 }
 
-internal fun detectPitch(samples: FloatArray, rate: Int, targetHz: Double = 0.0): Double {
+internal fun detectPitch(samples: FloatArray, rate: Int, targetHz: Double = 0.0, maxFrequency: Int = 450): Double {
   if (signalLevel(samples) < 0.0005) return 0.0
-  if (rate >= 40000 && samples.size >= 8192) return detectPitch(FloatArray(samples.size / 2) { (samples[2 * it] + samples[2 * it + 1]) / 2 }, rate / 2, targetHz)
-  val minLag = rate / 450
+  if (rate >= 40000 && samples.size >= 8192) return detectPitch(FloatArray(samples.size / 2) { (samples[2 * it] + samples[2 * it + 1]) / 2 }, rate / 2, targetHz, maxFrequency)
+  val minLag = rate / maxFrequency
   val maxLag = rate / 55
   val window = samples.size - maxLag
   if (window <= 0) return 0.0

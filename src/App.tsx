@@ -33,6 +33,8 @@ import { staffPlacement } from './staff';
 import { MetronomeScreen } from './MetronomeScreen';
 import { metronomeTranslations } from './metronomeTranslations';
 import { TunerScreen } from './TunerScreen';
+import { guitarPracticeTranslations } from './guitarPracticeTranslations';
+import { useGuitarPractice } from './useGuitarPractice';
 import { tunerTranslations } from './tunerTranslations';
 import { translations } from './translations';
 import { usePracticeReminders } from './usePracticeReminders';
@@ -62,9 +64,9 @@ const notationChoices = ['sharp', 'flat', 'both'] as const;
 
 const emptySearch: NoteSearch = { found: [], hadMistake: false };
 
-type Session = { exercise: Exercise; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch; hintOpen?: boolean; retrying?: boolean };
+type Session = { exercise: Exercise; guitar: boolean; questions: Position[]; answers: Answer[]; index: number; search: NoteSearch; hintOpen?: boolean; retrying?: boolean };
 type Answer = { correct: boolean; selected?: Position };
-type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome' | 'chords';
+type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome' | 'chords' | 'guitar-setup' | 'guitar-tuning';
 
 function Button({ children, onPress, secondary, disabled }: {
   children: ReactNode;
@@ -149,6 +151,7 @@ function PracticeChoiceGrid<T>({ items, kind, render }: {
 
 function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
   const text = translations[settings.language];
+  const guitar = guitarPracticeTranslations[settings.language];
   return <>
     <CollapsibleSettingsGroup title={text.settingsLearning} icon="♫">
       <SettingsLabel icon="◇" label={text.mode} />
@@ -169,6 +172,12 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
       <SettingsDivider />
       <SettingsLabel icon="◎" label={text.findSettings} />
       <SettingsSegments options={[{ value: 'string', label: text.findOnString }, { value: 'all', label: text.findAll }]} value={settings.findMode} onChange={findMode => update({ ...settings, findMode })} />
+      {settings.findMode === 'string' && <>
+        <SettingsDivider />
+        <SettingsLabel icon="♪" label={guitar.input} />
+        <SettingsSegments options={[{ value: 'touch', label: guitar.touch }, { value: 'guitar', label: guitar.guitar }]}
+          value={settings.findInput} onChange={findInput => update({ ...settings, findInput })} />
+      </>}
     </CollapsibleSettingsGroup>
     <CollapsibleSettingsGroup title={text.settingsFretboard} icon="≡">
       <SettingsLabel icon="≡" label={text.strings} />
@@ -440,6 +449,16 @@ function Trainer() {
   const reminders = usePracticeReminders(settings.language, ready, practiceRevision, () => setPage('home'));
   const [storageError, setStorageError] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const guitarPractice = useGuitarPractice(page === 'quiz' && !!session?.guitar, () => guitarAudio?.stop(), pitch => {
+    if (page !== 'quiz' || !session?.guitar) return;
+    setSession(current => {
+      if (!current?.guitar || current.index !== session.index || current.questions !== session.questions || current.answers[current.index]) return current;
+      if (pitch !== current.questions[current.index].pitch) {
+        return current.retrying && !current.hintOpen ? current : { ...current, retrying: true, hintOpen: false };
+      }
+      return { ...current, answers: [...current.answers, { correct: !current.retrying }] };
+    });
+  });
   const savedResult = useRef<Session | null>(null);
   const [historySaveFailed, setHistorySaveFailed] = useState(false);
   useEffect(() => {
@@ -476,7 +495,7 @@ function Trainer() {
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (page === 'home') return false;
-      setPage('home');
+      setPage(page === 'guitar-tuning' ? 'guitar-setup' : 'home');
       return true;
     });
     return () => listener.remove();
@@ -497,11 +516,20 @@ function Trainer() {
       .catch(() => setStorageError(true));
   }
 
-  function start(exercise: Exercise, questions = makeQuestions(settings, exercise)) {
-    if (questions.length === 0) return;
+  function start(exercise: Exercise, questions?: Position[], guitar = false) {
+    const items = questions ?? makeQuestions({ ...settings, findInput: guitar ? 'guitar' : 'touch' }, exercise);
+    if (items.length === 0) return;
     setQuizLandscape(false);
-    setSession({ exercise, questions, answers: [], index: 0, search: emptySearch });
+    setSession({ exercise, guitar, questions: items, answers: [], index: 0, search: emptySearch });
     setPage('quiz');
+  }
+
+  function startFromHome(exercise: Exercise) {
+    if (exercise === 'find' && settings.findInput === 'guitar') {
+      setPage('guitar-setup');
+      return;
+    }
+    start(exercise);
   }
 
   function answer(value: number | Position, pitch: number) {
@@ -534,6 +562,7 @@ function Trainer() {
   const playable = ready && playablePositions.length > 0;
   const findExercise = settings.findMode === 'all' ? 'find-all' : 'find';
   const text = translations[settings.language];
+  const guitarText = guitarPracticeTranslations[settings.language];
   const orientationButton = hasFretboardOrientation && (
     <Pressable accessibilityRole="button" accessibilityLabel={desiredLandscape ? text.portrait : text.landscape}
       onPress={toggleOrientation} style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
@@ -550,7 +579,8 @@ function Trainer() {
   const title = page === 'home' ? appConfig.name
     : page === 'chords' ? chordTranslations[settings.language].title
     : page === 'metronome' ? metronomeTranslations[settings.language].title
-    : page === 'tuner' ? tunerTranslations[settings.language].title
+    : page === 'guitar-setup' ? guitarText.setup
+    : page === 'tuner' || page === 'guitar-tuning' ? tunerTranslations[settings.language].title
     : page === 'history' ? text.history
     : page === 'theory' ? text.theory
     : page === 'map' ? text.map
@@ -561,7 +591,7 @@ function Trainer() {
 
   function renderSession() {
     if (!session) return null;
-    const { exercise, questions, answers, index, search } = session;
+    const { exercise, guitar, questions, answers, index, search } = session;
     if (page === 'result') {
       const wrong = questions.filter((_, item) => !answers[item].correct);
       return (
@@ -572,9 +602,9 @@ function Trainer() {
           </View>
           {historySaveFailed && <Text style={styles.incorrect}>{text.historySaveError}</Text>}
           {wrong.length > 0 && (
-            <Button onPress={() => start(exercise, wrong)}>{text.repeatMistakes(wrong.length)}</Button>
+            <Button onPress={() => start(exercise, wrong, guitar)}>{text.repeatMistakes(wrong.length)}</Button>
           )}
-          <Button secondary onPress={() => start(exercise)}>{text.newExercise}</Button>
+          <Button secondary onPress={() => start(exercise, undefined, guitar)}>{text.newExercise}</Button>
           <ReminderInvitation language={settings.language} reminders={reminders} />
         </>
       );
@@ -588,11 +618,13 @@ function Trainer() {
     const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
     const staffTarget = usingStaff ? staffPlacement(target.pitch, spelling) : undefined;
     const expected = noteLabel(target.note, notation);
-    const pitchLabel = staffTarget?.label ?? expected;
-    const answerLabel = naming ? pitchLabel : text.answerOnString(pitchLabel, target.string);
+    const octave = Math.floor(target.pitch / 12) - 1;
+    const pitchLabel = staffTarget?.label ?? (guitar ? expected.split(' / ').map(label => label + octave).join(' / ') : expected);
+    const answerLabel = naming || guitar ? pitchLabel : text.answerOnString(pitchLabel, target.string);
     const shownNote = usingStaff ? undefined : expected;
-    const prompt = findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
-      : naming ? text.namePrompt : text.findPrompt(shownNote, target.string);
+    const prompt = guitar ? (usingStaff ? guitarText.prompt : `${guitarText.prompt} · ${pitchLabel}`)
+      : findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
+        : naming ? text.namePrompt : text.findPrompt(shownNote, target.string);
     const missed = !feedback && (session.retrying || search.mistake);
     const hintPosition = findingAll
       ? playablePositions.find((position) => matchesFindPosition(target, position, 'find-all', settings.noteDisplay)
@@ -600,7 +632,7 @@ function Trainer() {
       : target;
     function skip() {
       const updated = [...answers, { correct: false }];
-      setSession({ exercise, questions, answers: updated, index: Math.min(index + 1, questions.length - 1),
+      setSession({ exercise, guitar, questions, answers: updated, index: Math.min(index + 1, questions.length - 1),
         search: emptySearch, retrying: false, hintOpen: false });
       if (index === questions.length - 1) setPage('result');
     }
@@ -609,7 +641,7 @@ function Trainer() {
         setPage('result');
         return;
       }
-      setSession({ exercise, questions, answers, index: index + 1, search: emptySearch });
+      setSession({ exercise, guitar, questions, answers, index: index + 1, search: emptySearch });
     }
 
     return (
@@ -620,37 +652,46 @@ function Trainer() {
               {compactHomeButton}
               {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
               <Text style={[styles.muted, styles.questionCount, wide && { flex: 0 }]}>{text.question(index + 1, questions.length)}</Text>
-              {orientationButton}
+              {(!guitar || session.hintOpen || !!feedback || desiredLandscape) && orientationButton}
             </View>
             <View style={styles.track}>
               <View style={[styles.fill, { width: `${100 * ((index + Number(Boolean(feedback))) / questions.length)}%` }]} />
             </View>
             {!wide && <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>}
-            {orientationHint}{orientationError}
+            {(!guitar || session.hintOpen || !!feedback) && orientationHint}{orientationError}
+            {guitar && !feedback && <>
+              <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
+              {(guitarPractice.status === 'error' || guitarPractice.status === 'denied') &&
+                <Button onPress={guitarPractice.retry}>{guitarText.retry}</Button>}
+              {guitarPractice.status !== 'starting' && guitarPractice.status !== 'listening' &&
+                <Button secondary onPress={() => setSession(current => current && { ...current, guitar: false })}>{guitarText.touch}</Button>}
+            </>}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             <View style={wide ? styles.wideBoardRow : undefined}>
-            {((staffTarget && !naming) || findingAll) && (
-              <View style={[styles.noteRow, wide && styles.wideMapNote]}>
-                {staffTarget && !naming && <StaffNote placement={staffTarget} label={staffTarget.label} />}
-                {findingAll && (
-                  <Text accessibilityLiveRegion="polite" style={feedback ? styles.feedback : styles.muted}>
-                    {feedback && '✓ '}{text.found(search.found.length, playablePositions.filter((position) =>
-                      matchesFindPosition(target, position, 'find-all', settings.noteDisplay)).length)}
-                  </Text>
-                )}
-              </View>
-            )}
-            {!wide && settings.last - settings.first > 5 && <Text style={styles.muted}>{text.scrollHint}</Text>}
-            <Fretboard
-              settings={settings}
-              wide={wide}
-              target={naming ? target : undefined}
-              tapped={feedback?.selected ?? search.mistake}
-              solution={feedback && !findingAll ? target : undefined}
-              found={findingAll ? search.found : undefined}
-              onSelect={!naming && !feedback ? (position) => answer(position, position.pitch) : undefined}
-            />
-            {feedback && staffTarget && naming && <StaffNote placement={staffTarget} />}
+              {((staffTarget && !naming) || findingAll) && (
+                <View style={[styles.noteRow, wide && styles.wideMapNote]}>
+                  {staffTarget && !naming && <StaffNote placement={staffTarget} label={staffTarget.label} />}
+                  {findingAll && (
+                    <Text accessibilityLiveRegion="polite" style={feedback ? styles.feedback : styles.muted}>
+                      {feedback && '✓ '}{text.found(search.found.length, playablePositions.filter((position) =>
+                        matchesFindPosition(target, position, 'find-all', settings.noteDisplay)).length)}
+                    </Text>
+                  )}
+                </View>
+              )}
+              {(!guitar || session.hintOpen || !!feedback) && <>
+                {!wide && settings.last - settings.first > 5 && <Text style={styles.muted}>{text.scrollHint}</Text>}
+                <Fretboard
+                  settings={settings}
+                  wide={wide}
+                  target={naming ? target : undefined}
+                  tapped={feedback?.selected ?? search.mistake}
+                  solution={(feedback && !findingAll) || (guitar && session.hintOpen) ? target : undefined}
+                  found={findingAll ? search.found : undefined}
+                  onSelect={!guitar && !naming && !feedback ? (position) => answer(position, position.pitch) : undefined}
+                />
+              </>}
+              {feedback && staffTarget && naming && <StaffNote placement={staffTarget} />}
             </View>
             {naming && !feedback && (
               <AnswerChoices wide={wide} compact={compact}>
@@ -687,9 +728,9 @@ function Trainer() {
                   <>
                     <Text accessibilityLiveRegion="polite" style={session.hintOpen ? styles.muted : styles.incorrect}>
                       {session.hintOpen
-                        ? naming ? text.nameHint(strings[target.string - 1].name, target.fret)
+                        ? naming || guitar ? text.nameHint(strings[target.string - 1].name, target.fret)
                           : text.searchHint(hintPosition.string, strings[hintPosition.string - 1].name)
-                        : naming ? text.tryAgain : text.wrongPosition}
+                        : guitar ? guitarText.wrong : naming ? text.tryAgain : text.wrongPosition}
                     </Text>
                     <View style={styles.actionRow}>
                       {session.retrying && <Button secondary onPress={skip}>{text.skip}</Button>}
@@ -731,13 +772,17 @@ function Trainer() {
               <Text accessibilityRole="header" style={[styles.widePrompt, !wide && styles.mapTitle]}>{title}</Text>
               {orientationButton}
             </View> : page !== 'home' && <>
-              {page !== 'history' && page !== 'settings' && homeButton}
+              {page === 'guitar-tuning' ? (
+                <Pressable accessibilityRole="button" onPress={() => setPage('guitar-setup')} hitSlop={8} style={styles.back}>
+                  <Text style={styles.backText}>‹ {guitarText.setup}</Text>
+                </Pressable>
+              ) : page !== 'history' && page !== 'settings' && homeButton}
               <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             </>}
             {(page === 'map' || page === 'theory') && <>{orientationHint}{orientationError}</>}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
-              findExercise={findExercise} start={start} open={setPage} tapTitle={reminders.tapTitle} />}
+              findExercise={findExercise} start={startFromHome} open={setPage} tapTitle={reminders.tapTitle} />}
             {page === 'practice-settings' && <>
               <PracticeSettings settings={settings} update={updateSettings} />
               <Button onPress={() => setPage('home')}>{text.practiceSettingsDone}</Button>
@@ -763,7 +808,13 @@ function Trainer() {
             )}
             {page === 'chords' && <ChordsScreen settings={settings} showDetails={offset => pageScroll.current?.scrollTo({ y: offset + space.xl, animated: true })} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} />}
-            {page === 'tuner' && <TunerScreen language={settings.language} />}
+            {page === 'guitar-setup' && <>
+              <Text style={styles.muted}>{guitarText.setupHint}</Text>
+              <Button onPress={() => setPage('guitar-tuning')}>{guitarText.tune}</Button>
+              <Button secondary onPress={() => start('find', undefined, true)}>{guitarText.begin}</Button>
+            </>}
+            {(page === 'tuner' || page === 'guitar-tuning') && <TunerScreen language={settings.language} />}
+            {page === 'guitar-tuning' && <Button onPress={() => start('find', undefined, true)}>{guitarText.begin}</Button>}
             {page === 'history' && <PracticeHistory language={settings.language} />}
             {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
               boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}

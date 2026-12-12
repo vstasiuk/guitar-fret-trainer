@@ -43,6 +43,7 @@ export type Settings = {
   noteColors: boolean;
   noteSound: boolean;
   findMode: 'string' | 'all';
+  findInput: 'touch' | 'guitar';
   strings: StringNumber[];
   first: number;
   last: number;
@@ -56,6 +57,7 @@ export const defaults: Settings = {
   noteColors: false,
   noteSound: true,
   findMode: 'string',
+  findInput: 'touch',
   strings: strings.map(({ number }) => number),
   first: 0,
   last: 5,
@@ -118,9 +120,10 @@ export function makeQuestions(
   random = Math.random,
 ): Position[] {
   const positions = availablePositions(settings);
+  const guitar = exercise === 'find' && settings.findInput === 'guitar';
   const candidates = exercise === 'name' ? positions : [...new Map(positions.map((position) => {
-    const note = settings.noteDisplay === 'staff' ? position.pitch : position.note;
-    return [exercise === 'find' ? `${position.string}:${note}` : note, position] as const;
+    const note = guitar || settings.noteDisplay === 'staff' ? position.pitch : position.note;
+    return [exercise === 'find' && !guitar ? `${position.string}:${note}` : note, position] as const;
   })).values()];
 
   const questions: Position[] = [];
@@ -169,6 +172,7 @@ export function readSettings(raw: string | null, fallbackLanguage = defaults.lan
     noteColors: value.noteColors === true,
     noteSound: typeof value.noteSound === 'boolean' ? value.noteSound : defaults.noteSound,
     findMode: value.findMode === 'all' ? 'all' : defaults.findMode,
+    findInput: value.findInput === 'guitar' ? 'guitar' : defaults.findInput,
     strings: selected.length ? selected : defaults.strings,
     first: Math.min(first, last),
     last: Math.max(first, last),

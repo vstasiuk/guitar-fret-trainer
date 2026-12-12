@@ -36,56 +36,60 @@ public final class GuitarTunerModule: Module {
     AsyncFunction("setTarget") { (frequency: Double) in
       self.targetHz = frequency
     }.runOnQueue(processing)
-    AsyncFunction("start") {
+    AsyncFunction("start") { try self.start(practice: false) }.runOnQueue(audioQueue)
+    AsyncFunction("startPractice") { try self.start(practice: true) }.runOnQueue(audioQueue)
+    AsyncFunction("stop") { self.stop() }.runOnQueue(audioQueue)
+    OnDestroy { self.audioQueue.async { self.stop() } }
+  }
+
+  private func start(practice: Bool) throws {
+    self.stop()
+    let session = AVAudioSession.sharedInstance()
+    guard session.recordPermission == .granted else { throw NSError(domain: "GuitarTuner", code: 1) }
+    do {
+      try session.setCategory(.record, mode: .measurement)
+      self.sessionConfigured = true
+      try session.setActive(true)
+    } catch {
       self.stop()
-      let session = AVAudioSession.sharedInstance()
-      guard session.recordPermission == .granted else { throw NSError(domain: "GuitarTuner", code: 1) }
-      do {
-        try session.setCategory(.record, mode: .measurement)
-        self.sessionConfigured = true
-        try session.setActive(true)
-      } catch {
-        self.stop()
-        throw error
-      }
-      let run = UUID()
-      self.setRun(run)
-      let engine = AVAudioEngine()
-      self.engine = engine
-      let input = engine.inputNode
-      let format = input.outputFormat(forBus: 0)
-      guard format.sampleRate > 0, format.channelCount > 0 else {
-        self.stop()
-        throw NSError(domain: "GuitarTuner", code: 2)
-      }
-      // Keep the observation duration consistent across microphone routes.
-      let windowSize = Int((format.sampleRate * 0.18).rounded())
-      let hopSize = Int((format.sampleRate * 0.045).rounded())
-      let accumulator = PitchAccumulator()
-      input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(hopSize), format: format) { [weak self] buffer, _ in
-        guard let samples = buffer.floatChannelData?[0] else { return }
-        let copy = Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
-        self?.processing.async { [weak self] in
-          guard let self, self.isCurrent(run) else { return }
-          accumulator.pending.append(contentsOf: copy)
-          if accumulator.pending.count >= windowSize {
-            // Analyze the most recent samples once per callback; never publish a burst of old readings.
-            let frame = Array(accumulator.pending.suffix(windowSize))
-            accumulator.pending = Array(frame.suffix(windowSize - hopSize))
-            let pitch = detectPitch(frame, rate: format.sampleRate, targetHz: self.targetHz)
-            let level = signalLevel(frame)
-            DispatchQueue.main.async { [weak self] in
-              guard let self, self.isCurrent(run) else { return }
-              self.sendEvent("onPitch", ["frequency": pitch, "level": level])
-            }
+      throw error
+    }
+    let run = UUID()
+    self.setRun(run)
+    let engine = AVAudioEngine()
+    self.engine = engine
+    let input = engine.inputNode
+    let format = input.outputFormat(forBus: 0)
+    guard format.sampleRate > 0, format.channelCount > 0 else {
+      self.stop()
+      throw NSError(domain: "GuitarTuner", code: 2)
+    }
+    // Keep the observation duration consistent across microphone routes.
+    let windowSize = Int((format.sampleRate * 0.18).rounded())
+    let hopSize = Int((format.sampleRate * 0.045).rounded())
+    let accumulator = PitchAccumulator()
+    input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(hopSize), format: format) { [weak self] buffer, _ in
+      guard let samples = buffer.floatChannelData?[0] else { return }
+      let copy = Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
+      self?.processing.async { [weak self] in
+        guard let self, self.isCurrent(run) else { return }
+        accumulator.pending.append(contentsOf: copy)
+        if accumulator.pending.count >= windowSize {
+          // Analyze the most recent samples once per callback; never publish a burst of old readings.
+          let frame = Array(accumulator.pending.suffix(windowSize))
+          accumulator.pending = Array(frame.suffix(windowSize - hopSize))
+          let pitch = detectPitch(frame, rate: format.sampleRate,
+                                targetHz: practice ? 0 : self.targetHz, maxFrequency: practice ? 750 : 450)
+          let level = signalLevel(frame)
+          DispatchQueue.main.async { [weak self] in
+            guard let self, self.isCurrent(run) else { return }
+            self.sendEvent("onPitch", ["frequency": pitch, "level": level])
           }
         }
       }
-      self.tapInstalled = true
-      do { try engine.start() } catch { self.stop(); throw error }
-    }.runOnQueue(audioQueue)
-    AsyncFunction("stop") { self.stop() }.runOnQueue(audioQueue)
-    OnDestroy { self.audioQueue.async { self.stop() } }
+    }
+    self.tapInstalled = true
+    do { try engine.start() } catch { self.stop(); throw error }
   }
 
   // All engine and session state is owned by audioQueue.
@@ -111,15 +115,15 @@ func signalLevel(_ samples: [Float]) -> Double {
   return sqrt(samples.reduce(0.0) { $0 + pow(Double($1) - mean, 2) } / Double(samples.count))
 }
 
-func detectPitch(_ samples: [Float], rate: Double, targetHz: Double = 0) -> Double {
+func detectPitch(_ samples: [Float], rate: Double, targetHz: Double = 0, maxFrequency: Double = 450) -> Double {
   let level = signalLevel(samples)
   // Low strings can be attenuated by the microphone even in measurement mode.
   guard level >= 0.00015 else { return 0 }
   if rate >= 40000 && samples.count >= 2 {
     let reduced = stride(from: 0, to: samples.count - 1, by: 2).map { (samples[$0] + samples[$0 + 1]) / 2 }
-    return detectPitch(reduced, rate: rate / 2, targetHz: targetHz)
+    return detectPitch(reduced, rate: rate / 2, targetHz: targetHz, maxFrequency: maxFrequency)
   }
-  let minLag = Int(rate / 450)
+  let minLag = Int(rate / maxFrequency)
   let maxLag = Int(rate / 55)
   let window = samples.count - maxLag
   guard minLag > 0, window > 0 else { return 0 }
