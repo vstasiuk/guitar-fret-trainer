@@ -4,7 +4,7 @@ import { examples } from './theory.ts';
 import type { TheoryTopic } from './theory.ts';
 
 export type TheoryQuestion =
-  | { kind: 'note'; target: Position }
+  | { kind: 'note' | 'written'; target: Position }
   | { kind: 'unison' | 'octave'; source: Position; target: Position }
   | { kind: 'interval'; source: Position; target: Position }
   | { kind: 'degree'; source: Position; target: Position; degree: number };
@@ -17,9 +17,16 @@ function degrees(scale: readonly Position[], steps: readonly number[]): TheoryQu
   return steps.map(degree => ({ kind: 'degree', source: scale[0], target: scale[degree - 1], degree }));
 }
 
+function writtenNotes(positions: readonly Position[]): TheoryQuestion[] {
+  return positions.map(target => ({ kind: 'written', target }));
+}
+
 export const theoryQuestions: Record<TheoryTopic, TheoryQuestion[]> = {
   notes: examples.notes.map(target => ({ kind: 'note', target })),
   frets: pairs('interval', examples.frets.slice(1).map(target => [examples.frets[0], target])),
+  staff: writtenNotes(examples.staff),
+  clefs: writtenNotes(examples.clefs),
+  octaveMarks: writtenNotes(examples.octaveMarks),
   unison: pairs('unison', [[examples.unison[0], examples.unison[1]], [examples.unison[2], examples.unison[3]]]),
   octaves: pairs('octave', [[examples.octaves[0], examples.octaves[1]], [positionAt(5, 3), positionAt(3, 5)]]),
   bString: pairs('octave', [[examples.bString[0], examples.bString[1]], [positionAt(3, 2), positionAt(1, 5)]]),
@@ -38,6 +45,8 @@ export function gradeTheoryAnswer(question: TheoryQuestion, answer: Position | n
 const en = {
   start: 'Try this lesson', back: 'Back to theory',
   guitarHint: 'Play on the indicated string. The microphone checks the pitch.',
+  written: (note: string | undefined, string: number) => `Find ${note ? `written ${note}` : 'the note on the staff'} on string ${string}.`,
+  octaveExample: (written: string, sounding: string) => `Written ${written} · Sounds ${sounding}`,
   unison: (string: number) => `Find the same pitch on string ${string}.`,
   octave: (string: number) => `Find the octave above the marked note on string ${string}.`,
   interval: (steps: number, string: number) => `On string ${string}, find the note ${steps} ${steps === 1 ? 'semitone' : 'semitones'} above the marked note.`,
@@ -49,6 +58,8 @@ export const theoryPracticeText: Record<Language, typeof en> = {
   uk: {
     start: 'Спробувати на практиці', back: 'Повернутися до теорії',
     guitarHint: 'Зіграй на вказаній струні. Мікрофон перевіряє висоту звуку.',
+    written: (note, string) => `На струні ${string} знайди ${note ? `ноту, записану як ${note}` : 'ноту з нотного стану'}.`,
+    octaveExample: (written, sounding) => `Записано ${written} · Звучить ${sounding}`,
     unison: string => `Знайди звук тієї самої висоти на струні ${string}.`,
     octave: string => `На струні ${string} знайди ноту на октаву вище за позначену.`,
     interval: (steps, string) => `На струні ${string} знайди ноту на ${steps} ${steps === 1 ? 'півтон' : steps < 5 ? 'півтони' : 'півтонів'} вище за позначену.`,
@@ -57,6 +68,8 @@ export const theoryPracticeText: Record<Language, typeof en> = {
   de: {
     start: 'Thema praktisch üben', back: 'Zurück zur Theorie',
     guitarHint: 'Spiele auf der angegebenen Saite. Das Mikrofon prüft die Tonhöhe.',
+    written: (note, string) => `Finde auf Saite ${string} ${note ? `das notierte ${note}` : 'die Note im Notensystem'}.`,
+    octaveExample: (written, sounding) => `Notiert: ${written} · Klingt: ${sounding}`,
     unison: string => `Finde dieselbe Tonhöhe auf Saite ${string}.`,
     octave: string => `Finde auf Saite ${string} die Oktave über dem markierten Ton.`,
     interval: (steps, string) => `Finde auf Saite ${string} den Ton ${steps} ${steps === 1 ? 'Halbton' : 'Halbtöne'} über dem markierten Ton.`,
@@ -65,6 +78,8 @@ export const theoryPracticeText: Record<Language, typeof en> = {
   fr: {
     start: 'Mettre en pratique', back: 'Revenir à la théorie',
     guitarHint: 'Joue sur la corde indiquée. Le microphone vérifie la hauteur.',
+    written: (note, string) => `Sur la corde ${string}, trouve ${note ? `la note écrite ${note}` : 'la note sur la portée'}.`,
+    octaveExample: (written, sounding) => `Écrit : ${written} · Son réel : ${sounding}`,
     unison: string => `Trouve la même hauteur sur la corde ${string}.`,
     octave: string => `Trouve l’octave au-dessus de la note indiquée sur la corde ${string}.`,
     interval: (steps, string) => `Sur la corde ${string}, trouve la note ${steps} ${steps === 1 ? 'demi-ton' : 'demi-tons'} au-dessus de la note indiquée.`,
@@ -73,6 +88,8 @@ export const theoryPracticeText: Record<Language, typeof en> = {
   es: {
     start: 'Practicar esta lección', back: 'Volver a la teoría',
     guitarHint: 'Toca en la cuerda indicada. El micrófono comprueba la altura.',
+    written: (note, string) => `En la cuerda ${string}, encuentra ${note ? `la nota escrita ${note}` : 'la nota del pentagrama'}.`,
+    octaveExample: (written, sounding) => `Escrito: ${written} · Suena: ${sounding}`,
     unison: string => `Encuentra la misma altura en la cuerda ${string}.`,
     octave: string => `Encuentra la octava por encima de la nota marcada en la cuerda ${string}.`,
     interval: (steps, string) => `En la cuerda ${string}, encuentra la nota ${steps} ${steps === 1 ? 'semitono' : 'semitonos'} por encima de la nota marcada.`,

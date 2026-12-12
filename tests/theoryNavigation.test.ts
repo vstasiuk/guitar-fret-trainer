@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adjacentTheoryTopic, restoreTheoryTopic, theoryTopics } from '../src/theory.ts';
+import { adjacentTheoryTopic, restoreTheoryTopic, theoryLessons, theoryTopics } from '../src/theory.ts';
 import { gradeTheoryAnswer, theoryQuestions } from '../src/theoryPractice.ts';
-import { positionAt } from '../src/music.ts';
+import { positionAt, soundingNoteLabel } from '../src/music.ts';
+import { staffPlacement } from '../src/staff.ts';
 
 test('theory restores valid topics and falls back to the first for missing or invalid values', () => {
   for (const topic of theoryTopics) assert.equal(restoreTheoryTopic(topic), topic);
@@ -51,4 +52,17 @@ test('theory answers check the requested position on screen and exact pitch with
   assert.ok('source' in unison);
   assert.equal(gradeTheoryAnswer(unison, unison.source), undefined);
   assert.equal(gradeTheoryAnswer(unison, unison.source.pitch), true);
+});
+
+test('notation lessons use playable examples of staff lines, ledger lines and written guitar octaves', () => {
+  for (const topic of ['staff', 'clefs', 'octaveMarks'] as const) {
+    for (const lessons of Object.values(theoryLessons)) assert.ok(lessons[topic].body.length > 0);
+    assert.ok(theoryQuestions[topic].every(question => question.kind === 'written'));
+  }
+  const staffNotes = theoryQuestions.staff.map(({ target }) => staffPlacement(target.pitch, 'sharp'));
+  assert.deepEqual(staffNotes.map(note => note.step), [-2, 0, 1]);
+  assert.deepEqual(staffNotes[0].ledgerLines, [-2]);
+  const guitarNotes = theoryQuestions.octaveMarks.map(({ target }) => target.pitch);
+  assert.deepEqual(guitarNotes.map(pitch => soundingNoteLabel(pitch, 'sharp')), ['E2', 'E3', 'E4']);
+  assert.deepEqual(guitarNotes.map(pitch => staffPlacement(pitch, 'sharp').label), ['E3', 'E4', 'E5']);
 });

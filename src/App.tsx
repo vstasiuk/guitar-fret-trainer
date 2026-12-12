@@ -354,17 +354,18 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   const { kind, target } = question;
   const source = 'source' in question ? question.source : undefined;
   const notation = topic === 'minor' || topic === 'intervals' ? 'flat' : settings.notation;
+  const staffEnabled = isExerciseStaffVisible(settings, guitar);
+  const staffPitch = !solvedBy && !hint && source ? source.pitch : target.pitch;
+  const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
+  const placement = staffPlacement(staffPitch, spelling);
   const prompt = kind === 'note' ? text.findPrompt(noteLabel(target.note, notation), target.string)
+    : kind === 'written' ? practiceText.written(staffEnabled ? undefined : placement.label, target.string)
     : kind === 'interval' ? practiceText.interval(target.pitch - question.source.pitch, target.string)
     : kind === 'degree' ? practiceText.degree(question.degree, target.string) : practiceText[kind](target.string);
   const fretsShown = questions.flatMap(item => 'source' in item ? [item.source.fret, item.target.fret] : [item.target.fret]);
   const boardSettings: Settings = { ...settings, mode: 'advanced', notation, noteColors: false,
     first: Math.max(0, Math.min(...fretsShown) - 1), last: Math.min(12, Math.max(...fretsShown) + 1),
     strings: strings.map(string => string.number) };
-  const staffEnabled = isExerciseStaffVisible(settings, guitar);
-  const staffPitch = !solvedBy && !hint && source ? source.pitch : target.pitch;
-  const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
-  const placement = staffPlacement(staffPitch, spelling);
   const staff = (staffEnabled || wide) && <ExerciseStaff placement={placement} visible={staffEnabled}
     label={guitar ? soundingNoteLabel(staffPitch, notation) : placement.label} />;
   function submit(answer: Position | number) {
@@ -510,7 +511,8 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHe
         <View style={[styles.noteRow, wide && styles.wideMapNote]}>
           <StaffNote placement={placement} label={placement.label} />
           <Text accessibilityLiveRegion="polite" style={wide ? styles.muted : styles.heading}>
-            {placement.label} · {text.fretPosition(selected.string, selected.fret)}
+            {topic === 'octaveMarks' ? theoryPracticeText[settings.language].octaveExample(placement.label,
+              soundingNoteLabel(selected.pitch, spelling)) : `${placement.label} · ${text.fretPosition(selected.string, selected.fret)}`}
           </Text>
         </View>
       )}
