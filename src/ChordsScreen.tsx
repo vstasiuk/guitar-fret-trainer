@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import type { ReactNode } from 'react';
 import {AppState,Keyboard,Pressable,Text,TextInput,View,StyleSheet,useWindowDimensions} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {requireOptionalNativeModule} from 'expo';
@@ -45,6 +46,24 @@ function ChordGrid({ options, selected, onSelect, kind = 'notes' }: {
   </View>;
 }
 
+function ChordSection({ title, expanded, onToggle, disabled = false, children }: {
+  title: string;
+  expanded: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  const ui = useSettingsStyles();
+  return <View style={ui.card}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded, disabled }}
+      disabled={disabled} onPress={onToggle} style={ui.row}>
+      <Text style={ui.label}>{title}</Text>
+      <SettingsChevron expanded={expanded} />
+    </Pressable>
+    {expanded && !disabled && <><SettingsDivider />{children}</>}
+  </View>;
+}
+
 export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetails:(offset:number)=>void}) {
  const styles = useStyles();
  const ui = useSettingsStyles();
@@ -52,6 +71,8 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
  const t=chordTranslations[settings.language],flat=settings.notation==='flat';
  const [query,setQuery]=useState(''),[id,setId]=useState('Am'),[index,setIndex]=useState(0),[filter,setFilter]=useState<Filter>('any');
  const [filtersExpanded, setFiltersExpanded] = useState(false);
+ const [favoritesExpanded, setFavoritesExpanded] = useState(false);
+ const [recentExpanded, setRecentExpanded] = useState(false);
  const [history,setHistory]=useState<History>({favorites:[],recent:[]}),[ready,setReady]=useState(false),[error,setError]=useState(false),[audioError,setAudioError]=useState(false);
  useEffect(()=>{let active=true;void AsyncStorage.getItem(key).then(raw=>{if(active&&raw){const data=JSON.parse(raw);setHistory({favorites:valid(data?.favorites),recent:valid(data?.recent).slice(0,18),popularExpanded:data?.popularExpanded!==false});}}).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setReady(true);});return()=>{active=false;void audio?.stop().catch(()=>{});};},[]);
  useEffect(()=>{if(ready)void AsyncStorage.setItem(key,JSON.stringify(history)).catch(()=>setError(true));},[history,ready]);
@@ -94,18 +115,11 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
  return <View style={styles.screen} onLayout={e=>{anchor.current.screen=e.nativeEvent.layout.y;}}>
    <TextInput accessibilityLabel={t.search} placeholder={t.search} placeholderTextColor={palette.secondary} keyboardAppearance={mode} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} style={styles.input} />
    {query.trim()?<View style={styles.group}>{results.length?results.map(c=><Chip key={c.id} label={name(c.id)} onPress={()=>choose(c.id)}/>):<Text style={styles.secondary}>{t.empty}</Text>}</View>:<>
-     <View style={ui.card}>
-       <Pressable accessibilityRole="button" accessibilityState={{ expanded, disabled: !ready }} disabled={!ready}
-         onPress={() => setHistory(h => ({ ...h, popularExpanded: h.popularExpanded === false }))} style={ui.row}>
-         <Text style={ui.label}>{t.popular}</Text>
-         <SettingsChevron expanded={expanded} />
-       </Pressable>
-       {ready && expanded && <>
-         <SettingsDivider />
-         <ChordGrid options={popular.map(value => ({ value, label: name(value) }))} selected={id}
-           onSelect={next => choose(next, { collapsePopular: true })} />
-       </>}
-     </View>
+     <ChordSection title={t.popular} expanded={expanded} disabled={!ready}
+       onToggle={() => setHistory(h => ({ ...h, popularExpanded: h.popularExpanded === false }))}>
+       <ChordGrid options={popular.map(value => ({ value, label: name(value) }))} selected={id}
+         onSelect={next => choose(next, { collapsePopular: true })} />
+     </ChordSection>
      <View style={styles.card} onLayout={e=>{anchor.current.card=e.nativeEvent.layout.y;if(anchor.current.pending){anchor.current.pending=false;showDetails(anchor.current.screen+anchor.current.card);}}}>
        <View style={styles.headingRow}><Text style={styles.title}>{name(id)}</Text><Pressable accessibilityRole="button" accessibilityLabel={favorite?t.remove:t.add} accessibilityState={{selected:favorite,disabled:!ready}} disabled={!ready} onPress={toggle} style={styles.chip}><Text style={styles.heading}>{favorite?'♥':'♡'}</Text></Pressable></View>
        <Text style={styles.secondary}>{t.notes}: {chordNotes(chord,flat).join(' – ')}</Text>
@@ -136,8 +150,14 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
          <View style={styles.headingRow}><Pressable disabled={index===0} accessibilityRole="button" accessibilityLabel={t.previous} accessibilityState={{disabled:index===0}} onPress={()=>{setIndex(i=>i-1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===0&&styles.disabled]}><Text style={styles.heading}>‹</Text></Pressable><Text style={styles.secondary}>{t.shapes} {index+1} / {shapes.length}</Text><Pressable disabled={index===shapes.length-1} accessibilityRole="button" accessibilityLabel={t.next} accessibilityState={{disabled:index===shapes.length-1}} onPress={()=>{setIndex(i=>i+1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===shapes.length-1&&styles.disabled]}><Text style={styles.heading}>›</Text></Pressable></View>
        </>:<Text style={styles.secondary}>{t.noShapes}</Text>}
      </View>
-     {history.favorites.length>0&&<View style={styles.card}><Text style={styles.heading}>{t.favorites}</Text>{group(history.favorites)}</View>}
-     {history.recent.length>0&&<View style={styles.card}><Text style={styles.heading}>{t.recent}</Text>{group(history.recent)}</View>}
+     {history.favorites.length > 0 && <ChordSection title={t.favorites} expanded={favoritesExpanded}
+       onToggle={() => setFavoritesExpanded(value => !value)}>
+       {group(history.favorites)}
+     </ChordSection>}
+     {history.recent.length > 0 && <ChordSection title={t.recent} expanded={recentExpanded}
+       onToggle={() => setRecentExpanded(value => !value)}>
+       {group(history.recent)}
+     </ChordSection>}
      <Text style={styles.heading}>{t.all}</Text>
      <Text accessibilityRole="header" style={styles.secondary}>{t.root}</Text>
      <ChordGrid selected={roots[chord.root]} onSelect={root => choose(root + chord.suffix, { jump: false })}
