@@ -95,7 +95,7 @@ function reviewPriority(stats: QuestionStats) {
   return stats.outstanding * 2 + Number(stats.slow);
 }
 
-export function fretboardKnowledge(entries: readonly PracticeEntry[]): ReadonlyMap<string, PositionKnowledge> {
+export function fretboardKnowledge(entries: readonly PracticeEntry[], learned: Iterable<string> = []): ReadonlyMap<string, PositionKnowledge> {
   const positions = new Map<string, QuestionStats>();
   for (const { details, exercise, finishedAt } of chronological(entries)) {
     if (!details || exercise === 'find-all') continue;
@@ -107,12 +107,16 @@ export function fretboardKnowledge(entries: readonly PracticeEntry[]): ReadonlyM
       positions.set(key, recordAnswer(positions.get(key), exercise, answer, finishedAt));
     }
   }
-  return new Map([...positions].map(([key, stats]) => [key, {
+  const knowledge = new Map<string, PositionKnowledge>([...positions].map(([key, stats]) => [key, {
     status: reviewPriority(stats) > 0 ? 'review' : 'known',
     correct: stats.correct,
     incorrect: stats.incorrect,
     averageMs: stats.timed > 0 ? stats.totalMs / stats.timed : undefined,
   }]));
+  for (const key of learned) {
+    knowledge.set(key, { correct: 0, incorrect: 0, ...knowledge.get(key), status: 'known' });
+  }
+  return knowledge;
 }
 
 export function weakPractice(entries: readonly PracticeEntry[], settings: Settings): WeakPractice | undefined {

@@ -74,6 +74,9 @@ test('fretboard knowledge uses exact positions, records retries, and averages cl
   ] }, 'letters', new Date(30000));
   const knowledge = fretboardKnowledge([ambiguous, touch, names]);
   assert.deepEqual([...knowledge], [[positionKey(higherE), { status: 'review', correct: 3, incorrect: 2, averageMs: 4000 }]]);
+  const marked = fretboardKnowledge([ambiguous, touch, names], [positionKey(higherE), positionKey(openE)]);
+  assert.deepEqual(marked.get(positionKey(higherE)), { status: 'known', correct: 3, incorrect: 2, averageMs: 4000 });
+  assert.deepEqual(marked.get(positionKey(openE)), { status: 'known', correct: 0, incorrect: 0 });
   const clean = practiceResult({ ...createSession('name', [higherE], false), answers: [{ correct: true, elapsedMs: 2000 }] },
     'letters', new Date(40000));
   assert.equal(fretboardKnowledge([clean, ambiguous, touch, names]).get(positionKey(higherE))?.status, 'known');

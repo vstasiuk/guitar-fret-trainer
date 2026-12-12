@@ -11,7 +11,7 @@ import { version } from '../package.json';
 import { openReviewPage, recordFinishedExercise } from './storeReview';
 import { fretboardKnowledge, practiceDay, practiceResult, practiceStreak, practiceWeek, weakPractice } from './practiceHistory';
 import type { PracticeEntry, WeakPractice } from './practiceHistory';
-import { loadPractice, savePractice } from './practiceStorage';
+import { loadLearnedPositions, loadPractice, savePractice, setLearnedPosition } from './practiceStorage';
 import { useStoreUpdates } from './useStoreUpdates';
 import { Fretboard, knowledgeSymbols } from './Fretboard';
 import { radius, space, type } from './design';
@@ -69,16 +69,18 @@ const notationChoices = ['sharp', 'flat', 'both'] as const;
 
 type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome' | 'chords' | 'guitar-setup' | 'guitar-tuning';
 
-function Button({ children, onPress, secondary, disabled }: {
+function Button({ children, onPress, secondary, disabled, selected }: {
   children: ReactNode;
   onPress: () => void;
   secondary?: boolean;
   disabled?: boolean;
+  selected?: boolean;
 }) {
   const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={selected === undefined ? undefined : { selected, disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -217,7 +219,13 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
   </>;
 }
 
-function FretboardMap({ settings, wide }: { settings: Settings; wide: boolean }) {
+function FretboardMap({ settings, wide, learned, learnedSaving, onMarkLearned }: {
+  settings: Settings;
+  wide: boolean;
+  learned?: ReadonlySet<string>;
+  learnedSaving: boolean;
+  onMarkLearned: (position: Position) => void;
+}) {
   const styles = useStyles();
   const [position, setPosition] = useState<Position>();
   const text = translations[settings.language];
@@ -230,6 +238,7 @@ function FretboardMap({ settings, wide }: { settings: Settings; wide: boolean })
   const placement = position && settings.noteDisplay === 'staff'
     ? staffPlacement(position.pitch, spelling)
     : undefined;
+  const marked = !!(position && learned?.has(positionKey(position)));
 
   return (
     <>
@@ -243,6 +252,8 @@ function FretboardMap({ settings, wide }: { settings: Settings; wide: boolean })
         </View>
       )}
       </View>
+      {position && <Button secondary={!marked} selected={marked} disabled={!learned || learnedSaving}
+        onPress={() => onMarkLearned(position)}>{text.markLearned}</Button>}
       {!wide && <Text style={styles.muted}>{text.mapHint}</Text>}
     </>
   );
@@ -333,15 +344,16 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, boardHeight }: {
   </>;
 }
 
-function PracticeKnowledgeMap({ settings, entries, onPractice }: {
+function PracticeKnowledgeMap({ settings, entries, learned, onPractice }: {
   settings: Settings;
   entries: readonly PracticeEntry[];
+  learned?: ReadonlySet<string>;
   onPractice: (position: Position) => void;
 }) {
   const styles = useStyles();
   const text = translations[settings.language];
   const [selected, setSelected] = useState<Position>();
-  const knowledge = useMemo(() => fretboardKnowledge(entries), [entries]);
+  const knowledge = useMemo(() => fretboardKnowledge(entries, learned), [entries, learned]);
   const result = selected ? knowledge.get(positionKey(selected)) : undefined;
   const seconds = result?.averageMs === undefined ? undefined : new Intl.NumberFormat(settings.language, {
     maximumFractionDigits: 1,
@@ -362,9 +374,10 @@ function PracticeKnowledgeMap({ settings, entries, onPractice }: {
   </>;
 }
 
-function PracticeHistory({ settings, ready, onReview, onPracticePosition }: {
+function PracticeHistory({ settings, ready, learned, onReview, onPracticePosition }: {
   settings: Settings;
   ready: boolean;
+  learned?: ReadonlySet<string>;
   onReview: (review: WeakPractice) => void;
   onPracticePosition: (position: Position) => void;
 }) {
@@ -423,7 +436,7 @@ function PracticeHistory({ settings, ready, onReview, onPracticePosition }: {
       </View>
       {review && <Button onPress={() => onReview(review)}>{text.reviewWeakSpots}</Button>}
       {ready && <CollapsibleSettingsGroup title={text.knowledgeMap} icon="▦" initiallyExpanded={false}>
-        <PracticeKnowledgeMap settings={settings} entries={entries} onPractice={onPracticePosition} />
+        <PracticeKnowledgeMap settings={settings} entries={entries} learned={learned} onPractice={onPracticePosition} />
       </CollapsibleSettingsGroup>}
       {!entries.length && <Text style={styles.lessonText}>{text.historyEmpty}</Text>}
       <Text style={styles.heading}>{text.finishedCount(entries.length)}</Text>
@@ -505,6 +518,14 @@ function Trainer() {
   const [practiceRevision, setPracticeRevision] = useState(0);
   const reminders = usePracticeReminders(settings.language, ready, practiceRevision, () => setPage('home'));
   const [storageError, setStorageError] = useState(false);
+  const [learned, setLearned] = useState<ReadonlySet<string>>();
+  const [learnedSaving, setLearnedSaving] = useState(false);
+  useEffect(() => {
+    let active = true;
+    loadLearnedPositions().then(positions => { if (active) setLearned(positions); })
+      .catch(() => { if (active) setStorageError(true); });
+    return () => { active = false; };
+  }, []);
   const [session, setSession] = useState<Session | null>(null);
   const guitarPractice = useGuitarPractice(page === 'quiz' && !!session?.guitar, () => guitarAudio?.stop(), pitch => {
     if (page !== 'quiz' || !session?.guitar) return;
@@ -601,6 +622,20 @@ function Trainer() {
     setSession(createSession(exercise, questions, true));
     setGuitarSetupSource('history');
     setPage('guitar-setup');
+  }
+
+  function toggleLearned(position: Position) {
+    if (!learned || learnedSaving) return;
+    const key = positionKey(position);
+    const marked = !learned.has(key);
+    setLearnedSaving(true);
+    void setLearnedPosition(key, marked).then(() => {
+      const next = new Set(learned);
+      if (marked) next.add(key);
+      else next.delete(key);
+      setLearned(next);
+    }).catch(() => Alert.alert(text.markLearned, text.storageError))
+      .finally(() => setLearnedSaving(false));
   }
 
   function changeAnswerMethod(guitar: boolean) {
@@ -958,7 +993,7 @@ function Trainer() {
             </>}
             {(page === 'tuner' || page === 'guitar-tuning') && <TunerScreen language={settings.language} />}
             {page === 'guitar-tuning' && <Button onPress={beginGuitarPractice}>{guitarStartLabel}</Button>}
-            {page === 'history' && <PracticeHistory settings={settings} ready={ready} onReview={startWeakPractice}
+            {page === 'history' && <PracticeHistory settings={settings} ready={ready} learned={learned} onReview={startWeakPractice}
               onPracticePosition={position => start('name', [position])} />}
             {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
               boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
@@ -968,7 +1003,8 @@ function Trainer() {
                 theoryTopicWrites.current = theoryTopicWrites.current.then(() => AsyncStorage.setItem('theory-topic.v1', topic)).catch(() => undefined);
                 pageScroll.current?.scrollTo({ y: 0, animated: false });
               }} />}
-            {page === 'map' && <FretboardMap settings={settings} wide={wide} />}
+            {page === 'map' && <FretboardMap settings={settings} wide={wide} learned={learned} learnedSaving={learnedSaving}
+              onMarkLearned={toggleLearned} />}
             {page === 'result' && renderSession()}
           </View>
         </ScrollView>
