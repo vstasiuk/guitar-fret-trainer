@@ -692,7 +692,9 @@ function Trainer() {
       ]} value={guitar ? 'guitar' : 'touch'} onChange={value => changeAnswerMethod(value === 'guitar')} />
     );
     const findStaff = findStaffTarget && (
-      <StaffNote placement={findStaffTarget} label={guitar ? guitarLabel : findStaffTarget.label} />
+      <View style={styles.findStaff}>
+        <StaffNote placement={findStaffTarget} label={guitar ? guitarLabel : findStaffTarget.label} />
+      </View>
     );
     const guitarStatus = guitar && !feedback && <>
       <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
@@ -750,16 +752,14 @@ function Trainer() {
             </View>
             {!wide && answerMethod}
             {!wide && <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>}
-            {!wide && findStaff && <View style={styles.findStaff}>{findStaff}</View>}
+            {!wide && findStaff}
             {(!guitar || session.hintOpen || !!feedback) && orientationHint}{orientationError}
             {!wide && guitarStatus}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             <View style={wide ? styles.wideBoardRow : undefined}>
               {wideFind && <View style={styles.wideFindControls}>
-                <View style={styles.wideFindControlRow}>
-                  <View style={styles.wideFindMethod}>{answerMethod}</View>
-                  {findStaff}
-                </View>
+                {answerMethod}
+                {findStaff}
                 {guitarStatus}
                 {questionActions}
               </View>}
@@ -963,8 +963,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
   wideContent: { flex: 1, maxWidth: '100%', gap: 4 },
   wideFindControls: { width: '38%', maxWidth: 230, justifyContent: 'center', gap: 4 },
-  wideFindControlRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  wideFindMethod: { flex: 1, minWidth: 0 },
   wideFindActionRow: { flexWrap: 'wrap' },
   widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
   wideBoardRow: { flex: 1, minHeight: 208, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
