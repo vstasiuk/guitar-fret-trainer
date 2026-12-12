@@ -9,7 +9,7 @@ test('landscape fills available width and height with all 13 fret positions', ()
 });
 
 test('narrow boards retain usable cells and allow horizontal scroll', () => {
-  assert.deepEqual(fretboardLayout(320, 160, 13), { columnWidth: 44, rowHeight: 28 });
+  assert.deepEqual(fretboardLayout(320, 160, 13), { columnWidth: 44, openWidth: 44, rowHeight: 28 });
 });
 
 test('suggest landscape when more than five frets are shown, excluding open strings', () => {
@@ -20,10 +20,22 @@ test('suggest landscape when more than five frets are shown, excluding open stri
   assert.equal(shouldSuggestLandscape(0, 12), true);
 });
 
-test('portrait fret cells fill available width rather than leaving a blank edge', async () => {
-  const { fretColumnWidth } = await import('../src/fretboardLayout.ts');
-  assert.equal(fretColumnWidth(350, 5), 306 / 5);
-  assert.equal(fretColumnWidth(320, 13), 44);
+test('fret cells fill available width rather than leaving a blank edge', () => {
+  assert.equal(fretboardLayout(350, 160, 5).columnWidth, 306 / 5);
+  assert.equal(fretboardLayout(320, 160, 13).columnWidth, 44);
+});
+
+test('the open-string column uses less width when space permits', () => {
+  const roomy = fretboardLayout(554, 280, 6, true);
+  assert.equal(roomy.columnWidth, 90);
+  assert.equal(roomy.openWidth, 60);
+  const compact = fretboardLayout(350, 160, 6, true);
+  assert.equal(compact.openWidth, 44);
+  assert.equal(compact.openWidth + 5 * compact.columnWidth, 306);
+  const narrow = fretboardLayout(300, 160, 6, true);
+  assert.equal(narrow.openWidth, 44);
+  assert.equal(narrow.columnWidth, 44);
+  assert.equal(fretboardLayout(350, 160, 1, true).openWidth, 306);
 });
 
 test('seven note buttons use a compact row on standard phones and wrap at large text sizes', async () => {

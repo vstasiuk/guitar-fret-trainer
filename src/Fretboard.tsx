@@ -5,12 +5,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, samePosition, strings } from './music';
 import type { Position, Settings } from './music';
-import { fretboardLayout, fretColumnWidth } from './fretboardLayout';
+import { fretboardLayout, fretLabelWidth } from './fretboardLayout';
 import { radius } from './design';
 import { themedStyles } from './theme';
 import { translations } from './translations';
 
-const cellWidth = 48;
 const markers = [3, 5, 7, 9, 12];
 
 type Props = {
@@ -32,20 +31,20 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
   const last = map ? 12 : settings.last;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const count = last - first + 1;
-  const dimensions = wide ? fretboardLayout(size.width, size.height, count)
-    : { columnWidth: size.width ? fretColumnWidth(size.width, count) : cellWidth, rowHeight: 44 };
-  const columnWidth = size.width ? fretColumnWidth(size.width, count) : dimensions.columnWidth;
-  const canScroll = size.width === 0 || columnWidth * count > size.width - 44 + 0.5;
-  const rowSize = { height: dimensions.rowHeight };
+  const { columnWidth, openWidth, rowHeight } = fretboardLayout(size.width, size.height, count, first === 0);
+  const widthDifference = columnWidth - openWidth;
+  const canScroll = columnWidth * count - widthDifference > size.width - fretLabelWidth + 0.5;
+  const rowSize = { height: wide ? rowHeight : 44 };
   const compactIndex = wide ? { height: 22, lineHeight: 22 } : undefined;
   const compactFooter = wide ? { height: 18 } : undefined;
   const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
   const text = translations[settings.language];
 
   useEffect(() => {
-    const offset = target ? Math.max(0, target.fret - first - 2) * columnWidth : 0;
+    const leadingColumns = target ? Math.max(0, target.fret - first - 2) : 0;
+    const offset = leadingColumns > 0 ? leadingColumns * columnWidth - widthDifference : 0;
     scroll.current?.scrollTo({ x: offset, animated: false });
-  }, [first, target, columnWidth]);
+  }, [first, target, columnWidth, widthDifference]);
 
   return (
     <View style={[styles.board, wide && { flex: 1 }]} onLayout={({ nativeEvent: { layout } }) => setSize(old => old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height })}>
@@ -61,7 +60,7 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
       </View>
       <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator={canScroll} scrollEnabled={canScroll} persistentScrollbar={canScroll}>
         {frets.slice(first, last + 1).map((fret) => (
-          <View key={fret} style={[styles.column, { width: columnWidth }]}>
+          <View key={fret} style={{ width: fret === 0 ? openWidth : columnWidth }}>
             <Text style={[styles.index, compactIndex]}>{fret}</Text>
             {strings.map((string) => {
               const position = positionAt(string.number, fret);
@@ -141,8 +140,7 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
 
 const useStyles = themedStyles(palette => StyleSheet.create({
   board: { flexDirection: 'row', backgroundColor: palette.surface, borderRadius: radius.lg, overflow: 'hidden' },
-  labels: { width: 44, backgroundColor: palette.tint },
-  column: { width: cellWidth },
+  labels: { width: fretLabelWidth, backgroundColor: palette.tint },
   index: { height: 33, color: palette.secondary, textAlign: 'center', textAlignVertical: 'center', lineHeight: 33, fontSize: 12 },
   label: { height: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5 },
   labelNumber: { color: palette.secondary, fontSize: 10 },
