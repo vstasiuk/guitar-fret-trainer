@@ -40,6 +40,7 @@ export type Settings = {
   mode: CourseMode;
   notation: Notation;
   noteDisplay: NoteDisplay;
+  guitarStaff: boolean;
   noteColors: boolean;
   noteSound: boolean;
   findMode: 'string' | 'all';
@@ -54,6 +55,7 @@ export const defaults: Settings = {
   mode: 'basic',
   notation: 'sharp',
   noteDisplay: 'letters',
+  guitarStaff: true,
   noteColors: false,
   noteSound: true,
   findMode: 'string',
@@ -70,6 +72,11 @@ export function noteLabel(note: number, notation: Notation) {
   if (notation === 'flat') return flat;
   if (notation === 'both' && sharp !== flat) return `${sharp} / ${flat}`;
   return sharp;
+}
+
+export function soundingNoteLabel(pitch: number, notation: Notation) {
+  const octave = Math.floor(pitch / 12) - 1;
+  return noteLabel(pitch % 12, notation).split(' / ').map(name => name + octave).join(' / ');
 }
 
 export function noteColor(note: number) {
@@ -169,6 +176,7 @@ export function readSettings(raw: string | null, fallbackLanguage = defaults.lan
     mode: value.mode === 'advanced' ? 'advanced' : 'basic',
     notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
     noteDisplay: value.noteDisplay === 'staff' ? 'staff' : defaults.noteDisplay,
+    guitarStaff: typeof value.guitarStaff === 'boolean' ? value.guitarStaff : defaults.guitarStaff,
     noteColors: value.noteColors === true,
     noteSound: typeof value.noteSound === 'boolean' ? value.noteSound : defaults.noteSound,
     findMode: value.findMode === 'all' ? 'all' : defaults.findMode,

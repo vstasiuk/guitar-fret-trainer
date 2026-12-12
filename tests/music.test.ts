@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import {
   availablePositions, chromaticNotes, defaults, makeQuestions, matchesFindPosition, naturalNotes, noteColor,
-  noteLabel, positionAt, preferredLanguage, readSettings, sameStringAndNote, selectNotePosition,
+  noteLabel, positionAt, preferredLanguage, readSettings, sameStringAndNote, selectNotePosition, soundingNoteLabel,
 } from '../src/music.ts';
 import { staffPlacement } from '../src/staff.ts';
 
@@ -158,4 +158,20 @@ test('note colors distinguish all seven natural notes and leave accidentals neut
   for (const note of chromaticNotes.filter((note) => !naturalNotes.includes(note))) {
     assert.equal(noteColor(note), undefined);
   }
+});
+
+test('guitar staff visibility defaults on and persists separately from the touch display', () => {
+  assert.equal(readSettings('{"noteDisplay":"letters"}').guitarStaff, true);
+  const settings = readSettings('{"noteDisplay":"staff","guitarStaff":false}');
+  assert.equal(settings.guitarStaff, false);
+  assert.equal(settings.noteDisplay, 'staff');
+  assert.deepEqual(readSettings(JSON.stringify(settings)), settings);
+  assert.equal(readSettings('{"guitarStaff":"false"}').guitarStaff, true);
+});
+
+test('guitar prompts label the sounding octave while notation uses guitar treble', () => {
+  const lowE = positionAt(6, 0);
+  assert.equal(soundingNoteLabel(lowE.pitch, 'sharp'), 'E2');
+  assert.equal(staffPlacement(lowE.pitch, 'sharp').label, 'E3');
+  assert.equal(soundingNoteLabel(positionAt(6, 2).pitch, 'both'), 'F♯2 / G♭2');
 });

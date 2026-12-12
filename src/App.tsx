@@ -27,7 +27,7 @@ import type { TheoryTopic } from './theory';
 import { StaffNote } from './StaffNote';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
-  naturalNotes, noteColor, noteLabel, preferredLanguage, readSettings, samePosition, selectNotePosition, strings,
+  naturalNotes, noteColor, noteLabel, preferredLanguage, readSettings, samePosition, selectNotePosition, soundingNoteLabel, strings,
 } from './music';
 import type { Exercise, Position, Settings } from './music';
 import { staffPlacement } from './staff';
@@ -655,14 +655,16 @@ function Trainer() {
     const compact = !wide && compactAnswers && !usingStaff && settings.mode === 'basic';
     const findingAll = exercise === 'find-all';
     const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
-    const staffTarget = usingStaff ? staffPlacement(target.pitch, spelling) : undefined;
+    const touchStaffTarget = usingStaff ? staffPlacement(target.pitch, spelling) : undefined;
+    const guitarStaffTarget = guitar && settings.guitarStaff
+      ? touchStaffTarget ?? staffPlacement(target.pitch, spelling)
+      : undefined;
     const expected = noteLabel(target.note, notation);
-    const octave = Math.floor(target.pitch / 12) - 1;
-    const guitarLabel = staffTarget?.label ?? expected.split(' / ').map(label => label + octave).join(' / ');
-    const touchLabel = staffTarget?.label ?? expected;
+    const guitarLabel = soundingNoteLabel(target.pitch, notation);
+    const touchLabel = touchStaffTarget?.label ?? expected;
     const answerLabel = feedback?.guitar ? guitarLabel : naming ? touchLabel : text.answerOnString(touchLabel, target.string);
     const shownNote = usingStaff ? undefined : expected;
-    const prompt = guitar ? (usingStaff ? guitarText.prompt : `${guitarText.prompt} · ${guitarLabel}`)
+    const prompt = guitar ? `${guitarText.prompt} · ${guitarLabel}`
       : findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
         : naming ? text.namePrompt : text.findPrompt(shownNote, target.string);
     const missed = !feedback && (session.retrying || search.mistake);
@@ -684,6 +686,19 @@ function Trainer() {
               {compactHomeButton}
               {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
               <Text style={[styles.muted, styles.questionCount, wide && { flex: 0 }]}>{text.question(index + 1, questions.length)}</Text>
+              {guitar && (
+                <Pressable accessibilityRole="switch" accessibilityLabel={text.staff}
+                  accessibilityState={{ checked: settings.guitarStaff }}
+                  onPress={() => updateSettings({ ...settings, guitarStaff: !settings.guitarStaff })}
+                  style={({ pressed }) => [styles.rotateButton, settings.guitarStaff && styles.staffToggleOn,
+                    pressed && styles.pressed]}>
+                  <View accessible={false} style={styles.staffToggleIcon}>
+                    <Text allowFontScaling={false} style={[styles.staffToggleNote,
+                      settings.guitarStaff && styles.staffToggleNoteOn]}>♪</Text>
+                    {!settings.guitarStaff && <View style={styles.staffToggleSlash} />}
+                  </View>
+                </Pressable>
+              )}
               {(!guitar || session.hintOpen || !!feedback || desiredLandscape) && orientationButton}
             </View>
             <View style={styles.track}>
@@ -696,6 +711,9 @@ function Trainer() {
               ]} value={guitar ? 'guitar' : 'touch'} onChange={value => changeAnswerMethod(value === 'guitar')} />
             </View>}
             {!wide && <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>}
+            {guitarStaffTarget && (
+              <View style={styles.guitarStaff}><StaffNote placement={guitarStaffTarget} label={guitarLabel} /></View>
+            )}
             {(!guitar || session.hintOpen || !!feedback) && orientationHint}{orientationError}
             {guitar && !feedback && <>
               <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
@@ -704,9 +722,9 @@ function Trainer() {
             </>}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             <View style={wide ? styles.wideBoardRow : undefined}>
-              {((staffTarget && !naming) || findingAll) && (
+              {(!guitar && ((touchStaffTarget && !naming) || findingAll)) && (
                 <View style={[styles.noteRow, wide && styles.wideMapNote]}>
-                  {staffTarget && !naming && <StaffNote placement={staffTarget} label={staffTarget.label} />}
+                  {touchStaffTarget && !naming && <StaffNote placement={touchStaffTarget} label={touchStaffTarget.label} />}
                   {findingAll && (
                     <Text accessibilityLiveRegion="polite" style={feedback ? styles.feedback : styles.muted}>
                       {feedback && '✓ '}{text.found(search.found.length, playablePositions.filter((position) =>
@@ -727,7 +745,7 @@ function Trainer() {
                   onSelect={!guitar && !naming && !feedback ? (position) => answer(position, position.pitch) : undefined}
                 />
               </>}
-              {feedback && staffTarget && naming && <StaffNote placement={staffTarget} />}
+              {feedback && touchStaffTarget && naming && <StaffNote placement={touchStaffTarget} />}
             </View>
             {naming && !feedback && (
               <AnswerChoices wide={wide} compact={compact}>
@@ -896,6 +914,13 @@ export default function App() {
 
 const useStyles = themedStyles(palette => StyleSheet.create({
   rotateButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: palette.tint },
+  staffToggleOn: { backgroundColor: palette.accent },
+  staffToggleIcon: { width: 28, height: 28, justifyContent: 'center', alignItems: 'center' },
+  staffToggleNote: { color: palette.accent, fontSize: 23, lineHeight: 26, fontWeight: '700', includeFontPadding: false },
+  staffToggleNoteOn: { color: palette.onAccent },
+  staffToggleSlash: { position: 'absolute', alignSelf: 'center', width: 24, height: 2, borderRadius: 1,
+    backgroundColor: palette.accent, transform: [{ rotate: '-45deg' }] },
+  guitarStaff: { alignSelf: 'center' },
   rotateGlyph: { width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
   phoneOutline: { width: 22, height: 13, borderWidth: 1.8, borderColor: palette.accent, borderRadius: 3 },
   portraitOutline: { width: 13, height: 22 },
