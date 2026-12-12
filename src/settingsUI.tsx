@@ -49,12 +49,21 @@ export function SettingsRow({ label, icon, value, onPress, disabled, expanded }:
   const body = <><SettingsIcon symbol={icon} /><View style={{ flex: 1, gap: 3 }}><Text style={ui.label}>{label}</Text>{value !== undefined && <Text style={ui.muted}>{value}</Text>}</View>{onPress && <SettingsChevron expanded={expanded} />}</>;
   return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={value ? label + ', ' + value : label} accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress} style={({ pressed }) => [ui.row, (pressed || disabled) && { opacity: 0.6 }]}>{body}</Pressable> : <View style={ui.row}>{body}</View>;
 }
-export function SettingsSegments<T extends string>({ options, value, onChange }: { options: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+export function SettingsSegments<T extends string>({ options, value, onChange, vertical }: {
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  vertical?: boolean;
+}) {
   const ui = useSettingsStyles();
   const { palette } = useTheme();
-  return <View style={ui.segments}>{options.map(option => {
+  return <View style={[ui.segments, vertical && ui.verticalSegments]}>{options.map(option => {
     const selected = option.value === value;
-    return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => onChange(option.value)} style={({ pressed }) => [ui.segment, selected && ui.segmentSelected, pressed && { opacity: .75 }]}><Text style={[ui.segmentText, selected && { color: palette.onAccent }]}>{option.label}</Text></Pressable>;
+    return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+      onPress={() => onChange(option.value)} style={({ pressed }) => [ui.segment, vertical && ui.verticalSegment,
+        selected && ui.segmentSelected, pressed && { opacity: .75 }]}>
+      <Text style={[ui.segmentText, selected && { color: palette.onAccent }]}>{option.label}</Text>
+    </Pressable>;
   })}</View>;
 }
 export const useSettingsStyles = themedStyles(palette => StyleSheet.create({
@@ -70,7 +79,9 @@ export const useSettingsStyles = themedStyles(palette => StyleSheet.create({
   chevronStroke: { width: 9, height: 9, borderRightWidth: 1.8, borderBottomWidth: 1.8, borderColor: palette.secondary },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: palette.border },
   segments: { backgroundColor: palette.tint, borderRadius: 12, padding: 4, gap: 4, flexDirection: 'row', flexWrap: 'wrap' },
+  verticalSegments: { flexDirection: 'column', flexWrap: 'nowrap' },
   segment: { flexGrow: 1, flexBasis: 90, minHeight: 44, paddingVertical: 8, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 9 },
+  verticalSegment: { flexGrow: 0, flexBasis: 'auto' },
   segmentSelected: { backgroundColor: palette.accent },
   segmentText: { color: palette.ink, fontSize: 14, fontWeight: '600', textAlign: 'center' },
 }));

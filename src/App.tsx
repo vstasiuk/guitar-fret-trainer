@@ -686,7 +686,7 @@ function Trainer() {
     }
 
     const answerMethod = findingOnString && (
-      <SettingsSegments options={[
+      <SettingsSegments vertical={wideFind} options={[
         { value: 'touch', label: guitarText.touch },
         { value: 'guitar', label: guitarText.guitar },
       ]} value={guitar ? 'guitar' : 'touch'} onChange={value => changeAnswerMethod(value === 'guitar')} />
