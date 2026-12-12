@@ -1,8 +1,9 @@
+import { themedStyles, useTheme } from './theme';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Pressable, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, AppState, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import type { Settings } from './music';
 import { getReminderDiagnostics, getTestReminderState, openReminderSystemSettings, type ReminderDiagnostics } from './nativeReminders';
-import { SettingsChevron, SettingsDivider, SettingsIcon, SettingsRow, settingsColors, ui } from './settingsUI';
+import { SettingsChevron, SettingsDivider, SettingsIcon, SettingsRow, ThemedSwitch, useSettingsStyles } from './settingsUI';
 import { reminderDayGap, reminderDayLayout } from './reminderDayLayout';
 import { editReminderTime, parseReminderTime } from './reminderTime';
 import { reminderRecoveryAction } from './reminderStatus';
@@ -13,12 +14,17 @@ type Props = { language: Settings['language']; reminders: PracticeReminders };
 const formatTime = (hour: number, minute: number) => [hour, minute].map(n => String(n).padStart(2, '0')).join(':');
 
 function Action({ label, onPress, disabled, primary }: { label: string; onPress: () => void; disabled?: boolean; primary?: boolean }) {
+  const styles = useStyles();
+  const { palette } = useTheme();
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.action, primary && styles.primary, (disabled || pressed) && { opacity: 0.5 }]}>
-    <Text style={[styles.label, primary && { color: "#fff", textAlign: "center" }]}>{label}</Text>
+    <Text style={[styles.label, primary && { color: palette.onAccent, textAlign: "center" }]}>{label}</Text>
   </Pressable>;
 }
 
 export function ReminderSettings({ language, reminders: r }: Props) {
+  const styles = useStyles();
+  const ui = useSettingsStyles();
+  const { mode, palette } = useTheme();
   const t = reminderText[language];
   const [expanded, setExpanded] = useState(false);
   const [daysWidth, setDaysWidth] = useState(0);
@@ -35,7 +41,6 @@ export function ReminderSettings({ language, reminders: r }: Props) {
   const systemSettings = () => void openReminderSystemSettings(language).catch(() => Alert.alert(t.title, t.scheduleError)).finally(r.refreshDiagnostics);
   const recovery = r.supported && r.preferences.enabled ? reminderRecoveryAction(r.status, r.diagnostics) : undefined;
   const warning = Boolean(recovery);
-  const switchColors = { trackColor: { false: '#C5C9BE', true: settingsColors.accent }, thumbColor: '#FFFFFF', ios_backgroundColor: '#C5C9BE' };
   const parsedTime = parseReminderTime(time);
   function save() {
     if (draft.enabled && !parsedTime) {
@@ -61,9 +66,9 @@ export function ReminderSettings({ language, reminders: r }: Props) {
       </View>}
       {expanded && <>
         <SettingsDivider />
-        <View style={styles.row}><Text style={styles.label}>{t.enabled}</Text><Switch {...switchColors} accessibilityLabel={t.enabled} value={draft.enabled} disabled={!r.loaded || r.busy} onValueChange={enabled => setDraft({ ...draft, enabled })} /></View>
+        <View style={styles.row}><Text style={styles.label}>{t.enabled}</Text><ThemedSwitch accessibilityLabel={t.enabled} value={draft.enabled} disabled={!r.loaded || r.busy} onValueChange={enabled => setDraft({ ...draft, enabled })} /></View>
         {draft.enabled && <>
-          <View style={styles.row}><Text style={styles.label}>{t.time}</Text><TextInput accessibilityLabel={t.time} style={styles.input} value={time} onChangeText={value => setTime(previous => editReminderTime(previous, value))} placeholder="19:00" selectTextOnFocus autoCorrect={false} autoCapitalize="none" /></View>
+          <View style={styles.row}><Text style={styles.label}>{t.time}</Text><TextInput accessibilityLabel={t.time} style={styles.input} value={time} onChangeText={value => setTime(previous => editReminderTime(previous, value))} placeholder="19:00" placeholderTextColor={palette.secondary} keyboardAppearance={mode} selectTextOnFocus autoCorrect={false} autoCapitalize="none" /></View>
           <View style={styles.dayGroups} onLayout={({ nativeEvent }) => setDaysWidth(nativeEvent.layout.width)}>
             {dayLayout.rows.map(days => (
               <View key={days[0]} style={[styles.days, days.length === 2 && styles.weekend]}>
@@ -75,13 +80,13 @@ export function ReminderSettings({ language, reminders: r }: Props) {
                       if (selected && draft.days.length === 1) return;
                       setDraft({ ...draft, days: selected ? draft.days.filter(d => d !== day) : [...draft.days, day] });
                     }}>
-                    <Text style={[styles.dayLabel, selected && { color: '#fff' }]}>{t.days[day]}</Text>
+                    <Text style={[styles.dayLabel, selected && { color: palette.onAccent }]}>{t.days[day]}</Text>
                   </Pressable>;
                 })}
               </View>
             ))}
           </View>
-          <View style={styles.row}><Text style={styles.label}>{t.skip}</Text><Switch {...switchColors} accessibilityLabel={t.skip} value={draft.skipActiveDay} onValueChange={skipActiveDay => setDraft({ ...draft, skipActiveDay })} /></View>
+          <View style={styles.row}><Text style={styles.label}>{t.skip}</Text><ThemedSwitch accessibilityLabel={t.skip} value={draft.skipActiveDay} onValueChange={skipActiveDay => setDraft({ ...draft, skipActiveDay })} /></View>
         </>}
         <SettingsDivider />
         <View style={styles.row}>
@@ -90,7 +95,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
             <Text style={ui.label}>{t.streakSetting}</Text>
             <Text style={ui.muted}>{t.streakHint}</Text>
           </View>
-          <Switch {...switchColors} accessibilityLabel={t.streakSetting} value={draft.streakEnabled} disabled={!r.loaded || r.busy}
+          <ThemedSwitch accessibilityLabel={t.streakSetting} value={draft.streakEnabled} disabled={!r.loaded || r.busy}
             onValueChange={streakEnabled => setDraft({ ...draft, streakEnabled })} />
         </View>
         {!r.preferences.enabled && r.preferences.streakEnabled && r.supported && r.diagnostics &&
@@ -105,7 +110,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
         <Text style={styles.heading}>{t.developer}</Text><SettingsChevron expanded={devExpanded} />
       </Pressable>
       {devExpanded && <>
-        <View style={styles.row}><Text style={styles.label}>{t.developerEnabled}</Text><Switch {...switchColors} accessibilityLabel={t.developer} value={r.developer} onValueChange={r.changeDeveloper} /></View>
+        <View style={styles.row}><Text style={styles.label}>{t.developerEnabled}</Text><ThemedSwitch accessibilityLabel={t.developer} value={r.developer} onValueChange={r.changeDeveloper} /></View>
         <DeveloperReminderDiagnostics language={language} reminders={r} />
       </>}
     </View>}
@@ -113,6 +118,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
 }
 
 function DeveloperReminderDiagnostics({ language, reminders: r }: Props) {
+  const styles = useStyles();
   const t = reminderText[language];
   const [diagnostics, setDiagnostics] = useState<ReminderDiagnostics>();
   const [diagnosticError, setDiagnosticError] = useState<string>();
@@ -195,6 +201,7 @@ function DeveloperReminderDiagnostics({ language, reminders: r }: Props) {
 }
 
 export function ReminderInvitation({ language, reminders: r }: Props) {
+  const styles = useStyles();
   if (!r.supported || !r.loaded || (!r.preferences.enabled && !r.preferences.streakEnabled) || r.preferences.offered || !r.diagnostics || r.diagnostics.allowed) return null;
   const t = reminderText[language];
   return <View style={styles.card}>
@@ -204,22 +211,22 @@ export function ReminderInvitation({ language, reminders: r }: Props) {
   </View>;
 }
 
-const styles = StyleSheet.create({
-  card: { padding: 10, gap: 7, borderRadius: 18, borderWidth: 1, borderColor: settingsColors.border, backgroundColor: settingsColors.surface },
+const useStyles = themedStyles(palette => StyleSheet.create({
+  card: { padding: 10, gap: 7, borderRadius: 18, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44 },
-  heading: { fontSize: 18, fontWeight: '800', color: '#263F33', flexShrink: 1 },
-  label: { color: '#254334', fontWeight: '700', fontSize: 16, flexShrink: 1 },
-  muted: { color: '#505F53', fontSize: 14 },
-  warningPanel: { padding: 12, borderRadius: 12, gap: 10, backgroundColor: "#F3E9D7" },
-  primary: { backgroundColor: settingsColors.accent },
-  warning: { color: '#88511D', fontSize: 14 },
-  input: { minWidth: 90, borderWidth: 1, borderColor: '#CBD4C3', borderRadius: 10, padding: 10, color: '#263F33', fontSize: 18, textAlign: 'center' },
-  action: { minHeight: 44, justifyContent: 'center', alignItems: 'center', padding: 10, backgroundColor: '#E5E9DA', borderRadius: 12 },
+  heading: { fontSize: 18, fontWeight: '800', color: palette.ink, flexShrink: 1 },
+  label: { color: palette.ink, fontWeight: '700', fontSize: 16, flexShrink: 1 },
+  muted: { color: palette.secondary, fontSize: 14 },
+  warningPanel: { padding: 12, borderRadius: 12, gap: 10, backgroundColor: palette.warningSurface },
+  primary: { backgroundColor: palette.accent },
+  warning: { color: palette.warning, fontSize: 14 },
+  input: { minWidth: 90, borderWidth: 1, borderColor: palette.border, borderRadius: 10, padding: 10, color: palette.ink, fontSize: 18, textAlign: 'center' },
+  action: { minHeight: 44, justifyContent: 'center', alignItems: 'center', padding: 10, backgroundColor: palette.tint, borderRadius: 12 },
   dayGroups: { gap: reminderDayGap },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: reminderDayGap },
   weekend: { flexWrap: 'nowrap' },
   weekendDay: { flexShrink: 1 },
-  day: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#CBD4C3', borderRadius: 10, paddingHorizontal: 2 },
-  dayLabel: { fontSize: 14, fontWeight: '600', color: settingsColors.ink, textAlign: 'center' },
-  selected: { backgroundColor: '#305D48', borderColor: '#305D48' },
-});
+  day: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 10, paddingHorizontal: 2 },
+  dayLabel: { fontSize: 14, fontWeight: '600', color: palette.ink, textAlign: 'center' },
+  selected: { backgroundColor: palette.accent, borderColor: palette.accent },
+}));

@@ -20,6 +20,7 @@
       "playStoreUrl": "https://play.google.com/store/apps/details?id=app.frettrainer.guitar"
     },
     "ios": {
+      "userInterfaceStyle": "automatic",
       "bundleIdentifier": "app.frettrainer.guitar",
       "buildNumber": "14",
       "supportsTablet": true,

@@ -8,8 +8,9 @@ import {ChordDiagram} from './ChordDiagram';
 import {chordTranslations} from './chordTranslations';
 import {noteLabel} from './music';
 import type {Settings} from './music';
-import {palette,radius,space,type} from './design';
-import { SettingsChevron, SettingsDivider, ui } from './settingsUI';
+import { radius,space,type } from './design';
+import { themedStyles, useTheme } from './theme';
+import { SettingsChevron, SettingsDivider, useSettingsStyles } from './settingsUI';
 import { popularChordLayout } from './practiceSettingsLayout';
 const audio=requireOptionalNativeModule<{playChord?:(pitches:number[],arpeggio:boolean)=>Promise<void>;stop:()=>Promise<void>}>('GuitarAudio');
 const key='chords.history.v1';
@@ -17,9 +18,13 @@ type History={favorites:string[];recent:string[];popularExpanded?:boolean};
 type Filter='any'|'easy'|'open'|'barre'|'noBarre';
 const valid=(v:unknown):string[]=>Array.isArray(v)?[...new Set(v.filter((id):id is string=>typeof id==='string'&&getCatalog().some(c=>c.id===id)))]:[];
 function Chip({label,selected,onPress,width}:{label:string;selected?:boolean;onPress:()=>void;width?:number}) {
+ const styles = useStyles();
  return <Pressable accessibilityRole="button" accessibilityState={{selected:!!selected}} onPress={onPress} style={[styles.chip,width !== undefined && [styles.gridChip, {width}],selected&&styles.selected]}><Text style={[styles.chipText,selected&&styles.selectedText]}>{label}</Text></Pressable>;
 }
 export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetails:(offset:number)=>void}) {
+ const styles = useStyles();
+ const ui = useSettingsStyles();
+ const { mode, palette } = useTheme();
  const t=chordTranslations[settings.language],flat=settings.notation==='flat';
  const [query,setQuery]=useState(''),[id,setId]=useState('Am'),[index,setIndex]=useState(0),[filter,setFilter]=useState<Filter>('any');
  const [popularWidth, setPopularWidth] = useState(0);
@@ -67,7 +72,7 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
    <View style={styles.group}>{ids.map(c => <Chip key={c} label={name(c)} selected={id===c} onPress={() => onChoose(c)} />)}</View>
  );
  return <View style={styles.screen} onLayout={e=>{anchor.current.screen=e.nativeEvent.layout.y;}}>
-   <TextInput accessibilityLabel={t.search} placeholder={t.search} placeholderTextColor={palette.secondary} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+   <TextInput accessibilityLabel={t.search} placeholder={t.search} placeholderTextColor={palette.secondary} keyboardAppearance={mode} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} style={styles.input} />
    {query.trim()?<View style={styles.group}>{results.length?results.map(c=><Chip key={c.id} label={name(c.id)} onPress={()=>choose(c.id)}/>):<Text style={styles.secondary}>{t.empty}</Text>}</View>:<>
      <View style={ui.card}>
        <Pressable accessibilityRole="button" accessibilityState={{ expanded, disabled: !ready }} disabled={!ready}
@@ -132,11 +137,11 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
    {error&&<Text style={styles.secondary}>{t.storage}</Text>}
  </View>;
 }
-const styles=StyleSheet.create({
+const useStyles = themedStyles(palette => StyleSheet.create({
  screen:{gap:space.md},card:{backgroundColor:palette.surface,borderRadius:radius.lg,padding:space.md,gap:space.md,borderWidth:StyleSheet.hairlineWidth,borderColor:palette.border},
  input:{backgroundColor:palette.surface,borderRadius:radius.md,borderColor:palette.border,borderWidth:1,minHeight:48,paddingHorizontal:space.md,color:palette.ink,fontSize:17},
  filterValue:{...type.caption,color:palette.secondary,flexShrink:1,textAlign:'right'},
  headingRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:44,gap:space.sm},heading:{...type.heading,color:palette.ink,flexShrink:1},title:{...type.title,color:palette.ink},secondary:{...type.caption,color:palette.secondary},
  gridChip:{paddingHorizontal:space.xs},popularGrid:{gap:space.sm},popularRow:{flexDirection:'row',justifyContent:'center',gap:space.sm},
  group:{flexDirection:'row',flexWrap:'wrap',gap:space.sm},chip:{minHeight:44,minWidth:44,paddingHorizontal:space.md,paddingVertical:space.sm,borderRadius:radius.sm,backgroundColor:palette.tint,justifyContent:'center',alignItems:'center'},selected:{backgroundColor:palette.accent},chipText:{...type.body,color:palette.ink},selectedText:{color:palette.onAccent},disabled:{opacity:.35},
-});
+}));

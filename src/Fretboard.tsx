@@ -6,7 +6,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, samePosition, strings } from './music';
 import type { Position, Settings } from './music';
 import { fretboardLayout, fretColumnWidth } from './fretboardLayout';
-import { palette, radius } from './design';
+import { radius } from './design';
+import { themedStyles } from './theme';
 import { translations } from './translations';
 
 const cellWidth = 48;
@@ -25,6 +26,7 @@ type Props = {
 };
 
 export function Fretboard({ settings, map, wide, example, target, tapped, solution, found, onSelect }: Props) {
+  const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
   const last = map ? 12 : settings.last;
@@ -77,6 +79,7 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
               ));
               const label = noteLabel(position.note, notation);
               const color = showNote && settings.noteColors ? noteColor(position.note) : undefined;
+              const wrong = selected && !example && !map && !correct;
               const content = (
                 <>
                   <View style={[styles.wire, { height: 1 + string.number * 0.3 }]} />
@@ -85,11 +88,11 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
                       styles.dot,
                       highlighted && styles.target,
                       highlighted && !showNote && settings.noteColors && styles.neutralTarget,
-                      selected && !example && !map && !correct && styles.wrong,
+                      wrong && styles.wrong,
                       correct && styles.correct,
                       color && { backgroundColor: color },
                     ]}>
-                      <Text style={[styles.note, ((selected && !map && !example) || correct || color) && styles.lightNote]}>
+                      <Text style={[styles.note, highlighted && !settings.noteColors && styles.targetNote, wrong && styles.wrongNote, correct && styles.correctNote, color && styles.coloredNote]}>
                         {showNote ? label : highlighted ? '?' : '×'}
                       </Text>
                     </View>
@@ -136,30 +139,33 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
   );
 }
 
-const styles = StyleSheet.create({
-  board: { flexDirection: 'row', backgroundColor: '#203B2E', borderRadius: radius.lg, overflow: 'hidden' },
-  labels: { width: 44, backgroundColor: '#183327' },
+const useStyles = themedStyles(palette => StyleSheet.create({
+  board: { flexDirection: 'row', backgroundColor: palette.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  labels: { width: 44, backgroundColor: palette.tint },
   column: { width: cellWidth },
-  index: { height: 33, color: '#C2CEBF', textAlign: 'center', textAlignVertical: 'center', lineHeight: 33, fontSize: 12 },
+  index: { height: 33, color: palette.secondary, textAlign: 'center', textAlignVertical: 'center', lineHeight: 33, fontSize: 12 },
   label: { height: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5 },
-  labelNumber: { color: '#A7B8A7', fontSize: 10 },
-  labelText: { color: '#F5F2E7', fontWeight: '600' },
+  labelNumber: { color: palette.secondary, fontSize: 10 },
+  labelText: { color: palette.ink, fontWeight: '600' },
   cell: {
     height: 44, justifyContent: 'center', alignItems: 'center',
-    borderRightWidth: 1, borderColor: '#6E8877', backgroundColor: '#304B3B',
+    borderRightWidth: 1, borderColor: palette.border, backgroundColor: palette.surface,
   },
-  open: { backgroundColor: '#253F30', borderRightWidth: 3, borderColor: '#B9C4AE' },
+  open: { backgroundColor: palette.tint, borderRightWidth: 3, borderColor: palette.secondary },
   inactive: { opacity: 0.35 },
-  mapSelected: { backgroundColor: '#63785D' },
-  pressed: { backgroundColor: '#51654E' },
-  wire: { position: 'absolute', width: '100%', backgroundColor: '#96A38C' },
-  dot: { minWidth: 25, borderRadius: 13, paddingHorizontal: 3, paddingVertical: 4, backgroundColor: '#ECDEB6' },
+  mapSelected: { backgroundColor: palette.track },
+  pressed: { backgroundColor: palette.tint },
+  wire: { position: 'absolute', width: '100%', backgroundColor: palette.secondary },
+  dot: { minWidth: 25, borderRadius: 13, paddingHorizontal: 3, paddingVertical: 4, backgroundColor: palette.warningSurface },
   target: { backgroundColor: palette.gold },
-  neutralTarget: { backgroundColor: '#DDDCD4' },
-  wrong: { backgroundColor: '#A94738' },
-  correct: { backgroundColor: '#326F54' },
-  note: { textAlign: 'center', fontWeight: '700', fontSize: 12, color: '#243127' },
-  lightNote: { color: '#FFFFFF' },
+  neutralTarget: { backgroundColor: palette.tint },
+  wrong: { backgroundColor: palette.error },
+  correct: { backgroundColor: palette.accent },
+  note: { textAlign: 'center', fontWeight: '700', fontSize: 12, color: palette.ink },
+  targetNote: { color: '#14271D' },
+  wrongNote: { color: palette.onError },
+  correctNote: { color: palette.onAccent },
+  coloredNote: { color: '#FFFFFF' },
   footer: { height: 28, alignItems: 'center' },
-  marker: { color: '#D7AD73', fontSize: 16 },
-});
+  marker: { color: palette.warning, fontSize: 16 },
+}));

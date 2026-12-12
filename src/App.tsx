@@ -14,7 +14,8 @@ import type { PracticeEntry } from './practiceHistory';
 import { loadPractice, savePractice } from './practiceStorage';
 import { useStoreUpdates } from './useStoreUpdates';
 import { Fretboard } from './Fretboard';
-import { palette, radius, space, type } from './design';
+import { radius, space, type } from './design';
+import { ThemeProvider, themedStyles, useTheme } from './theme';
 import { ChordsScreen } from './ChordsScreen';
 import { chordTranslations } from './chordTranslations';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
@@ -36,10 +37,11 @@ import { TunerScreen } from './TunerScreen';
 import { guitarPracticeTranslations } from './guitarPracticeTranslations';
 import { useGuitarPractice } from './useGuitarPractice';
 import { tunerTranslations } from './tunerTranslations';
+import { themeTranslations } from './themeTranslations';
 import { translations } from './translations';
 import { usePracticeReminders } from './usePracticeReminders';
 import { ReminderSettings, ReminderInvitation } from './ReminderSettings';
-import { CollapsibleSettingsGroup, SettingsGroup, SettingsChevron, SettingsDivider, SettingsLabel, SettingsSwitch, SettingsRow, SettingsSegments, ui } from './settingsUI';
+import { CollapsibleSettingsGroup, SettingsGroup, SettingsChevron, SettingsDivider, SettingsLabel, SettingsSwitch, SettingsRow, SettingsSegments, useSettingsStyles } from './settingsUI';
 
 const guitarAudio = requireOptionalNativeModule<{
   play(pitch: number): Promise<void>;
@@ -74,6 +76,7 @@ function Button({ children, onPress, secondary, disabled }: {
   secondary?: boolean;
   disabled?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -90,6 +93,7 @@ function Button({ children, onPress, secondary, disabled }: {
 }
 
 function AnswerChoices({ wide, compact, children }: { wide: boolean; compact: boolean; children: ReactNode }) {
+  const styles = useStyles();
   return wide ? (
     <ScrollView horizontal style={styles.wideChoicesScroll} contentContainerStyle={[styles.choices, styles.wideChoices]}>
       {children}
@@ -100,6 +104,7 @@ function AnswerChoices({ wide, compact, children }: { wide: boolean; compact: bo
 function Choice({ label, selected, onPress, large, color, compact, gridWidth }: {
   label: string; selected: boolean; onPress: () => void; large?: boolean; color?: string; compact?: boolean; gridWidth?: number;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -110,7 +115,7 @@ function Choice({ label, selected, onPress, large, color, compact, gridWidth }: 
         color && { backgroundColor: color, borderColor: color }, compact && styles.compactChoice, gridWidth !== undefined && [styles.settingsGridChoice, { width: gridWidth }], pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.choiceText, large && styles.largeChoiceText, gridWidth !== undefined && styles.settingsGridChoiceText, (selected || color) && styles.choiceTextLight]}>
+      <Text style={[styles.choiceText, large && styles.largeChoiceText, gridWidth !== undefined && styles.settingsGridChoiceText, selected && styles.choiceTextLight, color && styles.noteColorText]}>
         {label}
       </Text>
     </Pressable>
@@ -118,6 +123,8 @@ function Choice({ label, selected, onPress, large, color, compact, gridWidth }: 
 }
 
 function LanguageSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
+  const styles = useStyles();
+  const ui = useSettingsStyles();
   const text = translations[settings.language];
   const [languageExpanded, setLanguageExpanded] = useState(false);
   const currentLanguage = languages.find(item => item.value === settings.language)?.label;
@@ -134,6 +141,7 @@ function LanguageSettings({ settings, update }: { settings: Settings; update: (v
 function PracticeChoiceGrid<T>({ items, kind, render }: {
   items: readonly T[]; kind: 'strings' | 'frets'; render: (item: T, width: number) => ReactNode;
 }) {
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   const { fontScale } = useWindowDimensions();
   const layout = practiceChoiceLayout(width, fontScale, kind);
@@ -150,6 +158,8 @@ function PracticeChoiceGrid<T>({ items, kind, render }: {
 }
 
 function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
+  const styles = useStyles();
+  const ui = useSettingsStyles();
   const text = translations[settings.language];
   const guitar = guitarPracticeTranslations[settings.language];
   return <>
@@ -209,6 +219,7 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
 }
 
 function FretboardMap({ settings, wide }: { settings: Settings; wide: boolean }) {
+  const styles = useStyles();
   const [position, setPosition] = useState<Position>();
   const text = translations[settings.language];
   function selectPosition(next: Position) {
@@ -241,6 +252,8 @@ function FretboardMap({ settings, wide }: { settings: Settings; wide: boolean })
 function TheoryGuide({ settings, wide, topic, onTopicChange, boardHeight }: {
   settings: Settings; wide: boolean; topic: TheoryTopic; onTopicChange: (topic: TheoryTopic) => void; boardHeight: number;
 }) {
+  const styles = useStyles();
+  const ui = useSettingsStyles();
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<Position>();
   const text = translations[settings.language];
@@ -322,6 +335,8 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, boardHeight }: {
 }
 
 function PracticeHistory({ language }: { language: Settings['language'] }) {
+  const styles = useStyles();
+  const ui = useSettingsStyles();
   const text = translations[language];
   const [entries, setEntries] = useState<PracticeEntry[]>();
   const [error, setError] = useState(false);
@@ -343,7 +358,7 @@ function PracticeHistory({ language }: { language: Settings['language'] }) {
   const weekday = new Intl.DateTimeFormat(language, { weekday: 'short', timeZone: 'UTC' });
   return (
     <>
-      <View style={styles.streakCard}>
+      <View style={[ui.card, styles.streakCard]}>
         <View style={styles.streakHeader}>
           <Text accessible={false} style={styles.streakFlame}>🔥</Text>
           <View style={{ flex: 1, gap: 2 }}>
@@ -386,6 +401,8 @@ function PracticeHistory({ language }: { language: Settings['language'] }) {
 }
 
 function Trainer() {
+  const theme = useTheme();
+  const styles = useStyles();
   const [page, setPage] = useState<Page>('home');
   const [deviceLanguage] = useState(() => preferredLanguage(getLocales().map(({ languageCode }) => languageCode)));
   const [settings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
@@ -763,7 +780,7 @@ function Trainer() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" hidden={wide} />
+      <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} hidden={wide} />
       {page === 'quiz' ? renderSession() : (
         <ScrollView keyboardShouldPersistTaps="handled" ref={pageScroll} key={page} contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
           <View style={[styles.content, page === 'home' && styles.homeContent, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
@@ -790,6 +807,8 @@ function Trainer() {
             {page === 'settings' && (
               <>
                 <LanguageSettings settings={settings} update={updateSettings} />
+                {theme.ready && <ThemeSettings language={settings.language} />}
+                {theme.storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
                 <ReminderSettings language={settings.language} reminders={reminders} />
                 <SettingsGroup title={text.settingsAbout}>
                   {(Platform.OS === 'android' || Platform.OS === 'ios') && <>
@@ -835,11 +854,23 @@ function Trainer() {
   );
 }
 
-export default function App() {
-  return <SafeAreaProvider><Trainer /></SafeAreaProvider>;
+function ThemeSettings({ language }: { language: Settings['language'] }) {
+  const { preference, changePreference } = useTheme();
+  const text = themeTranslations[language];
+  return <SettingsGroup title={text.title}>
+    <SettingsSegments options={[
+      { value: 'system', label: text.system },
+      { value: 'light', label: text.light },
+      { value: 'dark', label: text.dark },
+    ]} value={preference} onChange={changePreference} />
+  </SettingsGroup>;
 }
 
-const styles = StyleSheet.create({
+export default function App() {
+  return <SafeAreaProvider><ThemeProvider><Trainer /></ThemeProvider></SafeAreaProvider>;
+}
+
+const useStyles = themedStyles(palette => StyleSheet.create({
   rotateButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: palette.tint },
   rotateGlyph: { width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
   phoneOutline: { width: 22, height: 13, borderWidth: 1.8, borderColor: palette.accent, borderRadius: 3 },
@@ -903,6 +934,7 @@ const styles = StyleSheet.create({
   choiceText: { color: palette.accent, fontWeight: '700', fontSize: 16 },
   largeChoiceText: { fontSize: 20 },
   choiceTextLight: { color: palette.onAccent },
+  noteColorText: { color: '#FFFFFF' },
   staffChoice: { justifyContent: 'center', alignItems: 'center', padding: 3, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   mapNote: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   muted: { color: palette.secondary, ...type.caption },
@@ -918,21 +950,21 @@ const styles = StyleSheet.create({
   prompt: { color: palette.ink, ...type.heading, textAlign: 'center' },
   feedback: { fontSize: 17, color: palette.success, fontWeight: '700' },
   incorrect: { color: palette.error },
-  streakCard: { ...ui.card, padding: space.lg, gap: space.md },
+  streakCard: { padding: space.lg, gap: space.md },
   streakHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   streakFlame: { fontSize: 46 },
   streakCount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 },
-  streakUnit: { ...type.body, color: palette.brand, flexShrink: 1 },
-  streakNumber: { color: palette.brand, fontSize: 40, fontWeight: '700', ...type.numbers },
+  streakUnit: { ...type.body, color: palette.accent, flexShrink: 1 },
+  streakNumber: { color: palette.accent, fontSize: 40, fontWeight: '700', ...type.numbers },
   streakWeek: { flexDirection: 'row', alignItems: 'flex-start', gap: 2 },
   streakDay: { flex: 1, minWidth: 0, alignItems: 'center', gap: 5 },
   streakDayLabel: { ...type.caption, color: palette.secondary, textAlign: 'center' },
   streakDayBadge: { width: '90%', maxWidth: 36, aspectRatio: 1, borderRadius: 18, backgroundColor: palette.tint, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
-  streakDayDone: { backgroundColor: '#FBE6BD' },
+  streakDayDone: { backgroundColor: palette.streak },
   streakDayToday: { borderColor: palette.accent, borderWidth: 1.5 },
   streakDayMark: { color: palette.secondary, fontSize: 18, textAlign: 'center' },
   streakRecordIcon: { fontSize: 24 },
   streakRecord: { flex: 1, ...type.body, color: palette.ink },
   result: { padding: 20, borderRadius: 18, backgroundColor: palette.tint, gap: 8 },
-  score: { fontSize: 46, fontWeight: '700', ...type.numbers, color: palette.brand },
-});
+  score: { fontSize: 46, fontWeight: '700', ...type.numbers, color: palette.ink },
+}));

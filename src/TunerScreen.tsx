@@ -1,3 +1,4 @@
+import { themedStyles, useTheme } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -11,6 +12,8 @@ const isForeground = () => AppState.currentState === 'active';
 const audio = requireOptionalNativeModule<{play(pitch: number): Promise<void>; playCalibrated?(pitch: number, a4: number): Promise<void>; stop(): Promise<void>}>('GuitarAudio');
 
 export function TunerScreen({ language }: { language: Language }) {
+  const styles = useStyles();
+  const { palette } = useTheme();
   const text = tunerTranslations[language];
   const [a4, setA4] = useState(DEFAULT_A4);
   const [calibrationOpen, setCalibrationOpen] = useState(false);
@@ -167,7 +170,7 @@ export function TunerScreen({ language }: { language: Language }) {
   };
   const referenceAvailable = !!audio && (a4 === DEFAULT_A4 || !!audio.playCalibrated);
   const offset = Math.max(-50, Math.min(50, reading?.cents ?? 0));
-  const accent = reading?.tuned ? '#83E5A8' : '#F1C36E';
+  const accent = reading?.tuned ? palette.success : palette.warning;
   const db = level === null ? -80 : Math.max(-80, 20 * Math.log10(Math.max(level, 0.0001)));
   const meter = Math.max(0, Math.min(100, (db + 80) * 100 / 80));
   return <View style={styles.panel}>
@@ -175,15 +178,15 @@ export function TunerScreen({ language }: { language: Language }) {
     {calibrationOpen && <View style={styles.calibration}>
       <Text style={styles.muted}>{text.calibration}</Text>
       <View style={styles.calibrationHeader}>
-        <Pressable accessibilityRole="button" accessibilityLabel={text.decrease} disabled={!calibrationReady || a4 <= MIN_A4} onPress={() => changeCalibration(a4 - 1)} style={[styles.step, a4 <= MIN_A4 && styles.disabled]}><Text style={styles.label}>−</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={text.decrease} disabled={!calibrationReady || a4 <= MIN_A4} onPress={() => changeCalibration(a4 - 1)} style={[styles.step, a4 <= MIN_A4 && styles.disabled]}><Text style={[styles.label, styles.actionLabel]}>−</Text></Pressable>
         <Text style={styles.calibrationValue}>{a4} Hz</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={text.increase} disabled={!calibrationReady || a4 >= MAX_A4} onPress={() => changeCalibration(a4 + 1)} style={[styles.step, a4 >= MAX_A4 && styles.disabled]}><Text style={styles.label}>+</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={text.increase} disabled={!calibrationReady || a4 >= MAX_A4} onPress={() => changeCalibration(a4 + 1)} style={[styles.step, a4 >= MAX_A4 && styles.disabled]}><Text style={[styles.label, styles.actionLabel]}>+</Text></Pressable>
       </View>
       <View accessible accessibilityRole="adjustable" accessibilityLabel={text.calibration} accessibilityValue={{min: MIN_A4, max: MAX_A4, now: a4, text: a4 + ' Hz'}} accessibilityActions={[{name:'increment'}, {name:'decrement'}]} onAccessibilityAction={e => changeCalibration(a4 + (e.nativeEvent.actionName === 'increment' ? 1 : -1))} onLayout={e => { trackWidth.current = e.nativeEvent.layout.width; }} onStartShouldSetResponder={() => calibrationReady} onMoveShouldSetResponder={() => calibrationReady} onResponderGrant={e => adjustSlider(e.nativeEvent.locationX)} onResponderMove={e => adjustSlider(e.nativeEvent.locationX)} style={styles.sliderTouch}>
         <View pointerEvents="none" style={styles.sliderTrack}><View style={[styles.sliderFill, {width: `${(a4 - MIN_A4) / (MAX_A4 - MIN_A4) * 100}%`}]}/><View style={[styles.sliderThumb, {left: `${(a4 - MIN_A4) / (MAX_A4 - MIN_A4) * 100}%`}]}/></View>
       </View>
       <View style={styles.calibrationHeader}>{[MIN_A4, DEFAULT_A4, MAX_A4].map(v => <Text key={v} style={styles.muted}>{v}</Text>)}</View>
-      <Pressable accessibilityRole="button" disabled={!calibrationReady || a4 === DEFAULT_A4} onPress={() => changeCalibration(DEFAULT_A4)} style={[styles.step, a4 === DEFAULT_A4 && styles.disabled]}><Text style={styles.label}>{text.resetCalibration}</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={!calibrationReady || a4 === DEFAULT_A4} onPress={() => changeCalibration(DEFAULT_A4)} style={[styles.step, a4 === DEFAULT_A4 && styles.disabled]}><Text style={[styles.label, styles.actionLabel]}>{text.resetCalibration}</Text></Pressable>
     </View>}
     <View style={styles.row}>
       {[true,false].map(auto => <Pressable key={String(auto)} accessibilityRole="button" accessibilityState={{selected: auto === (selected === undefined)}} onPress={() => setSelected(auto ? undefined : target?.number ?? 6)} style={[styles.choice, auto === (selected === undefined) && styles.selected]}><Text style={styles.label}>{auto ? text.auto : text.manual}</Text></Pressable>)}
@@ -196,10 +199,10 @@ export function TunerScreen({ language }: { language: Language }) {
       {reading && <View style={[styles.needle, {left: `${offset + 50}%`, backgroundColor: accent}]}/>}
     </View>
     <View style={styles.scaleLabels}>{['−50','−25','0','+25','+50'].map(n => <Text key={n} style={styles.muted}>{n}</Text>)}</View>
-    <Text style={[styles.status, {color: reading ? accent : '#F4F0DC'}]}>{reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${reading.tuned ? text.tuned : reading.cents < 0 ? text.low : text.high}` : text.waiting}</Text>
+    <Text style={[styles.status, {color: reading ? accent : palette.ink}]}>{reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${reading.tuned ? text.tuned : reading.cents < 0 ? text.low : text.high}` : text.waiting}</Text>
     <View style={styles.progressRow}><Text accessibilityLiveRegion="polite" style={[styles.muted, confirmed.length === tuning.length && styles.confirmedText]}>{confirmed.length === tuning.length ? text.allTuned : text.tunedProgress + ` ${confirmed.length}/${tuning.length}`}</Text><Pressable accessibilityRole="button" disabled={!confirmed.length} onPress={() => { progress.current.reset(); setConfirmed([]); }} style={styles.reset}><Text style={[styles.muted, !confirmed.length && {opacity: 0.5}]}>{text.resetProgress}</Text></Pressable></View>
     <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}${confirmed.includes(s.number) ? " · " + text.tuned : ""}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected, confirmed.includes(s.number) && styles.confirmedString]}><Text style={[styles.muted, confirmed.includes(s.number) && styles.confirmedText]}>{confirmed.includes(s.number) ? "✓" : s.number}</Text><Text style={[styles.label, confirmed.includes(s.number) && styles.confirmedText]}>{s.name}{s.octave}</Text>{calibrationOpen && <Text style={styles.stringFrequency}>{s.frequency.toFixed(1)}</Text>}</Pressable>)}</View>
-    <Pressable disabled={!tuner || busy || !calibrationReady} accessibilityRole="button" onPress={() => void (active ? stop(true) : start())} style={[styles.action, (!tuner || busy || !calibrationReady) && {opacity: 0.5}]}><Text style={styles.label}>{active ? text.stop : text.start}</Text></Pressable>
+    <Pressable disabled={!tuner || busy || !calibrationReady} accessibilityRole="button" onPress={() => void (active ? stop(true) : start())} style={[styles.action, (!tuner || busy || !calibrationReady) && {opacity: 0.5}]}><Text style={[styles.label, styles.actionLabel]}>{active ? text.stop : text.start}</Text></Pressable>
     <Pressable disabled={!target || !referenceAvailable || busy} accessibilityRole="button" onPress={() => void reference()} style={[styles.choice, (!target || !referenceAvailable || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
     {active && <View style={{gap: 6}}>
       <Text style={styles.muted}>{text.signal} · {level === null ? '—' : `${Math.round(db)} dBFS`}</Text>
@@ -209,28 +212,28 @@ export function TunerScreen({ language }: { language: Language }) {
     <Text style={styles.muted}>{!tuner ? text.unavailable : error ? text[error] : text.privacy}</Text>
   </View>;
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles(palette => StyleSheet.create({
   calibrationHeader: {flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:8},
-  calibration:{backgroundColor:'#24463A', borderRadius:12, padding:12, gap:8},
-  calibrationValue:{color:'#F5F0DA', fontSize:26, fontWeight:'700', fontVariant:['tabular-nums']},
-  step:{minHeight:44,minWidth:44,backgroundColor:'#327D5B',padding:8,borderRadius:10,justifyContent:'center',alignItems:'center'},
+  calibration:{backgroundColor:palette.tint, borderRadius:12, padding:12, gap:8},
+  calibrationValue:{color:palette.ink, fontSize:26, fontWeight:'700', fontVariant:['tabular-nums']},
+  step:{minHeight:44,minWidth:44,backgroundColor:palette.accent,padding:8,borderRadius:10,justifyContent:'center',alignItems:'center'},
   disabled:{opacity:0.45},
   sliderTouch:{height:40,justifyContent:'center',marginHorizontal:10},
-  sliderTrack:{height:6,borderRadius:3,backgroundColor:'#102E25'},
-  sliderFill:{height:6,borderRadius:3,backgroundColor:'#83E5A8'},
-  sliderThumb:{position:'absolute',top:-7,width:20,height:20,borderRadius:10,marginLeft:-10,backgroundColor:'#F5F0DA'},
-  stringFrequency:{color:'#BACCBF',fontSize:10},
-  meter: {height: 9, borderRadius: 5, backgroundColor: "#24463A", overflow: "hidden"},
-  meterFill: {height: 9, backgroundColor: "#83E5A8"},
-  panel: {backgroundColor:'#102E25', borderRadius:20, padding:16, gap:14},
-  row:{flexDirection:'row',gap:6}, choice:{flexGrow:1, flexBasis:0, minHeight:48, padding:8, borderRadius:12, backgroundColor:'#24463A', alignItems:'center',justifyContent:'center'},
-  selected:{backgroundColor:'#327D5B'}, label:{color:'#F5F0DA',fontSize:16,fontWeight:'700',textAlign:'center'},
-  muted:{color:'#BACCBF',fontSize:13,textAlign:'center'}, note:{color:'#F5F0DA',fontWeight:'800',fontSize:64,textAlign:'center'},
-  scale:{height:48,marginHorizontal:8,backgroundColor:'#24463A',borderRadius:8}, centerBand:{position:'absolute',left:`${50 - TUNED_TOLERANCE_CENTS}%`,width:`${2 * TUNED_TOLERANCE_CENTS}%`,height:'100%',backgroundColor:'#327D5B'},
-  tick:{position:'absolute',bottom:0,width:1,backgroundColor:'#BACCBF'}, needle:{position:'absolute',height:48,width:4,borderRadius:2,marginLeft:-2},
+  sliderTrack:{height:6,borderRadius:3,backgroundColor:palette.surface},
+  sliderFill:{height:6,borderRadius:3,backgroundColor:palette.success},
+  sliderThumb:{position:'absolute',top:-7,width:20,height:20,borderRadius:10,marginLeft:-10,backgroundColor:palette.ink},
+  stringFrequency:{color:palette.secondary,fontSize:10},
+  meter: {height: 9, borderRadius: 5, backgroundColor: palette.tint, overflow: "hidden"},
+  meterFill: {height: 9, backgroundColor: palette.success},
+  panel: {backgroundColor:palette.surface, borderColor:palette.border, borderWidth:StyleSheet.hairlineWidth, borderRadius:20, padding:16, gap:14},
+  row:{flexDirection:'row',gap:6}, choice:{flexGrow:1, flexBasis:0, minHeight:48, padding:8, borderRadius:12, backgroundColor:palette.tint, alignItems:'center',justifyContent:'center'},
+  selected:{borderWidth:1,borderColor:palette.accent}, actionLabel:{color:palette.onAccent}, label:{color:palette.ink,fontSize:16,fontWeight:'700',textAlign:'center'},
+  muted:{color:palette.secondary,fontSize:13,textAlign:'center'}, note:{color:palette.ink,fontWeight:'800',fontSize:64,textAlign:'center'},
+  scale:{height:48,marginHorizontal:8,backgroundColor:palette.tint,borderRadius:8}, centerBand:{position:'absolute',left:`${50 - TUNED_TOLERANCE_CENTS}%`,width:`${2 * TUNED_TOLERANCE_CENTS}%`,height:'100%',backgroundColor:palette.surface,borderLeftWidth:1,borderRightWidth:1,borderColor:palette.success},
+  tick:{position:'absolute',bottom:0,width:1,backgroundColor:palette.secondary}, needle:{position:'absolute',height:48,width:4,borderRadius:2,marginLeft:-2},
   scaleLabels:{flexDirection:'row',justifyContent:'space-between'}, status:{fontSize:18,fontWeight:'700',textAlign:'center',minHeight:48},
   progressRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}, reset:{minHeight:44,justifyContent:"center",paddingHorizontal:8},
-  confirmedText:{color:"#83E5A8",fontWeight:"700"}, confirmedString:{borderColor:"#83E5A8",borderWidth:1},
-  string:{flex:1,minHeight:52,alignItems:'center',justifyContent:'center',backgroundColor:'#24463A',borderRadius:10},
-  action:{minHeight:52,backgroundColor:'#327D5B',borderRadius:12,alignItems:'center',justifyContent:'center',padding:10}
-});
+  confirmedText:{color:palette.success,fontWeight:"700"}, confirmedString:{borderColor:palette.success,borderWidth:1},
+  string:{flex:1,minHeight:52,alignItems:'center',justifyContent:'center',backgroundColor:palette.tint,borderRadius:10},
+  action:{minHeight:52,backgroundColor:palette.accent,borderRadius:12,alignItems:'center',justifyContent:'center',padding:10}
+}));

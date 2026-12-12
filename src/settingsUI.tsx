@@ -1,16 +1,18 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { palette } from './design';
-export const settingsColors = { ink: palette.ink, accent: palette.accent, muted: palette.secondary, border: palette.border, surface: palette.surface, tint: palette.tint };
+import { themedStyles, useTheme } from './theme';
 
 export function SettingsIcon({ symbol }: { symbol: string }) {
+  const ui = useSettingsStyles();
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={ui.icon}><Text style={ui.iconText}>{symbol}</Text></View>;
 }
 export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  const ui = useSettingsStyles();
   return <View style={ui.group}><Text accessibilityRole="header" style={ui.sectionTitle}>{title}</Text><View style={ui.card}>{children}</View></View>;
 }
 export function CollapsibleSettingsGroup({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
+  const ui = useSettingsStyles();
   const [expanded, setExpanded] = useState(true);
   return <View style={ui.card}>
     <SettingsRow label={title} icon={icon} expanded={expanded} onPress={() => setExpanded(value => !value)} />
@@ -18,42 +20,57 @@ export function CollapsibleSettingsGroup({ title, icon, children }: { title: str
   </View>;
 }
 export function SettingsChevron({ expanded }: { expanded?: boolean }) {
+  const ui = useSettingsStyles();
   const rotation = expanded === undefined ? '-45deg' : expanded ? '225deg' : '45deg';
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={ui.chevron}>
     <View style={[ui.chevronStroke, { transform: [{ rotate: rotation }] }]} />
   </View>;
 }
-export function SettingsDivider() { return <View style={ui.divider} />; }
+export function SettingsDivider() {
+  const ui = useSettingsStyles();
+  return <View style={ui.divider} />;
+}
 export function SettingsLabel({ icon, label }: { icon: string; label: string }) {
+  const ui = useSettingsStyles();
   return <View style={ui.row}><SettingsIcon symbol={icon} /><Text style={ui.label}>{label}</Text></View>;
 }
+export function ThemedSwitch(props: ComponentProps<typeof Switch>) {
+  const { palette } = useTheme();
+  return <Switch {...props} trackColor={{ false: palette.switchTrack, true: palette.accent }}
+    thumbColor={props.value ? palette.onAccent : palette.switchThumb} ios_backgroundColor={palette.switchTrack} />;
+}
 export function SettingsSwitch({ label, icon, value, onChange }: { label: string; icon: string; value: boolean; onChange: (v: boolean) => void }) {
-  return <View style={ui.row}><SettingsIcon symbol={icon} /><Text style={ui.label}>{label}</Text><Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ false: '#C5C9BE', true: settingsColors.accent }} thumbColor="#FFFFFF" ios_backgroundColor="#C5C9BE" /></View>;
+  const ui = useSettingsStyles();
+  const { palette } = useTheme();
+  return <View style={ui.row}><SettingsIcon symbol={icon} /><Text style={ui.label}>{label}</Text><Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ false: palette.switchTrack, true: palette.accent }} thumbColor={palette.switchThumb} ios_backgroundColor="#C5C9BE" /></View>;
 }
 export function SettingsRow({ label, icon, value, onPress, disabled, expanded }: { label: string; icon: string; value?: string; onPress?: () => void; disabled?: boolean; expanded?: boolean }) {
+  const ui = useSettingsStyles();
   const body = <><SettingsIcon symbol={icon} /><View style={{ flex: 1, gap: 3 }}><Text style={ui.label}>{label}</Text>{value !== undefined && <Text style={ui.muted}>{value}</Text>}</View>{onPress && <SettingsChevron expanded={expanded} />}</>;
   return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={value ? label + ', ' + value : label} accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress} style={({ pressed }) => [ui.row, (pressed || disabled) && { opacity: 0.6 }]}>{body}</Pressable> : <View style={ui.row}>{body}</View>;
 }
 export function SettingsSegments<T extends string>({ options, value, onChange }: { options: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  const ui = useSettingsStyles();
+  const { palette } = useTheme();
   return <View style={ui.segments}>{options.map(option => {
     const selected = option.value === value;
-    return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => onChange(option.value)} style={({ pressed }) => [ui.segment, selected && ui.segmentSelected, pressed && { opacity: .75 }]}><Text style={[ui.segmentText, selected && { color: '#FFFFFF' }]}>{option.label}</Text></Pressable>;
+    return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => onChange(option.value)} style={({ pressed }) => [ui.segment, selected && ui.segmentSelected, pressed && { opacity: .75 }]}><Text style={[ui.segmentText, selected && { color: palette.onAccent }]}>{option.label}</Text></Pressable>;
   })}</View>;
 }
-export const ui = StyleSheet.create({
+export const useSettingsStyles = themedStyles(palette => StyleSheet.create({
   group: { gap: 5 },
-  sectionTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 1, color: settingsColors.muted, marginLeft: 4, marginTop: 4 },
-  card: { padding: 10, gap: 7, borderRadius: 18, borderWidth: 1, borderColor: settingsColors.border, backgroundColor: settingsColors.surface },
+  sectionTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 1, color: palette.secondary, marginLeft: 4, marginTop: 4 },
+  card: { padding: 10, gap: 7, borderRadius: 18, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 },
-  icon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: settingsColors.tint },
-  iconText: { color: settingsColors.accent, fontSize: 19, fontWeight: '600' },
-  label: { color: settingsColors.ink, fontSize: 16, fontWeight: '600', flexShrink: 1, flexGrow: 1 },
-  muted: { color: settingsColors.muted, fontSize: 14 },
+  icon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.tint },
+  iconText: { color: palette.accent, fontSize: 19, fontWeight: '600' },
+  label: { color: palette.ink, fontSize: 16, fontWeight: '600', flexShrink: 1, flexGrow: 1 },
+  muted: { color: palette.secondary, fontSize: 14 },
   chevron: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
-  chevronStroke: { width: 9, height: 9, borderRightWidth: 1.8, borderBottomWidth: 1.8, borderColor: settingsColors.muted },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: settingsColors.border },
-  segments: { backgroundColor: settingsColors.tint, borderRadius: 12, padding: 4, gap: 4, flexDirection: 'row', flexWrap: 'wrap' },
+  chevronStroke: { width: 9, height: 9, borderRightWidth: 1.8, borderBottomWidth: 1.8, borderColor: palette.secondary },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: palette.border },
+  segments: { backgroundColor: palette.tint, borderRadius: 12, padding: 4, gap: 4, flexDirection: 'row', flexWrap: 'wrap' },
   segment: { flexGrow: 1, flexBasis: 90, minHeight: 44, paddingVertical: 8, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 9 },
-  segmentSelected: { backgroundColor: settingsColors.accent },
-  segmentText: { color: settingsColors.ink, fontSize: 14, fontWeight: '600', textAlign: 'center' },
-});
+  segmentSelected: { backgroundColor: palette.accent },
+  segmentText: { color: palette.ink, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+}));

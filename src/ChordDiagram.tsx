@@ -1,8 +1,9 @@
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
-import {palette} from './design';
+import { themedStyles } from './theme';
 import {chordDiagramFretCount,chordDiagramStart} from './chords';
 import type {Shape} from './chords';
 export function ChordDiagram({shape,fretLabel}:{shape:Shape;fretLabel:string}) {
+ const styles = useStyles();
  const base=chordDiagramStart(shape.frets);
  const width=Math.max(120,Math.min(216,useWindowDimensions().width-128)), step=width/5, height=152, row=height/chordDiagramFretCount;
  return <View accessible accessibilityLabel={shape.frets.map((f,i)=>`${['E','A','D','G','B','E'][i]}: ${f<0?'×':f}, ${shape.fingers[i]||''}`).join('; ')} style={styles.container}>
@@ -21,7 +22,7 @@ export function ChordDiagram({shape,fretLabel}:{shape:Shape;fretLabel:string}) {
    </View>
  </View>;
 }
-const styles=StyleSheet.create({
+const useStyles = themedStyles(palette => StyleSheet.create({
  container:{alignItems:'center',paddingVertical:12,paddingHorizontal:22},
  marker:{position:'absolute',width:24,textAlign:'center',color:palette.secondary,fontSize:15,fontWeight:'600'},
  string:{position:'absolute',backgroundColor:palette.secondary},
@@ -30,4 +31,4 @@ const styles=StyleSheet.create({
  barre:{position:'absolute',height:24,borderRadius:12,backgroundColor:palette.accent},
  finger:{color:palette.onAccent,fontWeight:'700',fontSize:13},
  fret:{position:'absolute',right:0,top:7,color:palette.secondary,fontSize:12,textAlign:'right',width:36},
-});
+}));

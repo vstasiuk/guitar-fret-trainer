@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { palette, radius, space, type } from './design';
+import { radius, space, type } from './design';
+import { themedStyles, useTheme } from './theme';
 import { chordTranslations } from './chordTranslations';
 import { translations } from './translations';
 import { tunerTranslations } from './tunerTranslations';
@@ -16,15 +17,18 @@ type Props = {
 function ExerciseTile({ label, symbol, primary, disabled, onPress }: {
   label: string; symbol: string; primary?: boolean; disabled: boolean; onPress: () => void;
 }) {
+  const styles = useStyles();
+  const { palette } = useTheme();
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
     onPress={onPress} style={({ pressed }) => [styles.tile, primary && styles.primaryTile, (pressed || disabled) && styles.dim]}>
-    <Text accessible={false} style={[styles.tileIcon, primary && { color: palette.gold }]}>{symbol}</Text>
+    <Text accessible={false} style={[styles.tileIcon, primary && { color: palette.onAccent }]}>{symbol}</Text>
     <Text style={[styles.tileLabel, primary && { color: palette.onAccent }]}>{label}</Text>
     <Text accessible={false} style={[styles.tileArrow, primary && { color: palette.onAccent }]}>›</Text>
   </Pressable>;
 }
 
 export function PracticeHome({ settings, ready, playable, findExercise, start, open, tapTitle }: Props) {
+  const styles = useStyles();
   const t = translations[settings.language];
   const tools: { page: Tool; icon: string; label: string; disabled?: boolean }[] = [
     { page: 'chords', icon: '♫', label: chordTranslations[settings.language].title, disabled: !ready },
@@ -70,6 +74,7 @@ export function PracticeHome({ settings, ready, playable, findExercise, start, o
 export function PracticeTabs({ active, language, ready, onSelect }: {
   active: Tab; language: Settings['language']; ready: boolean; onSelect: (page: Tab) => void;
 }) {
+  const styles = useStyles();
   const t = translations[language];
   const tabs: { page: Tab; icon: string; label: string }[] = [
     { page: 'home', icon: '♪', label: t.practiceTitle },
@@ -91,7 +96,7 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(palette => StyleSheet.create({
   headerText: { gap: 3 },
   brand: { ...type.caption, color: palette.secondary, fontWeight: '600' },
   title: { ...type.title, color: palette.ink },
@@ -126,4 +131,4 @@ const styles = StyleSheet.create({
   tabGlyph: { fontSize: 23, color: palette.secondary },
   tabLabel: { fontSize: 11, color: palette.secondary, textAlign: 'center' },
   activeTabText: { color: palette.accent, fontWeight: '700' },
-});
+}));

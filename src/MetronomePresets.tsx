@@ -6,7 +6,8 @@ import { normalizeMetronome } from './metronome';
 import type { MetronomeSettings } from './metronome';
 import { metronomePresetTranslations } from './metronomePresetTranslations';
 import type { Language } from './music';
-import { palette, radius, space } from './design';
+import { radius, space } from './design';
+import { themedStyles, useTheme } from './theme';
 import { SettingsChevron } from './settingsUI';
 
 type Preset = { id: string; name: string; settings: MetronomeSettings };
@@ -25,6 +26,7 @@ async function loadPresets(): Promise<Preset[]> {
 }
 
 function Action({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const styles = useStyles();
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
     style={({ pressed }) => [styles.action, (pressed || disabled) && styles.dim]}>
     <Text style={styles.label}>{label}</Text>
@@ -39,6 +41,8 @@ export function MetronomePresets({ language, settings, canSave, canPlay, onPlay,
   onPlay: (next: MetronomeSettings) => void;
   transport: ReactNode;
 }) {
+  const styles = useStyles();
+  const { mode, palette } = useTheme();
   const t = metronomePresetTranslations[language];
   const [presets, setPresets] = useState<Preset[]>();
   const [loadFailed, setLoadFailed] = useState(false);
@@ -112,7 +116,7 @@ export function MetronomePresets({ language, settings, canSave, canPlay, onPlay,
       <Text style={styles.label}>{t.name}</Text>
       <TextInput accessibilityLabel={t.name} autoFocus selectTextOnFocus maxLength={60}
         placeholder={`${editor.preset.settings.bpm} BPM · ${editor.preset.settings.meter}`}
-        placeholderTextColor={'#C0D3C5'} style={styles.input} value={editor.preset.name}
+        placeholderTextColor={palette.secondary} keyboardAppearance={mode} style={styles.input} value={editor.preset.name}
         editable={!writing} returnKeyType="done" onSubmitEditing={save}
         onChangeText={value => setEditor(current => current && { ...current, preset: { ...current.preset, name: value } })} />
       <View style={styles.row}>
@@ -142,18 +146,18 @@ export function MetronomePresets({ language, settings, canSave, canPlay, onPlay,
   </>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(palette => StyleSheet.create({
   row: { flexDirection: 'row', gap: space.sm },
   transport: { flex: 1 },
   section: { gap: space.sm },
   header: { minHeight: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   action: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.md,
-    borderRadius: radius.md, backgroundColor: '#24463A' },
+    borderRadius: radius.md, backgroundColor: palette.tint },
   preset: { flex: 1, minHeight: 50, justifyContent: 'center', padding: space.sm,
-    borderRadius: radius.md, backgroundColor: '#24463A' },
-  input: { minHeight: 48, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: '#24463A',
-    color: palette.onBrand, fontSize: 16 },
-  label: { color: palette.onBrand, fontSize: 16, fontWeight: '700' },
-  detail: { color: '#C0D3C5', fontSize: 14 },
+    borderRadius: radius.md, backgroundColor: palette.tint },
+  input: { minHeight: 48, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: palette.tint,
+    color: palette.ink, fontSize: 16 },
+  label: { color: palette.ink, fontSize: 16, fontWeight: '700' },
+  detail: { color: palette.secondary, fontSize: 14 },
   dim: { opacity: 0.55 },
-});
+}));

@@ -1,10 +1,12 @@
+import { themedStyles } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
 import { beatsInBar, exerciseSettings, initialMetronome, meters, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
 import type { MetronomeSettings, Subdivision } from './metronome';
+import { ThemedSwitch } from './settingsUI';
 import { MetronomePresets } from './MetronomePresets';
 import { metronomeTranslations } from './metronomeTranslations';
 
@@ -17,11 +19,13 @@ const native = requireOptionalNativeModule<{
 const key = 'metronome-settings.v1';
 
 function Button({ label, selected, disabled, stopping, onPress }: {label: string; selected?: boolean; disabled?: boolean; stopping?: boolean; onPress(): void}) {
+  const styles = useStyles();
   return <Pressable accessibilityRole="button" accessibilityState={{selected, disabled}} disabled={disabled} onPress={onPress}
-    style={[styles.button, selected && styles.selected, stopping && styles.stopButton, disabled && styles.disabled]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
+    style={[styles.button, selected && styles.selected, stopping && styles.stopButton, disabled && styles.disabled]}><Text style={[styles.buttonText, selected && styles.selectedText, stopping && styles.stopText]}>{label}</Text></Pressable>;
 }
 
 export function MetronomeScreen({language}: {language: Language}) {
+  const styles = useStyles();
   const t = metronomeTranslations[language];
   const [settings, setSettings] = useState(initialMetronome);
   const [ready, setReady] = useState(false);
@@ -139,7 +143,7 @@ export function MetronomeScreen({language}: {language: Language}) {
           style={({ pressed }) => [styles.transport, playing ? styles.stopButton : styles.selected,
             (!native || busy || !ready) && styles.disabled, pressed && styles.transportPressed]}>
           <View style={playing ? styles.stopIcon : styles.playIcon} />
-          <Text style={styles.transportText}>{playing ? t.stop : t.start}</Text>
+          <Text style={[styles.transportText, playing ? styles.stopText : styles.selectedText]}>{playing ? t.stop : t.start}</Text>
         </Pressable>
       )} />
     <View style={styles.row}>
@@ -159,14 +163,21 @@ export function MetronomeScreen({language}: {language: Language}) {
     <Text style={styles.label}>{t.meter}</Text>
     <View style={styles.row}>{meters.map(meter=><Button key={meter} label={meter} selected={settings.meter===meter} disabled={locked} onPress={()=>change({meter,subdivision:meter==='6/8'?3:settings.subdivision})}/>)}</View>
     <Text style={styles.muted}>{t.meters[meters.indexOf(settings.meter)]}</Text>
-    <View style={styles.row}>{Array.from({length:count},(_,i)=><View key={i} style={styles.beatGroup}>
-      <View style={[styles.beatCircle, playing && beat.beat===i && (settings.accent && i===0 ? styles.accent : styles.selected)]}><Text style={styles.buttonText}>{settings.meter==='6/8'?i*3+1:i+1}</Text></View>
-      <View style={styles.dots}>{Array.from({length:settings.subdivision},(_,j)=><View key={j} style={[styles.dot, playing && beat.beat===i && beat.subdivision===j && styles.dotOn]}/>)}</View>
-    </View>)}</View>
+    <View style={styles.row}>{Array.from({length:count},(_,i) => {
+      const current = playing && beat.beat === i;
+      const accented = settings.accent && i === 0;
+      return <View key={i} style={styles.beatGroup}>
+        <View style={[styles.beatCircle, current && (accented ? styles.accent : styles.selected)]}>
+          <Text style={[styles.buttonText, current && (accented ? styles.accentText : styles.selectedText)]}>{settings.meter === '6/8' ? i * 3 + 1 : i + 1}</Text>
+        </View>
+        <View style={styles.dots}>{Array.from({length:settings.subdivision},(_,j) =>
+          <View key={j} style={[styles.dot, current && beat.subdivision === j && styles.dotOn]}/>)}</View>
+      </View>;
+    })}</View>
     <Text style={styles.label}>{t.division}</Text>
     <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
     <Text style={styles.muted}>{t.divisions[settings.subdivision-1]}</Text>
-    <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><Switch accessibilityLabel={t.accent} value={settings.accent} disabled={locked} onValueChange={accent=>change({accent})}/></View>
+    <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><ThemedSwitch accessibilityLabel={t.accent} value={settings.accent} disabled={locked} onValueChange={accent=>change({accent})}/></View>
     {!native && <Text style={styles.muted}>{t.unavailable}</Text>}
     {error && <Text style={styles.muted}>{t.error}</Text>}
     <Text style={styles.muted}>{t.hint}</Text>
@@ -182,7 +193,13 @@ export function MetronomeScreen({language}: {language: Language}) {
           <Button label="+1" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)>=240} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+1)}/>
           <Button label="+5" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)>=240} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+5)}/>
         </View>
-        <View style={styles.row}>{item.pattern.map((stroke,j)=><View key={j} style={[styles.stroke, exercise===i && playing && beat.beat*settings.subdivision+beat.subdivision===j && styles.selected]}><Text style={styles.muted}>{j%item.subdivision===0?Math.floor(j/item.subdivision)+1:'+'}</Text><Text style={styles.buttonText}>{exercise===i && pattern?pattern[j]:stroke}</Text></View>)}</View>
+        <View style={styles.row}>{item.pattern.map((stroke,j) => {
+          const current = exercise === i && playing && beat.beat * settings.subdivision + beat.subdivision === j;
+          return <View key={j} style={[styles.stroke, current && styles.selected]}>
+            <Text style={[styles.muted, current && styles.selectedText]}>{j % item.subdivision === 0 ? Math.floor(j / item.subdivision) + 1 : '+'}</Text>
+            <Text style={[styles.buttonText, current && styles.selectedText]}>{exercise === i && pattern ? pattern[j] : stroke}</Text>
+          </View>;
+        })}</View>
         {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
         <Button label={exercise===i && playing ? t.stop : t.apply} selected={exercise===i} stopping={exercise===i && playing} disabled={!ready || busy || !native} onPress={()=>{ if (exercise===i && playing) void stop(); else apply(i); }}/>
       </View>)}
@@ -191,28 +208,29 @@ export function MetronomeScreen({language}: {language: Language}) {
   </View>;
 }
 
-const styles = StyleSheet.create({
-  panel:{backgroundColor:'#102E25',borderRadius:20,padding:16,gap:12},
+const useStyles = themedStyles(palette => StyleSheet.create({
+  panel:{backgroundColor:palette.surface,borderColor:palette.border,borderWidth:StyleSheet.hairlineWidth,borderRadius:20,padding:16,gap:12},
   row:{flexDirection:'row',gap:6,alignItems:'stretch'},
-  button:{flexGrow:1,flexBasis:0,minHeight:46,padding:6,borderRadius:10,backgroundColor:'#24463A',justifyContent:'center',alignItems:'center'},
+  button:{flexGrow:1,flexBasis:0,minHeight:46,padding:6,borderRadius:10,backgroundColor:palette.tint,justifyContent:'center',alignItems:'center'},
   transport:{minHeight:54,borderRadius:12,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10,padding:10},
   transportPressed:{opacity:0.8},
-  stopButton:{backgroundColor:'#9E4444'},
-  transportText:{color:'#F5F0DA',fontSize:18,fontWeight:'700'},
-  playIcon:{width:0,height:0,borderTopWidth:10,borderBottomWidth:10,borderLeftWidth:17,borderTopColor:'transparent',borderBottomColor:'transparent',borderLeftColor:'#F5F0DA'},
-  stopIcon:{width:18,height:18,borderRadius:2,backgroundColor:'#F5F0DA'},
-  tapArea:{minHeight:144,borderWidth:2,borderStyle:'dashed',borderColor:'#79A98D',borderRadius:16,backgroundColor:'#24463A',alignItems:'center',justifyContent:'center',padding:12,gap:6},
-  tapPressed:{backgroundColor:'#327D5B',borderColor:'#E5BC7D'},
+  stopButton:{backgroundColor:palette.error},
+  transportText:{color:palette.ink,fontSize:18,fontWeight:'700'},
+  playIcon:{width:0,height:0,borderTopWidth:10,borderBottomWidth:10,borderLeftWidth:17,borderTopColor:'transparent',borderBottomColor:'transparent',borderLeftColor:palette.onAccent},
+  stopIcon:{width:18,height:18,borderRadius:2,backgroundColor:palette.onError},
+  tapArea:{minHeight:144,borderWidth:2,borderStyle:'dashed',borderColor:palette.secondary,borderRadius:16,backgroundColor:palette.tint,alignItems:'center',justifyContent:'center',padding:12,gap:6},
+  tapPressed:{backgroundColor:palette.track,borderColor:palette.accent},
   tapIcon:{width:40,height:40,alignItems:'center',justifyContent:'center'},
-  tapIconText:{color:'#E5BC7D',fontSize:34,lineHeight:40},
-  tapTitle:{color:'#F5F0DA',fontSize:19,fontWeight:'700',textAlign:'center'},
-  tapHint:{color:'#C0D3C5',fontSize:14,textAlign:'center'},
-  selected:{backgroundColor:'#327D5B'},disabled:{opacity:0.6},
-  buttonText:{color:'#F5F0DA',fontSize:15,fontWeight:'700',textAlign:'center'},
-  label:{color:'#F5F0DA',fontSize:17,fontWeight:'700'},
-  muted:{color:'#C0D3C5',fontSize:14,lineHeight:20},
-  big:{color:'#F5F0DA',fontSize:48,fontWeight:'800',textAlign:'center'},
-  beatGroup:{flex:1,alignItems:'center',gap:7},beatCircle:{width:44,height:44,borderRadius:22,backgroundColor:'#24463A',alignItems:'center',justifyContent:'center'},
-  accent:{backgroundColor:'#9A7036'},dots:{flexDirection:'row',gap:4},dot:{width:7,height:7,borderRadius:4,backgroundColor:'#526B60'},dotOn:{backgroundColor:'#E5BC7D'},
-  exercise:{backgroundColor:'#24463A',borderRadius:12,padding:10,gap:8},stroke:{flex:1,alignItems:'center',borderRadius:7,paddingVertical:5}
-});
+  tapIconText:{color:palette.warning,fontSize:34,lineHeight:40},
+  tapTitle:{color:palette.ink,fontSize:19,fontWeight:'700',textAlign:'center'},
+  tapHint:{color:palette.secondary,fontSize:14,textAlign:'center'},
+  selected:{backgroundColor:palette.accent},selectedText:{color:palette.onAccent},
+  stopText:{color:palette.onError},accentText:{color:'#14271D'},disabled:{opacity:0.6},
+  buttonText:{color:palette.ink,fontSize:15,fontWeight:'700',textAlign:'center'},
+  label:{color:palette.ink,fontSize:17,fontWeight:'700'},
+  muted:{color:palette.secondary,fontSize:14,lineHeight:20},
+  big:{color:palette.ink,fontSize:48,fontWeight:'800',textAlign:'center'},
+  beatGroup:{flex:1,alignItems:'center',gap:7},beatCircle:{width:44,height:44,borderRadius:22,backgroundColor:palette.tint,alignItems:'center',justifyContent:'center'},
+  accent:{backgroundColor:palette.gold},dots:{flexDirection:'row',gap:4},dot:{width:7,height:7,borderRadius:4,backgroundColor:palette.secondary},dotOn:{backgroundColor:palette.warning,transform:[{scale:1.45}]},
+  exercise:{backgroundColor:palette.tint,borderRadius:12,padding:10,gap:8},stroke:{flex:1,alignItems:'center',borderRadius:7,paddingVertical:5}
+}));
