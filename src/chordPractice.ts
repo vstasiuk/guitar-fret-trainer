@@ -1,0 +1,35 @@
+import { getCatalog } from './chords.ts';
+import { tempo } from './metronome.ts';
+
+export const minPracticeChords = 2;
+export const maxPracticeChords = 8;
+export const chordPracticeBeats = 4;
+
+export type ChordPracticeSettings = { chordIds: string[]; bpm: number };
+export const initialChordPractice: ChordPracticeSettings = { chordIds: ['Am', 'Dm', 'E'], bpm: 60 };
+
+export function normalizeChordPractice(value: unknown): ChordPracticeSettings {
+  if (!value || typeof value !== 'object') return initialChordPractice;
+  const { chordIds, bpm } = value as { chordIds?: unknown; bpm?: unknown };
+  const catalog = new Set(getCatalog().filter(chord => chord.shapes.length > 0).map(chord => chord.id));
+  return {
+    chordIds: Array.isArray(chordIds)
+      ? chordIds.filter((id): id is string => typeof id === 'string' && catalog.has(id)).slice(0, maxPracticeChords)
+      : initialChordPractice.chordIds,
+    bpm: tempo(typeof bpm === 'number' ? bpm : initialChordPractice.bpm),
+  };
+}
+
+export function movePracticeChord(ids: string[], index: number, direction: -1 | 1) {
+  const next = index + direction;
+  if (index < 0 || index >= ids.length || next < 0 || next >= ids.length) return ids;
+  const reordered = [...ids];
+  [reordered[index], reordered[next]] = [reordered[next], reordered[index]];
+  return reordered;
+}
+
+export function chordPracticeTurn<T>(chords: readonly T[], bar: number) {
+  if (chords.length < minPracticeChords) return undefined;
+  const index = bar % chords.length;
+  return { current: chords[index], next: chords[(index + 1) % chords.length] };
+}

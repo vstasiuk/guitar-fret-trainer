@@ -17,6 +17,8 @@ import { Fretboard, knowledgeSymbols } from './Fretboard';
 import { radius, space, type } from './design';
 import { ThemeProvider, themedStyles, useTheme } from './theme';
 import { ChordsScreen } from './ChordsScreen';
+import { ChordPracticeScreen } from './ChordPracticeScreen';
+import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { chordTranslations } from './chordTranslations';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
@@ -68,7 +70,7 @@ const languages = [
 ] as const;
 const notationChoices = ['sharp', 'flat', 'both'] as const;
 
-type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome' | 'chords' | 'guitar-setup' | 'guitar-tuning';
+type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
 
 function Button({ children, onPress, secondary, disabled, selected }: {
   children: ReactNode;
@@ -782,6 +784,7 @@ function Trainer() {
   const orientationError = orientationFailed && <Text style={styles.incorrect}>{text.orientationError}</Text>;
   const title = page === 'home' ? appConfig.name
     : page === 'chords' ? chordTranslations[settings.language].title
+    : page === 'chord-practice' ? chordPracticeTranslations[settings.language].title
     : page === 'metronome' ? metronomeTranslations[settings.language].title
     : page === 'guitar-setup' ? guitarText.setup
     : page === 'tuner' || page === 'guitar-tuning' ? tunerTranslations[settings.language].title
@@ -1057,6 +1060,7 @@ function Trainer() {
               </>
             )}
             {page === 'chords' && <ChordsScreen settings={settings} showDetails={offset => pageScroll.current?.scrollTo({ y: offset + space.xl, animated: true })} />}
+            {page === 'chord-practice' && <ChordPracticeScreen settings={settings} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} />}
             {page === 'guitar-setup' && <>
               <Text style={styles.muted}>{guitarText.setupHint}</Text>

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
 import { themedStyles, useTheme } from './theme';
 import { chordTranslations } from './chordTranslations';
+import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { translations } from './translations';
 import { tunerTranslations } from './tunerTranslations';
 import { metronomeTranslations } from './metronomeTranslations';
@@ -9,21 +10,22 @@ import type { Exercise, Settings } from './music';
 
 type Tab = 'home' | 'history' | 'settings';
 type Tool = 'tuner' | 'metronome' | 'map' | 'theory' | 'chords';
-type Destination = Tool | 'practice-settings';
+type Destination = Tool | 'practice-settings' | 'chord-practice';
 type Props = {
   settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
   start: (exercise: Exercise) => void; open: (destination: Destination) => void; tapTitle: () => void;
 };
-function ExerciseTile({ label, symbol, primary, disabled, onPress }: {
-  label: string; symbol: string; primary?: boolean; disabled: boolean; onPress: () => void;
+function ExerciseTile({ label, symbol, primary, compact, disabled, onPress }: {
+  label: string; symbol: string; primary?: boolean; compact?: boolean; disabled: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
   const { palette } = useTheme();
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
-    onPress={onPress} style={({ pressed }) => [styles.tile, primary && styles.primaryTile, (pressed || disabled) && styles.dim]}>
-    <Text accessible={false} style={[styles.tileIcon, primary && { color: palette.onAccent }]}>{symbol}</Text>
+    onPress={onPress} style={({ pressed }) => [styles.tile, compact && styles.compactTile,
+      primary && styles.primaryTile, (pressed || disabled) && styles.dim]}>
+    <Text accessible={false} style={[styles.tileIcon, compact && styles.compactTileIcon, primary && { color: palette.onAccent }]}>{symbol}</Text>
     <Text style={[styles.tileLabel, primary && { color: palette.onAccent }]}>{label}</Text>
-    <Text accessible={false} style={[styles.tileArrow, primary && { color: palette.onAccent }]}>›</Text>
+    <Text accessible={false} style={[styles.tileArrow, compact && styles.compactTileArrow, primary && { color: palette.onAccent }]}>›</Text>
   </Pressable>;
 }
 
@@ -59,6 +61,8 @@ export function PracticeHome({ settings, ready, playable, findExercise, start, o
       <ExerciseTile label={t.exercises[findExercise]} symbol="◎" disabled={!playable} onPress={() => start(findExercise)} />
     </View>
     {ready && !playable && <Text style={styles.error}>{t.emptyRange}</Text>}
+    <ExerciseTile label={chordPracticeTranslations[settings.language].title} symbol="⇄" compact disabled={!ready}
+      onPress={() => open('chord-practice')} />
     <Text accessibilityRole="header" style={styles.section}>{t.toolSection}</Text>
     <View style={styles.toolCard}>
       {tools.map((tool, index) => <Pressable key={tool.page} accessibilityRole="button" accessibilityState={{ disabled: !!tool.disabled }}
@@ -111,10 +115,13 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   section: { color: palette.secondary, ...type.caption, fontWeight: '600', marginTop: space.sm, letterSpacing: 0.7 },
   tiles: { flexDirection: 'row', gap: space.md, alignItems: 'stretch' },
   tile: { flex: 1, minWidth: 0, backgroundColor: palette.tint, borderRadius: radius.lg, minHeight: 120, padding: space.md, gap: space.sm },
+  compactTile: { flexGrow: 0, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: space.sm },
   primaryTile: { backgroundColor: palette.accent },
   tileIcon: { color: palette.accent, fontSize: 30, fontWeight: '600' },
+  compactTileIcon: { fontSize: 24 },
   tileLabel: { color: palette.ink, ...type.body, fontWeight: '600', flex: 1 },
   tileArrow: { color: palette.accent, fontSize: 22, alignSelf: 'flex-end', lineHeight: 22 },
+  compactTileArrow: { alignSelf: 'center' },
   dim: { opacity: 0.58 },
   error: { color: palette.error },
   toolCard: { backgroundColor: palette.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border, paddingHorizontal: space.md },
