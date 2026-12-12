@@ -664,6 +664,9 @@ function Trainer() {
     const guitarLabel = soundingNoteLabel(target.pitch, notation);
     const touchLabel = touchStaffTarget?.label ?? expected;
     const answerLabel = feedback?.guitar ? guitarLabel : naming ? touchLabel : text.answerOnString(touchLabel, target.string);
+    const foundPositions = feedback?.guitar
+      ? playablePositions.filter(position => matchesFindPosition(target, position, 'find-all', 'staff'))
+      : findingAll ? search.found : undefined;
     const shownNote = usingStaff ? undefined : expected;
     const prompt = guitar ? `${guitarText.prompt} · ${guitarLabel}`
       : findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
@@ -749,9 +752,9 @@ function Trainer() {
                   settings={settings}
                   wide={wide}
                   target={naming ? target : undefined}
-                  tapped={feedback?.selected ?? search.mistake}
-                  solution={(feedback && !findingAll) || (guitar && session.hintOpen) ? target : undefined}
-                  found={findingAll ? search.found : undefined}
+                  tapped={feedback?.guitar ? undefined : feedback?.selected ?? search.mistake}
+                  solution={!foundPositions && (feedback || (guitar && session.hintOpen)) ? target : undefined}
+                  found={foundPositions}
                   onSelect={!guitar && !naming && !feedback ? (position) => answer(position, position.pitch) : undefined}
                 />
               </>}
