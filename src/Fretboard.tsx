@@ -20,6 +20,7 @@ type Props = {
   wide?: boolean;
   example?: readonly Position[];
   target?: Position;
+  reference?: Position;
   tapped?: Position;
   solution?: Position;
   found?: readonly Position[];
@@ -28,7 +29,7 @@ type Props = {
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, wide, example, target, tapped, solution, found, knowledge, focusFret, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, example, target, reference, tapped, solution, found, knowledge, focusFret, onSelect }: Props) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
@@ -73,6 +74,7 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
               const enabled = (map || settings.strings.includes(string.number)) && (!knowledge || noteAllowed);
               const knowledgeStatus = knowledge && enabled ? knowledge.get(positionKey(position))?.status ?? 'unseen' : undefined;
               const highlighted = target && samePosition(target, position);
+              const referenceNote = reference && samePosition(reference, position);
               const selected = tapped && samePosition(tapped, position);
               const correct = enabled && (
                 found?.some((item) => samePosition(item, position)) || (solution && (
@@ -80,7 +82,7 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
                 ))
               );
               const exampleNote = example?.some((item) => samePosition(item, position));
-              const showNote = exampleNote || correct || (map && noteAllowed);
+              const showNote = exampleNote || correct || referenceNote || (map && noteAllowed);
               const label = noteLabel(position.note, notation);
               const color = showNote && settings.noteColors ? noteColor(position.note) : undefined;
               const wrong = selected && !example && !map && !correct;
@@ -96,13 +98,14 @@ export function Fretboard({ settings, map, wide, example, target, tapped, soluti
                   ) : (highlighted || selected || showNote) && (
                     <View style={[
                       styles.dot,
-                      highlighted && styles.target,
+                      (highlighted || referenceNote) && styles.target,
                       highlighted && !showNote && settings.noteColors && styles.neutralTarget,
                       wrong && styles.wrong,
                       correct && styles.correct,
                       color && { backgroundColor: color },
                     ]}>
-                      <Text style={[styles.note, highlighted && !settings.noteColors && styles.targetNote, wrong && styles.wrongNote, correct && styles.correctNote, color && styles.coloredNote]}>
+                      <Text style={[styles.note, (highlighted || referenceNote) && !settings.noteColors && styles.targetNote,
+                        wrong && styles.wrongNote, correct && styles.correctNote, color && styles.coloredNote]}>
                         {showNote ? label : highlighted ? '?' : '×'}
                       </Text>
                     </View>

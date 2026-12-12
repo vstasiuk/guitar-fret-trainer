@@ -24,6 +24,7 @@ import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayou
 import { compactNoteRow, shouldSuggestLandscape } from './fretboardLayout';
 import { adjacentTheoryTopic, examples, restoreTheoryTopic, theoryLessons, theoryTopics } from './theory';
 import type { TheoryTopic } from './theory';
+import { theoryPracticeText, theoryQuestions } from './theoryPractice';
 import { StaffNote } from './StaffNote';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
@@ -259,12 +260,76 @@ function FretboardMap({ settings, wide, learned, learnedSaving, onMarkLearned }:
   );
 }
 
-function TheoryGuide({ settings, wide, topic, onTopicChange, boardHeight }: {
-  settings: Settings; wide: boolean; topic: TheoryTopic; onTopicChange: (topic: TheoryTopic) => void; boardHeight: number;
+function TheoryPractice({ settings, wide, topic, onClose }: {
+  settings: Settings; wide: boolean; topic: TheoryTopic; onClose: () => void;
+}) {
+  const styles = useStyles();
+  const text = translations[settings.language];
+  const practiceText = theoryPracticeText[settings.language];
+  const questions = theoryQuestions[topic];
+  const [index, setIndex] = useState(0);
+  const [mistake, setMistake] = useState<Position>();
+  const [solved, setSolved] = useState(false);
+  const [firstTry, setFirstTry] = useState(0);
+  const back = <Button secondary onPress={onClose}>{practiceText.back}</Button>;
+  const question = questions[index];
+  if (!question) return <>
+    <View style={styles.result}>
+      <Text style={styles.score}>{firstTry} / {questions.length}</Text>
+      <Text style={styles.muted}>{text.firstTry}</Text>
+    </View>
+    <Button onPress={() => { setIndex(0); setFirstTry(0); }}>{text.newExercise}</Button>
+    {back}
+  </>;
+
+  const { kind, target } = question;
+  const source = 'source' in question ? question.source : undefined;
+  const notation = topic === 'minor' || topic === 'intervals' ? 'flat' : settings.notation;
+  const prompt = kind === 'note' ? text.findPrompt(noteLabel(target.note, notation), target.string)
+    : kind === 'interval' ? practiceText.interval(target.pitch - question.source.pitch, target.string)
+    : kind === 'degree' ? practiceText.degree(question.degree, target.string) : practiceText[kind](target.string);
+  const fretsShown = questions.flatMap(item => 'source' in item ? [item.source.fret, item.target.fret] : [item.target.fret]);
+  const boardSettings: Settings = { ...settings, mode: 'advanced', notation, noteColors: false,
+    first: Math.max(0, Math.min(...fretsShown) - 1), last: Math.min(12, Math.max(...fretsShown) + 1),
+    strings: strings.map(string => string.number) };
+  function select(position: Position) {
+    playNote(position.pitch, settings.noteSound);
+    if (source && samePosition(source, position)) return;
+    if (!samePosition(target, position)) {
+      setMistake(position);
+      return;
+    }
+    if (!mistake) setFirstTry(firstTry + 1);
+    setMistake(undefined);
+    setSolved(true);
+  }
+
+  return <>
+    <Text style={styles.muted}>{theoryLessons[settings.language][topic].title} · {text.question(index + 1, questions.length)}</Text>
+    <Text accessibilityRole="header" style={wide ? styles.widePracticePrompt : styles.prompt}>{prompt}</Text>
+    <View style={wide ? styles.wideBoardRow : undefined}>
+      <Fretboard key={index} settings={boardSettings} wide={wide} reference={source} tapped={mistake}
+        found={solved ? [target] : undefined} onSelect={solved ? undefined : select} />
+    </View>
+    {solved && <>
+      <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(noteLabel(target.note, notation))}</Text>
+      <Button onPress={() => { setSolved(false); setIndex(index + 1); }}>
+        {index + 1 === questions.length ? text.showResults : text.next}
+      </Button>
+    </>}
+    {mistake && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>{text.tryAgain}</Text>}
+    {back}
+  </>;
+}
+
+function TheoryGuide({ settings, wide, topic, onTopicChange, onScrollToTop, boardHeight }: {
+  settings: Settings; wide: boolean; topic: TheoryTopic; onTopicChange: (topic: TheoryTopic) => void;
+  onScrollToTop: () => void; boardHeight: number;
 }) {
   const styles = useStyles();
   const ui = useSettingsStyles();
   const [expanded, setExpanded] = useState(false);
+  const [practicing, setPracticing] = useState(false);
   const [selected, setSelected] = useState<Position>();
   const text = translations[settings.language];
   const lessons = theoryLessons[settings.language];
@@ -277,6 +342,12 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, boardHeight }: {
   const next = adjacentTheoryTopic(topic, 1);
   const index = theoryTopics.indexOf(topic);
   useEffect(() => setSelected(undefined), [topic]);
+  function showPractice(value: boolean) {
+    setPracticing(value);
+    onScrollToTop();
+  }
+  if (practicing) return <TheoryPractice settings={settings} wide={wide} topic={topic} onClose={() => showPractice(false)} />;
+
   function changeTopic(value: TheoryTopic) {
     setExpanded(false);
     setSelected(undefined);
@@ -339,8 +410,9 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, boardHeight }: {
     {selector}
     {!wide && lesson}
     {board}
-    {navigation}
     {wide && lesson}
+    <Button onPress={() => showPractice(true)}>{theoryPracticeText[settings.language].start}</Button>
+    {navigation}
   </>;
 }
 
@@ -997,6 +1069,7 @@ function Trainer() {
               onPracticePosition={position => start('name', [position])} />}
             {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
               boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
+              onScrollToTop={() => pageScroll.current?.scrollTo({ y: 0, animated: false })}
               onTopicChange={topic => {
                 theoryTopicChanged.current = true;
                 setTheoryTopic(topic);
@@ -1065,6 +1138,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   wideFindControls: { width: '38%', maxWidth: 230, gap: 4 },
   wideFindActionRow: { flexWrap: 'wrap' },
   widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
+  widePracticePrompt: { fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
   wideBoardRow: { flex: 1, minHeight: 208, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
   wideMapNote: { flexDirection: 'column', justifyContent: 'center', alignItems: 'center', maxWidth: 110, gap: 4 },
   wideChoicesScroll: { flexGrow: 0, flexShrink: 0 },
