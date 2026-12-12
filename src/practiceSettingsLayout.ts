@@ -10,9 +10,10 @@ export function practiceChoiceLayout(width: number, fontScale: number, kind: 'st
   return balancedGridLayout(total, columns, width, practiceChoiceGap, minWidth);
 }
 
-export function popularChordLayout(width: number, fontScale: number, total: number, gap: number) {
-  const minWidth = Math.ceil(44 * Math.max(1, fontScale));
-  const columns = Math.max(1, Math.min(6, Math.floor((width + gap) / (minWidth + gap))));
+export function chordChoiceLayout(width: number, fontScale: number, total: number, gap: number, kind: 'notes' | 'types') {
+  const minWidth = Math.ceil((kind === 'types' ? 76 : 44) * Math.max(1, fontScale));
+  const maxColumns = kind === 'types' ? 3 : 6;
+  const columns = Math.max(1, Math.min(maxColumns, Math.floor((width + gap) / (minWidth + gap))));
   return balancedGridLayout(total, columns, width, gap, minWidth);
 }
 

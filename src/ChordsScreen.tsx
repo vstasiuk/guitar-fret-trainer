@@ -11,7 +11,7 @@ import type {Settings} from './music';
 import { radius,space,type } from './design';
 import { themedStyles, useTheme } from './theme';
 import { SettingsChevron, SettingsDivider, useSettingsStyles } from './settingsUI';
-import { popularChordLayout } from './practiceSettingsLayout';
+import { chordChoiceLayout } from './practiceSettingsLayout';
 const audio=requireOptionalNativeModule<{playChord?:(pitches:number[],arpeggio:boolean)=>Promise<void>;stop:()=>Promise<void>}>('GuitarAudio');
 const key='chords.history.v1';
 type History={favorites:string[];recent:string[];popularExpanded?:boolean};
@@ -19,18 +19,38 @@ type Filter='any'|'easy'|'open'|'barre'|'noBarre';
 const valid=(v:unknown):string[]=>Array.isArray(v)?[...new Set(v.filter((id):id is string=>typeof id==='string'&&getCatalog().some(c=>c.id===id)))]:[];
 function Chip({label,selected,onPress,width}:{label:string;selected?:boolean;onPress:()=>void;width?:number}) {
  const styles = useStyles();
- return <Pressable accessibilityRole="button" accessibilityState={{selected:!!selected}} onPress={onPress} style={[styles.chip,width !== undefined && [styles.gridChip, {width}],selected&&styles.selected]}><Text style={[styles.chipText,selected&&styles.selectedText]}>{label}</Text></Pressable>;
+ return <Pressable accessibilityRole="button" accessibilityState={{selected:!!selected}} onPress={onPress} style={[styles.chip,width !== undefined && [styles.gridChip, {width}],selected&&styles.selected]}><Text style={[styles.chipText,width !== undefined && styles.gridChipText,selected&&styles.selectedText]}>{label}</Text></Pressable>;
 }
+function ChordGrid({ options, selected, onSelect, kind = 'notes' }: {
+  options: readonly { value: string; label: string }[];
+  selected: string;
+  onSelect: (value: string) => void;
+  kind?: 'notes' | 'types';
+}) {
+  const styles = useStyles();
+  const [width, setWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  const { rows, cellWidth } = chordChoiceLayout(width, fontScale, options.length, space.sm, kind);
+  let offset = 0;
+  return <View style={styles.grid} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
+    {width > 0 && rows.map(count => {
+      const start = offset;
+      offset += count;
+      return <View key={start} style={styles.gridRow}>
+        {options.slice(start, offset).map(({ value, label }) =>
+          <Chip key={value} label={label} selected={value === selected} width={cellWidth}
+            onPress={() => onSelect(value)} />)}
+      </View>;
+    })}
+  </View>;
+}
+
 export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetails:(offset:number)=>void}) {
  const styles = useStyles();
  const ui = useSettingsStyles();
  const { mode, palette } = useTheme();
  const t=chordTranslations[settings.language],flat=settings.notation==='flat';
  const [query,setQuery]=useState(''),[id,setId]=useState('Am'),[index,setIndex]=useState(0),[filter,setFilter]=useState<Filter>('any');
- const [popularWidth, setPopularWidth] = useState(0);
- const { fontScale } = useWindowDimensions();
- const popularLayout = popularChordLayout(popularWidth, fontScale, popular.length, space.sm);
- let rowOffset = 0;
  const [filtersExpanded, setFiltersExpanded] = useState(false);
  const [history,setHistory]=useState<History>({favorites:[],recent:[]}),[ready,setReady]=useState(false),[error,setError]=useState(false),[audioError,setAudioError]=useState(false);
  useEffect(()=>{let active=true;void AsyncStorage.getItem(key).then(raw=>{if(active&&raw){const data=JSON.parse(raw);setHistory({favorites:valid(data?.favorites),recent:valid(data?.recent).slice(0,18),popularExpanded:data?.popularExpanded!==false});}}).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setReady(true);});return()=>{active=false;void audio?.stop().catch(()=>{});};},[]);
@@ -82,17 +102,8 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
        </Pressable>
        {ready && expanded && <>
          <SettingsDivider />
-         <View style={styles.popularGrid} onLayout={({ nativeEvent }) => setPopularWidth(nativeEvent.layout.width)}>
-           {popularWidth > 0 && popularLayout.rows.map(count => {
-             const offset = rowOffset;
-             rowOffset += count;
-             return <View key={offset} style={styles.popularRow}>
-               {popular.slice(offset, offset + count).map(next =>
-                 <Chip key={next} label={name(next)} selected={id === next} width={popularLayout.cellWidth}
-                   onPress={() => choose(next, { collapsePopular: true })} />)}
-             </View>;
-           })}
-         </View>
+         <ChordGrid options={popular.map(value => ({ value, label: name(value) }))} selected={id}
+           onSelect={next => choose(next, { collapsePopular: true })} />
        </>}
      </View>
      <View style={styles.card} onLayout={e=>{anchor.current.card=e.nativeEvent.layout.y;if(anchor.current.pending){anchor.current.pending=false;showDetails(anchor.current.screen+anchor.current.card);}}}>
@@ -128,10 +139,14 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
      {history.favorites.length>0&&<View style={styles.card}><Text style={styles.heading}>{t.favorites}</Text>{group(history.favorites)}</View>}
      {history.recent.length>0&&<View style={styles.card}><Text style={styles.heading}>{t.recent}</Text>{group(history.recent)}</View>}
      <Text style={styles.heading}>{t.all}</Text>
-     <Text style={styles.secondary}>{t.root}</Text>
-     <View style={styles.group}>{roots.map((r,i)=><Chip key={r} label={noteLabel(i,flat?'flat':'sharp')} selected={i===chord.root} onPress={()=>choose(r+chord.suffix,{jump:false})}/>)}</View>
-     <Text style={styles.secondary}>{t.quality}</Text>
-     <View style={styles.group}>{chordTypes.map(([suffix])=><Chip key={suffix} label={suffix===''?t.major:suffix==='m'?t.minor:suffix.replace('b','♭')} selected={suffix===chord.suffix} onPress={()=>choose(roots[chord.root]+suffix)}/>)}</View>
+     <Text accessibilityRole="header" style={styles.secondary}>{t.root}</Text>
+     <ChordGrid selected={roots[chord.root]} onSelect={root => choose(root + chord.suffix, { jump: false })}
+       options={roots.map((value, index) => ({ value, label: noteLabel(index, flat ? 'flat' : 'sharp') }))} />
+     <Text accessibilityRole="header" style={styles.secondary}>{t.quality}</Text>
+     <ChordGrid kind="types" selected={chord.suffix} onSelect={suffix => choose(roots[chord.root] + suffix)}
+       options={chordTypes.map(([value]) => ({
+         value, label: value === '' ? t.major : value === 'm' ? t.minor : value.replace('b', '♭'),
+       }))} />
 
    </>}
    {error&&<Text style={styles.secondary}>{t.storage}</Text>}
@@ -142,6 +157,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
  input:{backgroundColor:palette.surface,borderRadius:radius.md,borderColor:palette.border,borderWidth:1,minHeight:48,paddingHorizontal:space.md,color:palette.ink,fontSize:17},
  filterValue:{...type.caption,color:palette.secondary,flexShrink:1,textAlign:'right'},
  headingRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:44,gap:space.sm},heading:{...type.heading,color:palette.ink,flexShrink:1},title:{...type.title,color:palette.ink},secondary:{...type.caption,color:palette.secondary},
- gridChip:{paddingHorizontal:space.xs},popularGrid:{gap:space.sm},popularRow:{flexDirection:'row',justifyContent:'center',gap:space.sm},
+ gridChip:{paddingHorizontal:space.xs},gridChipText:{textAlign:'center'},
+ grid:{gap:space.sm},gridRow:{flexDirection:'row',justifyContent:'center',gap:space.sm},
  group:{flexDirection:'row',flexWrap:'wrap',gap:space.sm},chip:{minHeight:44,minWidth:44,paddingHorizontal:space.md,paddingVertical:space.sm,borderRadius:radius.sm,backgroundColor:palette.tint,justifyContent:'center',alignItems:'center'},selected:{backgroundColor:palette.accent},chipText:{...type.body,color:palette.ink},selectedText:{color:palette.onAccent},disabled:{opacity:.35},
 }));
