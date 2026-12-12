@@ -7,13 +7,23 @@ export function practiceChoiceLayout(width: number, fontScale: number, kind: 'st
   const columns = kind === 'strings'
     ? capacity >= 6 ? 6 : capacity >= 3 ? 3 : Math.min(2, capacity)
     : Math.min(7, capacity);
+  return balancedGridLayout(total, columns, width, practiceChoiceGap, minWidth);
+}
+
+export function popularChordLayout(width: number, fontScale: number, total: number, gap: number) {
+  const minWidth = Math.ceil(44 * Math.max(1, fontScale));
+  const columns = Math.max(1, Math.min(6, Math.floor((width + gap) / (minWidth + gap))));
+  return balancedGridLayout(total, columns, width, gap, minWidth);
+}
+
+function balancedGridLayout(total: number, columns: number, width: number, gap: number, minWidth: number) {
   const rowCount = Math.ceil(total / columns);
   const base = Math.floor(total / rowCount);
   const remainder = total % rowCount;
   const rows = Array.from({ length: rowCount }, (_, i) => base + Number(i < remainder));
   const maxColumns = Math.max(...rows);
   const cellWidth = width > 0
-    ? Math.max(1, Math.floor((width - practiceChoiceGap * (maxColumns - 1)) / maxColumns))
+    ? Math.max(1, Math.floor((width - gap * (maxColumns - 1)) / maxColumns))
     : minWidth;
   return { rows, cellWidth };
 }

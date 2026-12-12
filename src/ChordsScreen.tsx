@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {AppState,Keyboard,Pressable,Text,TextInput,View,StyleSheet} from 'react-native';
+import {AppState,Keyboard,Pressable,Text,TextInput,View,StyleSheet,useWindowDimensions} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {requireOptionalNativeModule} from 'expo';
 import {getCatalog,chordNotes,chordName,chordTypes,pitches,popular,roots,searchChords} from './chords';
@@ -10,17 +10,22 @@ import {noteLabel} from './music';
 import type {Settings} from './music';
 import {palette,radius,space,type} from './design';
 import { SettingsChevron, SettingsDivider, ui } from './settingsUI';
+import { popularChordLayout } from './practiceSettingsLayout';
 const audio=requireOptionalNativeModule<{playChord?:(pitches:number[],arpeggio:boolean)=>Promise<void>;stop:()=>Promise<void>}>('GuitarAudio');
 const key='chords.history.v1';
 type History={favorites:string[];recent:string[];popularExpanded?:boolean};
 type Filter='any'|'easy'|'open'|'barre'|'noBarre';
 const valid=(v:unknown):string[]=>Array.isArray(v)?[...new Set(v.filter((id):id is string=>typeof id==='string'&&getCatalog().some(c=>c.id===id)))]:[];
-function Chip({label,selected,onPress}:{label:string;selected?:boolean;onPress:()=>void}) {
- return <Pressable accessibilityRole="button" accessibilityState={{selected:!!selected}} onPress={onPress} style={[styles.chip,selected&&styles.selected]}><Text style={[styles.chipText,selected&&styles.selectedText]}>{label}</Text></Pressable>;
+function Chip({label,selected,onPress,width}:{label:string;selected?:boolean;onPress:()=>void;width?:number}) {
+ return <Pressable accessibilityRole="button" accessibilityState={{selected:!!selected}} onPress={onPress} style={[styles.chip,width !== undefined && [styles.gridChip, {width}],selected&&styles.selected]}><Text style={[styles.chipText,selected&&styles.selectedText]}>{label}</Text></Pressable>;
 }
 export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetails:(offset:number)=>void}) {
  const t=chordTranslations[settings.language],flat=settings.notation==='flat';
  const [query,setQuery]=useState(''),[id,setId]=useState('Am'),[index,setIndex]=useState(0),[filter,setFilter]=useState<Filter>('any');
+ const [popularWidth, setPopularWidth] = useState(0);
+ const { fontScale } = useWindowDimensions();
+ const popularLayout = popularChordLayout(popularWidth, fontScale, popular.length, space.sm);
+ let rowOffset = 0;
  const [filtersExpanded, setFiltersExpanded] = useState(false);
  const [history,setHistory]=useState<History>({favorites:[],recent:[]}),[ready,setReady]=useState(false),[error,setError]=useState(false),[audioError,setAudioError]=useState(false);
  useEffect(()=>{let active=true;void AsyncStorage.getItem(key).then(raw=>{if(active&&raw){const data=JSON.parse(raw);setHistory({favorites:valid(data?.favorites),recent:valid(data?.recent).slice(0,18),popularExpanded:data?.popularExpanded!==false});}}).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setReady(true);});return()=>{active=false;void audio?.stop().catch(()=>{});};},[]);
@@ -72,7 +77,17 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
        </Pressable>
        {ready && expanded && <>
          <SettingsDivider />
-         {group(popular, next => choose(next, { collapsePopular: true }))}
+         <View style={styles.popularGrid} onLayout={({ nativeEvent }) => setPopularWidth(nativeEvent.layout.width)}>
+           {popularWidth > 0 && popularLayout.rows.map(count => {
+             const offset = rowOffset;
+             rowOffset += count;
+             return <View key={offset} style={styles.popularRow}>
+               {popular.slice(offset, offset + count).map(next =>
+                 <Chip key={next} label={name(next)} selected={id === next} width={popularLayout.cellWidth}
+                   onPress={() => choose(next, { collapsePopular: true })} />)}
+             </View>;
+           })}
+         </View>
        </>}
      </View>
      <View style={styles.card} onLayout={e=>{anchor.current.card=e.nativeEvent.layout.y;if(anchor.current.pending){anchor.current.pending=false;showDetails(anchor.current.screen+anchor.current.card);}}}>
@@ -122,5 +137,6 @@ const styles=StyleSheet.create({
  input:{backgroundColor:palette.settingsSurface,borderRadius:radius.md,borderColor:palette.border,borderWidth:1,minHeight:48,paddingHorizontal:space.md,color:palette.ink,fontSize:17},
  filterValue:{...type.caption,color:palette.secondary,flexShrink:1,textAlign:'right'},
  headingRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:44,gap:space.sm},heading:{...type.heading,color:palette.ink,flexShrink:1},title:{...type.title,color:palette.ink},secondary:{...type.caption,color:palette.secondary},
+ gridChip:{paddingHorizontal:space.xs},popularGrid:{gap:space.sm},popularRow:{flexDirection:'row',justifyContent:'center',gap:space.sm},
  group:{flexDirection:'row',flexWrap:'wrap',gap:space.sm},chip:{minHeight:44,minWidth:44,paddingHorizontal:space.md,paddingVertical:space.sm,borderRadius:radius.sm,backgroundColor:palette.tint,justifyContent:'center',alignItems:'center'},selected:{backgroundColor:palette.accent},chipText:{...type.body,color:palette.ink},selectedText:{color:palette.onAccent},disabled:{opacity:.35},
 });
