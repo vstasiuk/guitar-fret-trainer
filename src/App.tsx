@@ -40,6 +40,7 @@ import { TunerScreen } from './TunerScreen';
 import { guitarPracticeTranslations } from './guitarPracticeTranslations';
 import { useGuitarPractice } from './useGuitarPractice';
 import { useQuestionTimer } from './useQuestionTimer';
+import { ProgressBackupSettings } from './ProgressBackupSettings';
 import { createSession, finishQuestion, switchFindInput } from './practiceSession';
 import type { Session } from './practiceSession';
 import { tunerTranslations } from './tunerTranslations';
@@ -565,9 +566,10 @@ function PracticeKnowledgeMap({ settings, entries, learned, onPractice }: {
   </>;
 }
 
-function PracticeHistory({ settings, ready, learned, onReview, onPracticePosition }: {
+function PracticeHistory({ settings, ready, revision, learned, onReview, onPracticePosition }: {
   settings: Settings;
   ready: boolean;
+  revision: number;
   learned?: ReadonlySet<string>;
   onReview: (review: WeakPractice) => void;
   onPracticePosition: (position: Position) => void;
@@ -582,12 +584,15 @@ function PracticeHistory({ settings, ready, learned, onReview, onPracticePositio
   const [today, setToday] = useState(() => practiceDay(new Date()));
   useEffect(() => {
     let active = true;
-    loadPractice().then(items => { if (active) setEntries(items); })
+    loadPractice().then(items => { if (active) { setEntries(items); setError(false); } })
       .catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, [revision]);
+  useEffect(() => {
     const refresh = () => setToday(practiceDay(new Date()));
     const timer = setInterval(refresh, 60000);
     const listener = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
-    return () => { active = false; clearInterval(timer); listener.remove(); };
+    return () => { clearInterval(timer); listener.remove(); };
   }, []);
   if (error) return <Text style={styles.incorrect}>{text.historyError}</Text>;
   if (!entries) return <Text style={styles.muted}>{text.historyLoading}</Text>;
@@ -828,6 +833,11 @@ function Trainer() {
       setLearned(next);
     }).catch(() => Alert.alert(text.markLearned, text.storageError))
       .finally(() => setLearnedSaving(false));
+  }
+
+  function onProgressRestored() {
+    setPracticeRevision(value => value + 1);
+    void loadLearnedPositions().then(setLearned).catch(() => setStorageError(true));
   }
 
   function changeAnswerMethod(guitar: boolean) {
@@ -1139,6 +1149,9 @@ function Trainer() {
                 {theme.ready && <ThemeSettings language={settings.language} />}
                 {theme.storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
                 <ReminderSettings language={settings.language} reminders={reminders} />
+                {(Platform.OS === 'android' || Platform.OS === 'ios') && (
+                  <ProgressBackupSettings language={settings.language} onRestored={onProgressRestored} />
+                )}
                 <SettingsGroup title={text.settingsAbout}>
                   {(Platform.OS === 'android' || Platform.OS === 'ios') && <>
                     <SettingsRow icon="↻" label={updates.checking ? text.checkingUpdates : text.checkUpdates} disabled={updates.checking || !ready} onPress={updates.check} />
@@ -1164,7 +1177,8 @@ function Trainer() {
             </>}
             {(page === 'tuner' || page === 'guitar-tuning') && <TunerScreen language={settings.language} />}
             {page === 'guitar-tuning' && <Button onPress={beginGuitarPractice}>{guitarStartLabel}</Button>}
-            {page === 'history' && <PracticeHistory settings={settings} ready={ready} learned={learned} onReview={startWeakPractice}
+            {page === 'history' && <PracticeHistory settings={settings} ready={ready} revision={practiceRevision}
+              learned={learned} onReview={startWeakPractice}
               onPracticePosition={position => start('name', [position])} />}
             {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
               boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}

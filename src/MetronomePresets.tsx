@@ -10,13 +10,14 @@ import type { Language } from './music';
 import { radius, space } from './design';
 import { themedStyles, useTheme } from './theme';
 import { SettingsChevron } from './settingsUI';
+import { progressKeys } from './progressStorageKeys';
+import { queueProgressOperation, waitForProgressWrites } from './progressStorageQueue';
 
 type Preset = { id: string; name: string; settings: MetronomeSettings };
-const storageKey = 'metronome-presets.v1';
-let pendingWrite: Promise<void> = Promise.resolve();
+const storageKey = progressKeys.rhythms;
 
 async function loadPresets(): Promise<Preset[]> {
-  await pendingWrite;
+  await waitForProgressWrites();
   const raw = await AsyncStorage.getItem(storageKey);
   const rows: unknown = raw === null ? [] : JSON.parse(raw);
   if (!Array.isArray(rows)) throw new Error('Invalid metronome presets');
@@ -65,10 +66,8 @@ export function MetronomePresets({ language, settings, canSave, canPlay, onPlay,
     if (writeInProgress.current) return;
     writeInProgress.current = true;
     setWriting(true);
-    const operation = pendingWrite.then(() => AsyncStorage.setItem(storageKey, JSON.stringify(next)));
-    pendingWrite = operation.catch(() => {});
     try {
-      await operation;
+      await queueProgressOperation(() => AsyncStorage.setItem(storageKey, JSON.stringify(next)));
       setPresets(next);
       setEditor(undefined);
       setExpanded(true);

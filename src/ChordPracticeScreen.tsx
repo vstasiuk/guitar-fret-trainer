@@ -16,9 +16,10 @@ import { radius, space, type } from './design';
 import { themedStyles, useTheme } from './theme';
 import { useMetronomePlayback } from './useMetronomePlayback';
 import { translations } from './translations';
+import { progressKeys } from './progressStorageKeys';
+import { queueProgressOperation, waitForProgressWrites } from './progressStorageQueue';
 
-const storageKey = 'chord-practice.v1';
-let writes = Promise.resolve();
+const storageKey = progressKeys.chordPractice;
 
 function Action({ label, accessibilityLabel, disabled, primary, onPress }: {
   label: string; accessibilityLabel?: string; disabled?: boolean; primary?: boolean; onPress: () => void;
@@ -50,7 +51,7 @@ export function ChordPracticeScreen({ settings }: { settings: Settings }) {
   useEffect(() => {
     let active = true;
     mounted.current = true;
-    void writes.then(() => AsyncStorage.getItem(storageKey)).then(raw => {
+    void waitForProgressWrites().then(() => AsyncStorage.getItem(storageKey)).then(raw => {
       if (!active || !raw) return;
       const restored = normalizeChordPractice(JSON.parse(raw));
       currentDraft.current = restored;
@@ -67,8 +68,7 @@ export function ChordPracticeScreen({ settings }: { settings: Settings }) {
     currentDraft.current = next;
     setDraft(next);
     setStorageError(false);
-    const write = writes.then(() => AsyncStorage.setItem(storageKey, JSON.stringify(next)));
-    writes = write.catch(() => {});
+    const write = queueProgressOperation(() => AsyncStorage.setItem(storageKey, JSON.stringify(next)));
     void write.catch(() => { if (mounted.current && currentDraft.current === next) setStorageError(true); });
   }
 
