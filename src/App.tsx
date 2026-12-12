@@ -732,8 +732,8 @@ function Trainer() {
               {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
               <Text style={[styles.muted, styles.questionCount, wide && { flex: 0 }]}>{text.question(index + 1, questions.length)}</Text>
               {findingOnString && (
-                <Pressable accessibilityRole="switch" accessibilityLabel={text.staff}
-                  accessibilityState={{ checked: findStaffEnabled }}
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={findStaffEnabled ? guitarText.hideStaff : guitarText.showStaff}
                   onPress={() => updateSettings(guitar ? { ...settings, guitarStaff: !findStaffEnabled }
                     : { ...settings, touchFindStaff: !findStaffEnabled })}
                   style={({ pressed }) => [styles.rotateButton, findStaffEnabled && styles.staffToggleOn,
@@ -741,7 +741,7 @@ function Trainer() {
                   <View accessible={false} style={styles.staffToggleIcon}>
                     <Text allowFontScaling={false} style={[styles.staffToggleNote,
                       findStaffEnabled && styles.staffToggleNoteOn]}>♪</Text>
-                    {!findStaffEnabled && <View style={styles.staffToggleSlash} />}
+                    {findStaffEnabled && <View style={styles.staffToggleSlash} />}
                   </View>
                 </Pressable>
               )}
@@ -939,7 +939,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   staffToggleNote: { color: palette.accent, fontSize: 23, lineHeight: 26, fontWeight: '700', includeFontPadding: false },
   staffToggleNoteOn: { color: palette.onAccent },
   staffToggleSlash: { position: 'absolute', alignSelf: 'center', width: 24, height: 2, borderRadius: 1,
-    backgroundColor: palette.accent, transform: [{ rotate: '-45deg' }] },
+    backgroundColor: palette.onAccent, transform: [{ rotate: '-45deg' }] },
   findStaff: { alignSelf: 'center' },
   rotateGlyph: { width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
   phoneOutline: { width: 22, height: 13, borderWidth: 1.8, borderColor: palette.accent, borderRadius: 3 },
