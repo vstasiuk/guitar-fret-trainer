@@ -659,6 +659,7 @@ function Trainer() {
     const guitarStaffTarget = guitar && settings.guitarStaff
       ? touchStaffTarget ?? staffPlacement(target.pitch, spelling)
       : undefined;
+    const wideGuitar = wide && guitar;
     const expected = noteLabel(target.note, notation);
     const guitarLabel = soundingNoteLabel(target.pitch, notation);
     const touchLabel = touchStaffTarget?.label ?? expected;
@@ -677,6 +678,19 @@ function Trainer() {
       setSession(next.session);
       if (next.done) setPage('result');
     }
+
+    const answerMethod = exercise === 'find' && (
+      <SettingsSegments options={[
+        { value: 'touch', label: guitarText.touch },
+        { value: 'guitar', label: guitarText.guitar },
+      ]} value={guitar ? 'guitar' : 'touch'} onChange={value => changeAnswerMethod(value === 'guitar')} />
+    );
+    const guitarStaff = guitarStaffTarget && <StaffNote placement={guitarStaffTarget} label={guitarLabel} />;
+    const guitarStatus = guitar && !feedback && <>
+      <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
+      {(guitarPractice.status === 'error' || guitarPractice.status === 'denied') &&
+        <Button onPress={guitarPractice.retry}>{guitarText.retry}</Button>}
+    </>;
 
     return (
       <>
@@ -699,29 +713,25 @@ function Trainer() {
                   </View>
                 </Pressable>
               )}
-              {(!guitar || session.hintOpen || !!feedback || desiredLandscape) && orientationButton}
+              {orientationButton}
             </View>
             <View style={styles.track}>
               <View style={[styles.fill, { width: `${100 * ((index + Number(Boolean(feedback))) / questions.length)}%` }]} />
             </View>
-            {exercise === 'find' && <View style={wide && styles.wideAnswerMethod}>
-              <SettingsSegments options={[
-                { value: 'touch', label: guitarText.touch },
-                { value: 'guitar', label: guitarText.guitar },
-              ]} value={guitar ? 'guitar' : 'touch'} onChange={value => changeAnswerMethod(value === 'guitar')} />
-            </View>}
+            {answerMethod && !wideGuitar && <View style={wide && styles.wideAnswerMethod}>{answerMethod}</View>}
             {!wide && <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>}
-            {guitarStaffTarget && (
-              <View style={styles.guitarStaff}><StaffNote placement={guitarStaffTarget} label={guitarLabel} /></View>
-            )}
+            {!wide && guitarStaff && <View style={styles.guitarStaff}>{guitarStaff}</View>}
             {(!guitar || session.hintOpen || !!feedback) && orientationHint}{orientationError}
-            {guitar && !feedback && <>
-              <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
-              {(guitarPractice.status === 'error' || guitarPractice.status === 'denied') &&
-                <Button onPress={guitarPractice.retry}>{guitarText.retry}</Button>}
-            </>}
+            {!wide && guitarStatus}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             <View style={wide ? styles.wideBoardRow : undefined}>
+              {wideGuitar && <View style={styles.wideFindControls}>
+                <View style={styles.wideFindControlRow}>
+                  <View style={styles.wideFindMethod}>{answerMethod}</View>
+                  {guitarStaff}
+                </View>
+                {guitarStatus}
+              </View>}
               {(!guitar && ((touchStaffTarget && !naming) || findingAll)) && (
                 <View style={[styles.noteRow, wide && styles.wideMapNote]}>
                   {touchStaffTarget && !naming && <StaffNote placement={touchStaffTarget} label={touchStaffTarget.label} />}
@@ -943,6 +953,9 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
   wideContent: { flex: 1, maxWidth: '100%', gap: 4 },
   wideAnswerMethod: { width: 340, maxWidth: '100%', alignSelf: 'center' },
+  wideFindControls: { width: '38%', maxWidth: 230, justifyContent: 'center', gap: 4 },
+  wideFindControlRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  wideFindMethod: { flex: 1, minWidth: 0 },
   widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
   wideBoardRow: { flex: 1, minHeight: 208, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
   wideMapNote: { flexDirection: 'column', justifyContent: 'center', alignItems: 'center', maxWidth: 110, gap: 4 },
