@@ -19,6 +19,13 @@ const open: Record<string, number[]> = {
   G7:[3,2,0,0,0,1], C7:[-1,3,2,3,1,0], B7:[-1,2,1,2,0,2],
   B:[-1,2,4,4,4,2], Bm:[-1,2,4,4,3,2], 'F#m':[2,4,4,2,2,2],
 };
+export const chordDiagramFretCount = 4;
+
+export function chordDiagramStart(frets: readonly number[]) {
+  const pressed = frets.filter(fret => fret > 0);
+  return Math.max(...pressed) <= chordDiagramFretCount ? 1 : Math.min(...pressed);
+}
+
 export function pitches(shape:Shape) { return shape.frets.flatMap((f,i)=>f<0?[]:[tuning[i]+f]); }
 function fingering(frets:number[]): Shape | undefined {
   const pressed = frets.filter(f=>f>0);

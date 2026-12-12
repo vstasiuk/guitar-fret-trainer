@@ -1,10 +1,10 @@
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import {palette} from './design';
+import {chordDiagramFretCount,chordDiagramStart} from './chords';
 import type {Shape} from './chords';
 export function ChordDiagram({shape,fretLabel}:{shape:Shape;fretLabel:string}) {
- const start=Math.max(1,Math.min(...shape.frets.filter(f=>f>0)));
- const base=start<=1?1:start;
- const width=Math.max(120,Math.min(216,useWindowDimensions().width-128)), step=width/5, height=152, row=height/4;
+ const base=chordDiagramStart(shape.frets);
+ const width=Math.max(120,Math.min(216,useWindowDimensions().width-128)), step=width/5, height=152, row=height/chordDiagramFretCount;
  return <View accessible accessibilityLabel={shape.frets.map((f,i)=>`${['E','A','D','G','B','E'][i]}: ${f<0?'×':f}, ${shape.fingers[i]||''}`).join('; ')} style={styles.container}>
    <View style={{width,height:24,position:'relative'}}>
      {shape.frets.map((f,i)=><Text key={i} style={[styles.marker,{left:i*step-12}]}>{f<0?'×':f===0?'○':''}</Text>)}
@@ -12,7 +12,7 @@ export function ChordDiagram({shape,fretLabel}:{shape:Shape;fretLabel:string}) {
    <View style={{width,height,position:'relative'}}>
      <Text style={[styles.fret,{right:width+6}]}>{base} {fretLabel}</Text>
      {shape.frets.map((_,i)=><View key={i} style={[styles.string,{left:i*step,width:1+(5-i)*0.25,height}]}/>)}
-     {Array.from({length:5},(_,i)=><View key={i} style={[styles.line,{top:i*row,width,height:i===0&&base===1?4:1}]}/>)}
+     {Array.from({length:chordDiagramFretCount+1},(_,i)=><View key={i} style={[styles.line,{top:i*row,width,height:i===0&&base===1?4:1}]}/>)}
      {shape.barre&&<View style={[styles.barre,{left:shape.barre.from*step-12,top:(shape.barre.fret-base+0.5)*row-12,width:(shape.barre.to-shape.barre.from)*step+24}]}/>}
      {shape.frets.map((f,i)=>f>0&&<View key={i} style={[styles.dot,{left:i*step-12,top:(f-base+0.5)*row-12}]}><Text style={styles.finger}>{shape.fingers[i]}</Text></View>)}
    </View>

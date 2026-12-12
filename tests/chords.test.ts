@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {getCatalog,chordNotes,pitches,popular,searchChords} from '../src/chords.ts';
+import {getCatalog,chordDiagramFretCount,chordDiagramStart,chordNotes,pitches,popular,searchChords} from '../src/chords.ts';
 const catalog=getCatalog();
 test('all 216 chords have valid playable shapes',()=>{
   assert.equal(catalog.length,216);
@@ -35,5 +35,17 @@ test('theoretical note spellings, safe audio range and barre geometry',()=>{
       assert.equal(shape.fingers[from],1);
       assert.equal(shape.fingers[to],1);
     }
+  }
+});
+
+test('chord diagrams start at fret 1 whenever the shape fits', () => {
+  for (const id of ['A', 'G', 'B']) {
+    assert.equal(chordDiagramStart(searchChords(id)[0].shapes[0].frets), 1, id);
+  }
+  assert.equal(chordDiagramStart([-1, 0, 0, 0, 0, 0]), 1);
+  assert.equal(chordDiagramStart([-1, 2, 4, 4, 5, 2]), 2);
+  for (const chord of catalog) for (const shape of chord.shapes) {
+    const base = chordDiagramStart(shape.frets);
+    assert.ok(shape.frets.every(fret => fret <= 0 || (fret >= base && fret < base + chordDiagramFretCount)), chord.id);
   }
 });
