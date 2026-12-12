@@ -70,7 +70,8 @@ const languages = [
 ] as const;
 const notationChoices = ['sharp', 'flat', 'both'] as const;
 
-type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
+type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'theory-practice'
+  | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
 
 function Button({ children, onPress, secondary, disabled, selected }: {
   children: ReactNode;
@@ -262,36 +263,93 @@ function FretboardMap({ settings, wide, learned, learnedSaving, onMarkLearned }:
   );
 }
 
-function TheoryPractice({ settings, wide, topic, onClose }: {
-  settings: Settings; wide: boolean; topic: TheoryTopic; onClose: () => void;
+function ExerciseBackButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles();
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
+    <Text accessible={false} style={styles.backGlyph}>‹</Text>
+  </Pressable>;
+}
+
+function ExerciseInput({ language, guitar, vertical, onChange }: {
+  language: Settings['language']; guitar: boolean; vertical: boolean; onChange: (guitar: boolean) => void;
+}) {
+  const text = guitarPracticeTranslations[language];
+  return <SettingsSegments vertical={vertical} options={[
+    { value: 'touch', label: text.touch }, { value: 'guitar', label: text.guitar },
+  ]} value={guitar ? 'guitar' : 'touch'} onChange={value => onChange(value === 'guitar')} />;
+}
+
+function ExerciseProgress({ completed, total }: { completed: number; total: number }) {
+  const styles = useStyles();
+  return <View style={styles.track}>
+    <View style={[styles.fill, { width: `${100 * completed / total}%` }]} />
+  </View>;
+}
+
+function isExerciseStaffVisible(settings: Settings, guitar: boolean) {
+  return guitar ? settings.guitarStaff : settings.touchFindStaff ?? (settings.noteDisplay === 'staff');
+}
+
+function ExerciseStaffToggle({ settings, guitar, onUpdate }: {
+  settings: Settings; guitar: boolean; onUpdate: (settings: Settings) => void;
+}) {
+  const styles = useStyles();
+  const text = guitarPracticeTranslations[settings.language];
+  const visible = isExerciseStaffVisible(settings, guitar);
+  return <Pressable accessibilityRole="button" accessibilityLabel={visible ? text.hideStaff : text.showStaff}
+    onPress={() => onUpdate(guitar ? { ...settings, guitarStaff: !visible } : { ...settings, touchFindStaff: !visible })}
+    style={({ pressed }) => [styles.rotateButton, visible && styles.staffToggleOn, pressed && styles.pressed]}>
+    <View accessible={false} style={styles.staffToggleIcon}>
+      <Text allowFontScaling={false} style={[styles.staffToggleNote, visible && styles.staffToggleNoteOn]}>♪</Text>
+      {visible && <View style={styles.staffToggleSlash} />}
+    </View>
+  </Pressable>;
+}
+
+function ExerciseStaff({ placement, label, visible }: {
+  placement: ReturnType<typeof staffPlacement>; label: string; visible: boolean;
+}) {
+  const styles = useStyles();
+  return <View style={[styles.findStaff, !visible && styles.hiddenFindStaff]} accessibilityElementsHidden={!visible}
+    importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}>
+    <StaffNote placement={placement} label={label} />
+  </View>;
+}
+
+function TheoryPractice({ settings, wide, topic, orientationButton, orientationError, onClose, onUpdate }: {
+  settings: Settings; wide: boolean; topic: TheoryTopic; orientationButton: ReactNode; orientationError: ReactNode;
+  onClose: () => void; onUpdate: (settings: Settings) => void;
 }) {
   const styles = useStyles();
   const text = translations[settings.language];
   const practiceText = theoryPracticeText[settings.language];
   const guitarText = guitarPracticeTranslations[settings.language];
   const questions = theoryQuestions[topic];
-  const [input, setInput] = useState<'touch' | 'guitar'>('touch');
+  const [guitar, setGuitar] = useState(false);
   const [progress, setProgress] = useState<{
     index: number;
     firstTry: number;
     mistake?: Position | true;
     solvedBy?: 'touch' | 'guitar';
+    hint?: boolean;
   }>({ index: 0, firstTry: 0 });
-  const { index, firstTry, mistake, solvedBy } = progress;
-  const guitar = input === 'guitar';
+  const { index, firstTry, mistake, solvedBy, hint } = progress;
   const question = questions[index];
   const guitarPractice = useGuitarPractice(guitar && !!question, () => guitarAudio?.stop(), pitch => {
     if (guitar) submit(pitch);
   });
   const back = <Button secondary onPress={onClose}>{practiceText.back}</Button>;
-  if (!question) return <>
-    <View style={styles.result}>
-      <Text style={styles.score}>{firstTry} / {questions.length}</Text>
-      <Text style={styles.muted}>{text.firstTry}</Text>
+  if (!question) return <ScrollView contentContainerStyle={wide ? styles.wideScroll : styles.exerciseScroll}>
+    <View style={styles.content}>
+      <View style={styles.result}>
+        <Text style={styles.score}>{firstTry} / {questions.length}</Text>
+        <Text style={styles.muted}>{text.firstTry}</Text>
+      </View>
+      <Button onPress={() => setProgress({ index: 0, firstTry: 0 })}>{text.newExercise}</Button>
+      {back}
     </View>
-    <Button onPress={() => setProgress({ index: 0, firstTry: 0 })}>{text.newExercise}</Button>
-    {back}
-  </>;
+  </ScrollView>;
 
   const { kind, target } = question;
   const source = 'source' in question ? question.source : undefined;
@@ -303,6 +361,12 @@ function TheoryPractice({ settings, wide, topic, onClose }: {
   const boardSettings: Settings = { ...settings, mode: 'advanced', notation, noteColors: false,
     first: Math.max(0, Math.min(...fretsShown) - 1), last: Math.min(12, Math.max(...fretsShown) + 1),
     strings: strings.map(string => string.number) };
+  const staffEnabled = isExerciseStaffVisible(settings, guitar);
+  const staffPitch = !solvedBy && !hint && source ? source.pitch : target.pitch;
+  const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
+  const placement = staffPlacement(staffPitch, spelling);
+  const staff = (staffEnabled || wide) && <ExerciseStaff placement={placement} visible={staffEnabled}
+    label={guitar ? soundingNoteLabel(staffPitch, notation) : placement.label} />;
   function submit(answer: Position | number) {
     if (!question) return;
     const correct = gradeTheoryAnswer(question, answer);
@@ -316,10 +380,11 @@ function TheoryPractice({ settings, wide, topic, onClose }: {
     });
   }
 
-  const inputChoice = <SettingsSegments vertical={wide} options={[
-    { value: 'touch', label: guitarText.touch },
-    { value: 'guitar', label: guitarText.guitar },
-  ]} value={input} onChange={setInput} />;
+  function advance() {
+    setProgress(current => current.index === index ? { index: index + 1, firstTry: current.firstTry } : current);
+  }
+
+  const inputChoice = <ExerciseInput language={settings.language} guitar={guitar} vertical={wide} onChange={setGuitar} />;
   const guitarStatus = guitar && !solvedBy && <>
     <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
     {guitarPractice.status === 'listening' && <Text style={styles.muted}>{practiceText.guitarHint}</Text>}
@@ -331,42 +396,63 @@ function TheoryPractice({ settings, wide, topic, onClose }: {
   const feedback = solvedBy ? <>
       <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(solvedBy === 'guitar'
         ? soundingNoteLabel(target.pitch, notation) : noteLabel(target.note, notation))}</Text>
-      <Button onPress={() => setProgress(current => current.index === index
-        ? { index: index + 1, firstTry: current.firstTry } : current)}>
+      <Button onPress={advance}>
         {index + 1 === questions.length ? text.showResults : text.next}
       </Button>
-    </> : visibleMistake && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>
-      {guitar ? guitarText.wrong : text.tryAgain}
-    </Text>;
+    </> : (visibleMistake || hint) && <>
+      <Text accessibilityLiveRegion="polite" style={hint ? styles.muted : styles.incorrect}>
+        {hint ? text.correctAnswer(text.answerOnString(noteLabel(target.note, notation), target.string))
+          : guitar ? guitarText.wrong : text.tryAgain}
+      </Text>
+      <View style={[styles.actionRow, wide && styles.wideFindActionRow]}>
+        <Button secondary onPress={advance}>{text.skip}</Button>
+        {!hint && <View style={styles.hintAction}>
+          <Button onPress={() => setProgress(current => current.index === index ? { ...current, hint: true } : current)}>{text.hint}</Button>
+        </View>}
+      </View>
+    </>;
   const found = solvedBy === 'guitar' ? availablePositions(boardSettings).filter(position => position.pitch === target.pitch)
-    : solvedBy === 'touch' ? [target] : undefined;
+    : solvedBy === 'touch' || hint ? [target] : undefined;
   return <>
-    <Text style={styles.muted}>{theoryLessons[settings.language][topic].title} · {text.question(index + 1, questions.length)}</Text>
-    {!wide && inputChoice}
-    <Text accessibilityRole="header" style={wide ? styles.widePracticePrompt : styles.prompt}>{prompt}</Text>
-    {!wide && guitarStatus}
-    <View style={wide ? styles.wideBoardRow : undefined}>
-      {wide && <View style={styles.wideFindControls}>{inputChoice}{guitarStatus}{feedback}{back}</View>}
-      <Fretboard key={index} settings={boardSettings} wide={wide} reference={source}
-        tapped={!guitar && typeof mistake === 'object' ? mistake : undefined} found={found}
-        focusFret={solvedBy === 'guitar' && found?.length ? Math.min(...found.map(({ fret }) => fret)) : undefined}
-        onSelect={guitar || solvedBy ? undefined : position => {
-          playNote(position.pitch, settings.noteSound);
-          submit(position);
-        }} />
-    </View>
-    {!wide && <>{feedback}{back}</>}
+    <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={wide ? styles.wideScroll : styles.exerciseScroll}>
+      <View style={[styles.content, wide ? styles.wideContent : styles.quizContent]}>
+        <View style={styles.quizHeader}>
+          <ExerciseBackButton label={practiceText.back} onPress={onClose} />
+          {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
+          <Text style={[styles.muted, styles.questionCount, wide && styles.wideQuestionCount]}>{text.question(index + 1, questions.length)}</Text>
+          <ExerciseStaffToggle settings={settings} guitar={guitar} onUpdate={onUpdate} />
+          {orientationButton}
+        </View>
+        <ExerciseProgress completed={index + Number(!!solvedBy)} total={questions.length} />
+        {!wide && <>{inputChoice}<Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>{staff}{guitarStatus}</>}
+        {orientationError}
+        <View style={wide ? styles.wideBoardRow : undefined}>
+          {wide && <View style={styles.wideFindControls}>{inputChoice}{staff}{guitarStatus}{feedback}</View>}
+          <Fretboard settings={boardSettings} wide={wide} reference={source}
+            tapped={!guitar && typeof mistake === 'object' ? mistake : undefined} found={found}
+            focusFret={found?.length && (solvedBy === 'guitar' || hint) ? Math.min(...found.map(({ fret }) => fret)) : undefined}
+            onSelect={guitar || solvedBy ? undefined : position => {
+              playNote(position.pitch, settings.noteSound);
+              submit(position);
+            }} />
+        </View>
+      </View>
+    </ScrollView>
+    {!wide && feedback && <View style={styles.footer}>
+      <ScrollView bounces={false} contentContainerStyle={styles.footerInset}>
+        <View style={styles.content}>{feedback}</View>
+      </ScrollView>
+    </View>}
   </>;
 }
 
-function TheoryGuide({ settings, wide, topic, onTopicChange, onScrollToTop, boardHeight }: {
+function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHeight }: {
   settings: Settings; wide: boolean; topic: TheoryTopic; onTopicChange: (topic: TheoryTopic) => void;
-  onScrollToTop: () => void; boardHeight: number;
+  onPractice: () => void; boardHeight: number;
 }) {
   const styles = useStyles();
   const ui = useSettingsStyles();
   const [expanded, setExpanded] = useState(false);
-  const [practicing, setPracticing] = useState(false);
   const [selected, setSelected] = useState<Position>();
   const text = translations[settings.language];
   const lessons = theoryLessons[settings.language];
@@ -379,12 +465,6 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onScrollToTop, boar
   const next = adjacentTheoryTopic(topic, 1);
   const index = theoryTopics.indexOf(topic);
   useEffect(() => setSelected(undefined), [topic]);
-  function showPractice(value: boolean) {
-    setPracticing(value);
-    onScrollToTop();
-  }
-  if (practicing) return <TheoryPractice settings={settings} wide={wide} topic={topic} onClose={() => showPractice(false)} />;
-
   function changeTopic(value: TheoryTopic) {
     setExpanded(false);
     setSelected(undefined);
@@ -448,7 +528,7 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onScrollToTop, boar
     {!wide && lesson}
     {board}
     {wide && lesson}
-    <Button onPress={() => showPractice(true)}>{theoryPracticeText[settings.language].start}</Button>
+    <Button onPress={onPractice}>{theoryPracticeText[settings.language].start}</Button>
     {navigation}
   </>;
 }
@@ -587,7 +667,7 @@ function Trainer() {
     }).catch(() => undefined);
     return () => { active = false; };
   }, []);
-  const orientationPage = page === 'quiz' || page === 'map' || page === 'theory';
+  const orientationPage = page === 'quiz' || page === 'map' || page === 'theory' || page === 'theory-practice';
   const desiredLandscape = orientationPage && (page === 'quiz' ? quizLandscape : preferLandscape) && hasFretboardOrientation;
   const wide = orientationPage && width > height;
   useEffect(() => {
@@ -685,18 +765,19 @@ function Trainer() {
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (page === 'home') return false;
-      setPage(page === 'guitar-tuning' ? 'guitar-setup' : page === 'guitar-setup' ? guitarSetupSource : 'home');
+      setPage(page === 'guitar-tuning' ? 'guitar-setup' : page === 'guitar-setup' ? guitarSetupSource
+        : page === 'theory-practice' ? 'theory' : 'home');
       return true;
     });
     return () => listener.remove();
   }, [guitarSetupSource, page]);
 
   useEffect(() => {
-    if (page !== 'map' && page !== 'quiz' && page !== 'theory') return;
+    if (!orientationPage) return;
     return () => {
       void guitarAudio?.stop().catch((error) => console.warn('Could not stop guitar audio', error));
     };
-  }, [page]);
+  }, [orientationPage, page]);
 
   function updateSettings(next: Settings) {
     setSettings(next);
@@ -861,7 +942,7 @@ function Trainer() {
     const findingOnString = exercise === 'find';
     const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
     const touchStaffTarget = usingStaff ? staffPlacement(target.pitch, spelling) : undefined;
-    const findStaffEnabled = guitar ? settings.guitarStaff : settings.touchFindStaff ?? usingStaff;
+    const findStaffEnabled = isExerciseStaffVisible(settings, guitar);
     const wideFind = wide && findingOnString;
     const findStaffTarget = findingOnString && (findStaffEnabled || wideFind)
       ? touchStaffTarget ?? staffPlacement(target.pitch, spelling)
@@ -890,17 +971,10 @@ function Trainer() {
     }
 
     const answerMethod = findingOnString && (
-      <SettingsSegments vertical={wideFind} options={[
-        { value: 'touch', label: guitarText.touch },
-        { value: 'guitar', label: guitarText.guitar },
-      ]} value={guitar ? 'guitar' : 'touch'} onChange={value => changeAnswerMethod(value === 'guitar')} />
+      <ExerciseInput language={settings.language} guitar={guitar} vertical={wideFind} onChange={changeAnswerMethod} />
     );
     const findStaff = findStaffTarget && (
-      <View style={[styles.findStaff, !findStaffEnabled && styles.hiddenFindStaff]}
-        accessibilityElementsHidden={!findStaffEnabled}
-        importantForAccessibility={findStaffEnabled ? 'auto' : 'no-hide-descendants'}>
-        <StaffNote placement={findStaffTarget} label={guitar ? guitarLabel : findStaffTarget.label} />
-      </View>
+      <ExerciseStaff placement={findStaffTarget} label={guitar ? guitarLabel : findStaffTarget.label} visible={findStaffEnabled} />
     );
     const guitarStatus = guitar && !feedback && <>
       <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
@@ -936,26 +1010,11 @@ function Trainer() {
             <View style={styles.quizHeader}>
               {compactHomeButton}
               {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
-              <Text style={[styles.muted, styles.questionCount, wide && { flex: 0 }]}>{text.question(index + 1, questions.length)}</Text>
-              {findingOnString && (
-                <Pressable accessibilityRole="button"
-                  accessibilityLabel={findStaffEnabled ? guitarText.hideStaff : guitarText.showStaff}
-                  onPress={() => updateSettings(guitar ? { ...settings, guitarStaff: !findStaffEnabled }
-                    : { ...settings, touchFindStaff: !findStaffEnabled })}
-                  style={({ pressed }) => [styles.rotateButton, findStaffEnabled && styles.staffToggleOn,
-                    pressed && styles.pressed]}>
-                  <View accessible={false} style={styles.staffToggleIcon}>
-                    <Text allowFontScaling={false} style={[styles.staffToggleNote,
-                      findStaffEnabled && styles.staffToggleNoteOn]}>♪</Text>
-                    {findStaffEnabled && <View style={styles.staffToggleSlash} />}
-                  </View>
-                </Pressable>
-              )}
+              <Text style={[styles.muted, styles.questionCount, wide && styles.wideQuestionCount]}>{text.question(index + 1, questions.length)}</Text>
+              {findingOnString && <ExerciseStaffToggle settings={settings} guitar={guitar} onUpdate={updateSettings} />}
               {orientationButton}
             </View>
-            <View style={styles.track}>
-              <View style={[styles.fill, { width: `${100 * ((index + Number(Boolean(feedback))) / questions.length)}%` }]} />
-            </View>
+            <ExerciseProgress completed={index + Number(!!feedback)} total={questions.length} />
             {!wide && answerMethod}
             {!wide && <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>}
             {!wide && findStaff}
@@ -1035,17 +1094,16 @@ function Trainer() {
     </Pressable>
   );
 
-  const compactHomeButton = (
-    <Pressable accessibilityRole="button" accessibilityLabel={text.home} onPress={() => setPage('home')}
-      style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
-      <Text accessible={false} style={styles.backGlyph}>‹</Text>
-    </Pressable>
-  );
+  const compactHomeButton = <ExerciseBackButton label={text.home} onPress={() => setPage('home')} />;
 
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} hidden={wide} />
-      {page === 'quiz' ? renderSession() : (
+      {page === 'quiz' ? renderSession() : page === 'theory-practice' ? (
+        <TheoryPractice settings={settings} wide={wide} topic={theoryTopic}
+          orientationButton={orientationButton} orientationError={orientationError}
+          onClose={() => setPage('theory')} onUpdate={updateSettings} />
+      ) : (
         <ScrollView keyboardShouldPersistTaps="handled" ref={pageScroll} key={page} contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
           <View style={[styles.content, page === 'home' && styles.homeContent, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
             {page === 'map' || page === 'theory' ? <View style={styles.quizHeader}>
@@ -1108,7 +1166,7 @@ function Trainer() {
               onPracticePosition={position => start('name', [position])} />}
             {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
               boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
-              onScrollToTop={() => pageScroll.current?.scrollTo({ y: 0, animated: false })}
+              onPractice={() => setPage('theory-practice')}
               onTopicChange={topic => {
                 theoryTopicChanged.current = true;
                 setTheoryTopic(topic);
@@ -1161,6 +1219,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   orientationHint: { alignSelf: 'flex-end', paddingVertical: 6, paddingHorizontal: 10, backgroundColor: palette.tint, borderRadius: radius.sm },
   orientationHintText: { ...type.caption, fontWeight: '500', color: palette.accent },
   questionCount: { ...type.numbers, textAlign: 'center', flex: 1 },
+  wideQuestionCount: { flex: 0 },
   exerciseScroll: { padding: space.lg, paddingBottom: space.xl },
   quizContent: { gap: space.md },
   mapTitle: { ...type.heading, textAlign: 'center' },
@@ -1177,7 +1236,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   wideFindControls: { width: '38%', maxWidth: 230, gap: 4 },
   wideFindActionRow: { flexWrap: 'wrap' },
   widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
-  widePracticePrompt: { fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
   wideBoardRow: { flex: 1, minHeight: 208, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
   wideMapNote: { flexDirection: 'column', justifyContent: 'center', alignItems: 'center', maxWidth: 110, gap: 4 },
   wideChoicesScroll: { flexGrow: 0, flexShrink: 0 },
