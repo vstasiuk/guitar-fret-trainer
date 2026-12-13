@@ -47,6 +47,13 @@ test('existing practice settings default to touch and guitar preferences persist
   assert.equal(readSettings(JSON.stringify({ ...defaults, findInput: 'guitar' })).findInput, 'guitar');
 });
 
+test('guitar auto-advance defaults on and preserves manual confirmation', () => {
+  assert.equal(readSettings(null).guitarAutoAdvance, true);
+  assert.equal(readSettings('{"findInput":"guitar"}').guitarAutoAdvance, true);
+  assert.equal(readSettings('{"guitarAutoAdvance":"false"}').guitarAutoAdvance, true);
+  assert.equal(readSettings(JSON.stringify({ ...defaults, guitarAutoAdvance: false })).guitarAutoAdvance, false);
+});
+
 test('guitar prompts cycle through distinct pitches while respecting string and fret filters', () => {
   const settings = { ...defaults, findInput: 'guitar' as const, strings: [1, 2] as const, last: 12 };
   const filtered = { ...settings, strings: [...settings.strings] };

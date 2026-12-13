@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ComponentRef, ReactNode } from 'react';
 
@@ -38,6 +38,7 @@ import { MetronomeScreen } from './MetronomeScreen';
 import { metronomeTranslations } from './metronomeTranslations';
 import { TunerScreen } from './TunerScreen';
 import { guitarPracticeTranslations } from './guitarPracticeTranslations';
+import { useGuitarAutoAdvance } from './useGuitarAutoAdvance';
 import { useGuitarPractice } from './useGuitarPractice';
 import { useQuestionTimer } from './useQuestionTimer';
 import { ProgressBackupSettings } from './ProgressBackupSettings';
@@ -194,6 +195,9 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
         <SettingsSegments options={[{ value: 'touch', label: guitar.touch }, { value: 'guitar', label: guitar.guitar }]}
           value={settings.findInput} onChange={findInput => update({ ...settings, findInput })} />
       </>}
+      <SettingsDivider />
+      <SettingsSwitch icon="→" label={guitar.autoAdvance} value={settings.guitarAutoAdvance}
+        onChange={guitarAutoAdvance => update({ ...settings, guitarAutoAdvance })} />
     </CollapsibleSettingsGroup>
     <CollapsibleSettingsGroup title={text.settingsFretboard} icon="≡">
       <SettingsLabel icon="≡" label={text.strings} />
@@ -318,6 +322,43 @@ function ExerciseStaff({ placement, label, visible }: {
   </View>;
 }
 
+function GuitarAnswerFeedback({ label }: { label: string }) {
+  const styles = useStyles();
+  const [scale] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    let mounted = true;
+    let preferenceChanged = false;
+    let animation: Animated.CompositeAnimation | undefined;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', enabled => {
+      preferenceChanged = true;
+      if (enabled) {
+        animation?.stop();
+        scale.setValue(1);
+      }
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then(enabled => {
+      if (!mounted || preferenceChanged || enabled) return;
+      animation = Animated.sequence([
+        Animated.timing(scale, { toValue: 1.25, duration: 130, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1, duration: 170, useNativeDriver: true }),
+      ]);
+      animation.start();
+    }).catch(() => {});
+    return () => {
+      mounted = false;
+      subscription.remove();
+      animation?.stop();
+    };
+  }, [scale]);
+
+  return <View style={styles.guitarFeedbackRow}>
+    <Animated.Text accessible={false} accessibilityElementsHidden importantForAccessibility="no"
+      style={[styles.feedback, { transform: [{ scale }] }]}>✓</Animated.Text>
+    <Text accessibilityLiveRegion="polite" style={[styles.feedback, styles.guitarFeedbackLabel]}>{label}</Text>
+  </View>;
+}
+
 function TheoryPractice({ settings, wide, topic, orientationButton, orientationError, onClose, onUpdate }: {
   settings: Settings; wide: boolean; topic: TheoryTopic; orientationButton: ReactNode; orientationError: ReactNode;
   onClose: () => void; onUpdate: (settings: Settings) => void;
@@ -337,6 +378,8 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   }>({ index: 0, firstTry: 0 });
   const { index, firstTry, mistake, solvedBy, hint } = progress;
   const question = questions[index];
+  const autoAdvance = guitar && solvedBy === 'guitar' && settings.guitarAutoAdvance;
+  useGuitarAutoAdvance(autoAdvance ? question : undefined, advance);
   const guitarPractice = useGuitarPractice(guitar && !!question, () => guitarAudio?.stop(), pitch => {
     if (guitar) submit(pitch);
   });
@@ -396,11 +439,11 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   </>;
   const visibleMistake = guitar ? mistake === true : typeof mistake === 'object';
   const feedback = solvedBy ? <>
-      <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(solvedBy === 'guitar'
-        ? soundingNoteLabel(target.pitch, notation) : noteLabel(target.note, notation))}</Text>
-      <Button onPress={advance}>
+      {solvedBy === 'guitar' ? <GuitarAnswerFeedback label={text.correct(soundingNoteLabel(target.pitch, notation))} />
+        : <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(noteLabel(target.note, notation))}</Text>}
+      {!autoAdvance && <Button onPress={advance}>
         {index + 1 === questions.length ? text.showResults : text.next}
-      </Button>
+      </Button>}
     </> : (visibleMistake || hint) && <>
       <Text accessibilityLiveRegion="polite" style={hint ? styles.muted : styles.incorrect}>
         {hint ? text.correctAnswer(text.answerOnString(noteLabel(target.note, notation), target.string))
@@ -723,6 +766,11 @@ function Trainer() {
     return () => { active = false; };
   }, []);
   const [session, setSession] = useState<Session | null>(null);
+  const pendingGuitarAnswer = page === 'quiz' && session?.guitar && settings.guitarAutoAdvance
+    ? session.answers[session.index] : undefined;
+  useGuitarAutoAdvance(pendingGuitarAnswer?.guitar ? pendingGuitarAnswer : undefined, () => {
+    if (session) advanceSession(session);
+  });
   const guitarPractice = useGuitarPractice(page === 'quiz' && !!session?.guitar, () => guitarAudio?.stop(), pitch => {
     if (page !== 'quiz' || !session?.guitar) return;
     const elapsedMs = readQuestionTime();
@@ -851,6 +899,12 @@ function Trainer() {
     setSession(current => current && switchFindInput(current, guitar).session);
   }
 
+  function advanceSession(activeSession: Session, skipped = false) {
+    const next = finishQuestion(activeSession, skipped);
+    setSession(next.session);
+    if (next.done) setPage('result');
+  }
+
   function beginGuitarPractice() {
     if (guitarSetupSource === 'quiz') {
       setSession(current => current && switchFindInput(current, true, true).session);
@@ -976,12 +1030,6 @@ function Trainer() {
       ? playablePositions.find((position) => matchesFindPosition(target, position, 'find-all', settings.noteDisplay)
         && !search.found.some((found) => samePosition(found, position)))
       : target;
-    function nextQuestion(skipped = false) {
-      const next = finishQuestion(activeSession, skipped);
-      setSession(next.session);
-      if (next.done) setPage('result');
-    }
-
     const answerMethod = findingOnString && (
       <ExerciseInput language={settings.language} guitar={guitar} vertical={wideFind} onChange={changeAnswerMethod} />
     );
@@ -995,8 +1043,11 @@ function Trainer() {
     </>;
     const questionActions = feedback ? (
       <>
-        {!findingAll && <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(answerLabel)}</Text>}
-        <Button onPress={() => nextQuestion()}>{index === questions.length - 1 ? text.showResults : text.next}</Button>
+        {feedback.guitar ? <GuitarAnswerFeedback label={text.correct(answerLabel)} />
+          : !findingAll && <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(answerLabel)}</Text>}
+        {!(guitar && settings.guitarAutoAdvance && feedback.guitar) && (
+          <Button onPress={() => advanceSession(activeSession)}>{index === questions.length - 1 ? text.showResults : text.next}</Button>
+        )}
       </>
     ) : missed && hintPosition && (
       <>
@@ -1007,7 +1058,7 @@ function Trainer() {
             : guitar ? guitarText.wrong : naming ? text.tryAgain : text.wrongPosition}
         </Text>
         <View style={[styles.actionRow, wideFind && styles.wideFindActionRow]}>
-          {session.retrying && <Button secondary onPress={() => nextQuestion(true)}>{text.skip}</Button>}
+          {session.retrying && <Button secondary onPress={() => advanceSession(activeSession, true)}>{text.skip}</Button>}
           {!session.hintOpen && <View style={styles.hintAction}>
             <Button onPress={() => setSession({ ...session, hintOpen: true })}>{text.hint}</Button>
           </View>}
@@ -1307,6 +1358,8 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   fill: { height: 5, backgroundColor: palette.accent },
   prompt: { color: palette.ink, ...type.heading, textAlign: 'center' },
   feedback: { fontSize: 17, color: palette.success, fontWeight: '700' },
+  guitarFeedbackRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  guitarFeedbackLabel: { flexShrink: 1 },
   incorrect: { color: palette.error },
   streakCard: { padding: space.lg, gap: space.md },
   streakHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
