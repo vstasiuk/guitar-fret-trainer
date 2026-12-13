@@ -322,6 +322,13 @@ function ExerciseStaff({ placement, label, visible }: {
   </View>;
 }
 
+function ExerciseStringCue({ label, string }: { label: string; string: Position['string'] }) {
+  const styles = useStyles();
+  return <View style={styles.stringCue} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Text style={styles.stringCueLabel}>{label} <Text style={styles.stringCueNumber}>{'①②③④⑤⑥'[string - 1]}</Text></Text>
+  </View>;
+}
+
 function GuitarAnswerFeedback({ label }: { label: string }) {
   const styles = useStyles();
   const [scale] = useState(() => new Animated.Value(1));
@@ -410,8 +417,11 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   const boardSettings: Settings = { ...settings, mode: 'advanced', notation, noteColors: false,
     first: Math.max(0, Math.min(...fretsShown) - 1), last: Math.min(12, Math.max(...fretsShown) + 1),
     strings: strings.map(string => string.number) };
-  const staff = (staffEnabled || wide) && <ExerciseStaff placement={placement} visible={staffEnabled}
-    label={guitar ? soundingNoteLabel(staffPitch, notation) : placement.label} />;
+  const notationCue = <>
+    <ExerciseStringCue label={text.stringLabel} string={target.string} />
+    {(staffEnabled || wide) && <ExerciseStaff placement={placement} visible={staffEnabled}
+      label={guitar ? soundingNoteLabel(staffPitch, notation) : placement.label} />}
+  </>;
   function submit(answer: Position | number) {
     if (!question) return;
     const correct = gradeTheoryAnswer(question, answer);
@@ -469,10 +479,10 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
           {orientationButton}
         </View>
         <ExerciseProgress completed={index + Number(!!solvedBy)} total={questions.length} />
-        {!wide && <>{inputChoice}<Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>{staff}{guitarStatus}</>}
+        {!wide && <>{inputChoice}<Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>{notationCue}{guitarStatus}</>}
         {orientationError}
         <View style={wide ? styles.wideBoardRow : undefined}>
-          {wide && <View style={styles.wideFindControls}>{inputChoice}{staff}{guitarStatus}{feedback}</View>}
+          {wide && <View style={styles.wideFindControls}>{inputChoice}{notationCue}{guitarStatus}{feedback}</View>}
           <Fretboard settings={boardSettings} wide={wide} reference={source}
             tapped={!guitar && typeof mistake === 'object' ? mistake : undefined} found={found}
             focusFret={found?.length && (solvedBy === 'guitar' || hint) ? Math.min(...found.map(({ fret }) => fret)) : undefined}
@@ -1033,9 +1043,11 @@ function Trainer() {
     const answerMethod = findingOnString && (
       <ExerciseInput language={settings.language} guitar={guitar} vertical={wideFind} onChange={changeAnswerMethod} />
     );
-    const findStaff = findStaffTarget && (
-      <ExerciseStaff placement={findStaffTarget} label={guitar ? guitarLabel : findStaffTarget.label} visible={findStaffEnabled} />
-    );
+    const notationCue = findingOnString && <>
+      {!guitar && <ExerciseStringCue label={text.stringLabel} string={target.string} />}
+      {findStaffTarget && <ExerciseStaff placement={findStaffTarget}
+        label={guitar ? guitarLabel : findStaffTarget.label} visible={findStaffEnabled} />}
+    </>;
     const guitarStatus = guitar && !feedback && <>
       <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
       {(guitarPractice.status === 'error' || guitarPractice.status === 'denied') &&
@@ -1080,14 +1092,14 @@ function Trainer() {
             <ExerciseProgress completed={index + Number(!!feedback)} total={questions.length} />
             {!wide && answerMethod}
             {!wide && <Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>}
-            {!wide && findStaff}
+            {!wide && notationCue}
             {(!guitar || session.hintOpen || !!feedback) && orientationHint}{orientationError}
             {!wide && guitarStatus}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             <View style={wide ? styles.wideBoardRow : undefined}>
               {wideFind && <View style={styles.wideFindControls}>
                 {answerMethod}
-                {findStaff}
+                {notationCue}
                 {guitarStatus}
                 {questionActions}
               </View>}
@@ -1277,6 +1289,12 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   staffToggleSlash: { position: 'absolute', alignSelf: 'center', width: 24, height: 2, borderRadius: 1,
     backgroundColor: palette.onAccent, transform: [{ rotate: '-45deg' }] },
   findStaff: { alignSelf: 'center' },
+  stringCue: {
+    alignSelf: 'center', paddingHorizontal: space.md, paddingVertical: 2, borderRadius: radius.pill,
+    backgroundColor: palette.warningSurface,
+  },
+  stringCueLabel: { ...type.body, color: palette.warning, fontWeight: '700', textAlign: 'center' },
+  stringCueNumber: { fontSize: 21 },
   hiddenFindStaff: { opacity: 0 },
   rotateGlyph: { width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
   phoneOutline: { width: 22, height: 13, borderWidth: 1.8, borderColor: palette.accent, borderRadius: 3 },

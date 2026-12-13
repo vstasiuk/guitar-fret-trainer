@@ -86,6 +86,7 @@ const uk = {
   newExercise: 'Нова вправа',
   answerOnString: (note: string, string: number) => `${note} · струна ${string}`,
   namePrompt: 'Яка нота позначена?',
+  stringLabel: 'Струна',
   findPrompt: (note: string | undefined, string: number) => `Знайди ${note ?? 'цю ноту'} на струні ${string}`,
   findAllPrompt: (note: string | undefined, first: number, last: number) =>
     `Знайди всі позиції ${note ?? 'цієї ноти'} ${first === last ? `на ладу ${first}` : `на ладах ${first}–${last}`}`,
@@ -201,6 +202,7 @@ const en: typeof uk = {
   newExercise: 'New exercise',
   answerOnString: (note, string) => `${note} · string ${string}`,
   namePrompt: 'Which note is marked?',
+  stringLabel: 'String',
   findPrompt: (note, string) => `Find ${note ?? 'this note'} on string ${string}`,
   findAllPrompt: (note, first, last) =>
     `Find all positions of ${note ?? 'this note'} ${first === last ? `at fret ${first}` : `on frets ${first}–${last}`}`,
@@ -312,6 +314,7 @@ const de: typeof uk = {
   newExercise: 'Neue Übung',
   answerOnString: (note, string) => `${note} · Saite ${string}`,
   namePrompt: 'Welcher Ton ist markiert?',
+  stringLabel: 'Saite',
   findPrompt: (note, string) => `Finde ${note ?? 'diesen Ton'} auf Saite ${string}.`,
   findAllPrompt: (note, first, last) => `Finde alle Positionen ${note ? `von ${note}` : 'dieses Tons'} ${first === last ? `am ${first}. Bund` : `im Bereich der Bünde ${first}–${last}`}.`,
   question: (current, total) => `${current} von ${total}`,
@@ -422,6 +425,7 @@ const fr: typeof uk = {
   newExercise: 'Nouvel exercice',
   answerOnString: (note, string) => `${note} · corde ${string}`,
   namePrompt: 'Quelle est la note indiquée ?',
+  stringLabel: 'Corde',
   findPrompt: (note, string) => `Trouve ${note ?? 'cette note'} sur la corde ${string}.`,
   findAllPrompt: (note, first, last) =>
     `Trouve toutes les positions de ${note ?? 'cette note'} ${first === last ? `à la case ${first}` : `entre les cases ${first} et ${last}`}.`,
@@ -533,6 +537,7 @@ const es: typeof uk = {
   newExercise: 'Nuevo ejercicio',
   answerOnString: (note, string) => `${note} · cuerda ${string}`,
   namePrompt: '¿Qué nota está marcada?',
+  stringLabel: 'Cuerda',
   findPrompt: (note, string) => `Encuentra ${note ?? 'esta nota'} en la cuerda ${string}.`,
   findAllPrompt: (note, first, last) =>
     `Encuentra todas las posiciones de ${note ?? 'esta nota'} ${first === last ? `en el traste ${first}` : `entre los trastes ${first} y ${last}`}.`,
