@@ -41,6 +41,7 @@ import { TunerScreen } from './TunerScreen';
 import { guitarPracticeTranslations } from './guitarPracticeTranslations';
 import { useGuitarAutoAdvance } from './useGuitarAutoAdvance';
 import { useGuitarPractice } from './useGuitarPractice';
+import { GuitarPracticeScreenAwake } from './GuitarPracticeScreenAwake';
 import { useQuestionTimer } from './useQuestionTimer';
 import { ProgressBackupSettings } from './ProgressBackupSettings';
 import { createSession, finishQuestion, switchFindInput } from './practiceSession';
@@ -474,6 +475,7 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   const found = solvedBy === 'guitar' ? availablePositions(boardSettings).filter(position => position.pitch === target.pitch)
     : solvedBy === 'touch' || hint ? [target] : undefined;
   return <>
+    {guitar && <GuitarPracticeScreenAwake />}
     <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={wide ? styles.wideScroll : styles.exerciseScroll}>
       <View style={[styles.content, wide ? styles.wideContent : styles.quizContent]}>
         <View style={styles.quizHeader}>
@@ -1179,6 +1181,7 @@ function Trainer() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} hidden={wide} />
+      {page === 'quiz' && session?.guitar && <GuitarPracticeScreenAwake />}
       {page === 'quiz' ? renderSession() : page === 'theory-practice' ? (
         <TheoryPractice settings={settings} wide={wide} topic={theoryTopic}
           orientationButton={orientationButton} orientationError={orientationError}
