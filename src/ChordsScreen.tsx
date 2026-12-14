@@ -11,6 +11,7 @@ import {noteLabel} from './music';
 import type {Settings} from './music';
 import { radius,space,type } from './design';
 import { themedStyles, useTheme } from './theme';
+import { useAnimateSection } from './sectionMotion';
 import { SettingsChevron, SettingsDivider, useSettingsStyles } from './settingsUI';
 import { chordChoiceLayout } from './practiceSettingsLayout';
 import { progressKeys } from './progressStorageKeys';
@@ -56,9 +57,13 @@ function ChordSection({ title, expanded, onToggle, disabled = false, children }:
   children: ReactNode;
 }) {
   const ui = useSettingsStyles();
+  const animateSection = useAnimateSection();
   return <View style={ui.card}>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded, disabled }}
-      disabled={disabled} onPress={onToggle} style={ui.row}>
+      disabled={disabled} onPress={() => {
+        animateSection();
+        onToggle();
+      }} style={ui.row}>
       <Text style={ui.label}>{title}</Text>
       <SettingsChevron expanded={expanded} />
     </Pressable>
@@ -73,6 +78,7 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
  const t=chordTranslations[settings.language],flat=settings.notation==='flat';
  const [query,setQuery]=useState(''),[id,setId]=useState('Am'),[index,setIndex]=useState(0),[filter,setFilter]=useState<Filter>('any');
  const [filtersExpanded, setFiltersExpanded] = useState(false);
+ const animateSection = useAnimateSection();
  const [favoritesExpanded, setFavoritesExpanded] = useState(false);
  const [recentExpanded, setRecentExpanded] = useState(false);
  const [history,setHistory]=useState<History>({favorites:[],recent:[]}),[ready,setReady]=useState(false),[error,setError]=useState(false),[audioError,setAudioError]=useState(false);
@@ -127,7 +133,10 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
        <Text style={styles.secondary}>{t.notes}: {chordNotes(chord,flat).join(' – ')}</Text>
        <View style={ui.card}>
          <Pressable accessibilityRole="button" accessibilityLabel={t.filters + ', ' + t[filter]}
-           accessibilityState={{ expanded: filtersExpanded }} onPress={() => setFiltersExpanded(value => !value)} style={ui.row}>
+           accessibilityState={{ expanded: filtersExpanded }} onPress={() => {
+             animateSection();
+             setFiltersExpanded(value => !value);
+           }} style={ui.row}>
            <Text style={ui.label}>{t.filters}</Text>
            <Text style={styles.filterValue}>{t[filter]}</Text>
            <SettingsChevron expanded={filtersExpanded} />

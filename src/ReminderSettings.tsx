@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import type { Settings } from './music';
 import { getReminderDiagnostics, getTestReminderState, openReminderSystemSettings, type ReminderDiagnostics } from './nativeReminders';
+import { useAnimateSection } from './sectionMotion';
 import { SettingsChevron, SettingsDivider, SettingsIcon, SettingsRow, ThemedSwitch, useSettingsStyles } from './settingsUI';
 import { reminderDayGap, reminderDayLayout } from './reminderDayLayout';
 import { editReminderTime, parseReminderTime } from './reminderTime';
@@ -27,6 +28,7 @@ export function ReminderSettings({ language, reminders: r }: Props) {
   const { mode, palette } = useTheme();
   const t = reminderText[language];
   const [expanded, setExpanded] = useState(false);
+  const animateSection = useAnimateSection();
   const [daysWidth, setDaysWidth] = useState(0);
   const { fontScale } = useWindowDimensions();
   const dayLayout = reminderDayLayout(daysWidth, fontScale);
@@ -51,7 +53,10 @@ export function ReminderSettings({ language, reminders: r }: Props) {
   }
   return <>
     <View style={styles.card}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={ui.row}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => {
+        animateSection();
+        setExpanded(value => !value);
+      }} style={ui.row}>
         <SettingsIcon symbol="🔔︎" />
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={ui.label}>{t.title}</Text>
@@ -106,7 +111,10 @@ export function ReminderSettings({ language, reminders: r }: Props) {
       </>}
     </View>
     {r.developer && <View style={styles.card}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: devExpanded }} onPress={() => setDevExpanded(!devExpanded)} style={styles.row}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: devExpanded }} onPress={() => {
+        animateSection();
+        setDevExpanded(value => !value);
+      }} style={styles.row}>
         <Text style={styles.heading}>{t.developer}</Text><SettingsChevron expanded={devExpanded} />
       </Pressable>
       {devExpanded && <>

@@ -15,6 +15,7 @@ import { loadLearnedPositions, loadPractice, savePractice, setLearnedPosition } 
 import { useStoreUpdates } from './useStoreUpdates';
 import { Fretboard, knowledgeSymbols } from './Fretboard';
 import { radius, space, type } from './design';
+import { SectionMotionProvider, useAnimateSection } from './sectionMotion';
 import { ThemeProvider, themedStyles, useTheme } from './theme';
 import { ChordsScreen } from './ChordsScreen';
 import { ChordPracticeScreen } from './ChordPracticeScreen';
@@ -134,9 +135,13 @@ function LanguageSettings({ settings, update }: { settings: Settings; update: (v
   const ui = useSettingsStyles();
   const text = translations[settings.language];
   const [languageExpanded, setLanguageExpanded] = useState(false);
+  const animateSection = useAnimateSection();
   const currentLanguage = languages.find(item => item.value === settings.language)?.label;
   return <SettingsGroup title={text.settingsGeneral}>
-      <SettingsRow icon="A" label={text.language} value={currentLanguage} expanded={languageExpanded} onPress={() => setLanguageExpanded(!languageExpanded)} />
+      <SettingsRow icon="A" label={text.language} value={currentLanguage} expanded={languageExpanded} onPress={() => {
+        animateSection();
+        setLanguageExpanded(value => !value);
+      }} />
       {languageExpanded && <View>{languages.map(({ value, label }) => (
         <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: settings.language === value }} onPress={() => { update({ ...settings, language: value }); setLanguageExpanded(false); }} style={styles.languageOption}>
           <Text style={ui.label}>{label}</Text><Text style={styles.languageCheck}>{settings.language === value ? '✓' : '○'}</Text>
@@ -1277,7 +1282,7 @@ function ThemeSettings({ language }: { language: Settings['language'] }) {
 }
 
 export default function App() {
-  return <SafeAreaProvider><ThemeProvider><Trainer /></ThemeProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><ThemeProvider><SectionMotionProvider><Trainer /></SectionMotionProvider></ThemeProvider></SafeAreaProvider>;
 }
 
 const useStyles = themedStyles(palette => StyleSheet.create({

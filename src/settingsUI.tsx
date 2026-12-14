@@ -1,6 +1,7 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { sectionMotionDuration, useAnimateSection, useReducedSectionMotion } from './sectionMotion';
 import { themedStyles, useTheme } from './theme';
 
 export function SettingsIcon({ symbol }: { symbol: string }) {
@@ -19,16 +20,42 @@ export function CollapsibleSettingsGroup({ title, icon, initiallyExpanded = true
 }) {
   const ui = useSettingsStyles();
   const [expanded, setExpanded] = useState(initiallyExpanded);
+  const animateSection = useAnimateSection();
   return <View style={ui.card}>
-    <SettingsRow label={title} icon={icon} expanded={expanded} onPress={() => setExpanded(value => !value)} />
+    <SettingsRow label={title} icon={icon} expanded={expanded} onPress={() => {
+      animateSection();
+      setExpanded(value => !value);
+    }} />
     {expanded && <><SettingsDivider />{children}</>}
   </View>;
 }
 export function SettingsChevron({ expanded }: { expanded?: boolean }) {
   const ui = useSettingsStyles();
-  const rotation = expanded === undefined ? '-45deg' : expanded ? '225deg' : '45deg';
+  const reducedMotion = useReducedSectionMotion();
+  const [progress] = useState(() => new Animated.Value(expanded ? 1 : 0));
+
+  useEffect(() => {
+    const toValue = expanded ? 1 : 0;
+    if (reducedMotion || expanded === undefined) {
+      progress.setValue(toValue);
+      return;
+    }
+    const animation = Animated.timing(progress, {
+      toValue,
+      duration: sectionMotionDuration,
+      easing: Easing.inOut(Easing.ease),
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [expanded, progress, reducedMotion]);
+
+  const rotation = expanded === undefined ? '-45deg' : reducedMotion
+    ? expanded ? '225deg' : '45deg'
+    : progress.interpolate({ inputRange: [0, 1], outputRange: ['45deg', '225deg'] });
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={ui.chevron}>
-    <View style={[ui.chevronStroke, { transform: [{ rotate: rotation }] }]} />
+    <Animated.View style={[ui.chevronStroke, { transform: [{ rotate: rotation }] }]} />
   </View>;
 }
 export function SettingsDivider() {
