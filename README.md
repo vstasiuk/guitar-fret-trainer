@@ -48,6 +48,8 @@ pnpm version:bump minor  # minor
 pnpm version:bump major  # major
 ```
 
+The command also updates the build numbers and version in existing local iOS and Android projects.
+
 Кожен виклик підвищує версію та обидва номери збірок на 1 (для версії — відповідно до SemVer). Команда не створює коміт або Git-тег. Перед збіркою перевір зміни та закоміть їх. Android-команди збірки вже виконують prebuild; для iOS виконай `pnpm ios:prepare` перед збіркою в Xcode. Команда оновить нативну конфігурацію та CocoaPods без видалення каталогу ios. Відкривай `ios/GuitarNoteQuest.xcworkspace`, а не .xcodeproj.
 
 ## Гітарний тюнер
