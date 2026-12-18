@@ -727,6 +727,7 @@ function Trainer() {
   const theoryTopicChanged = useRef(false);
   const theoryTopicWrites = useRef(Promise.resolve());
   const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [metronomeDialActive, setMetronomeDialActive] = useState(false);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem('theory-topic.v1').then(value => {
@@ -1187,7 +1188,7 @@ function Trainer() {
           orientationButton={orientationButton} orientationError={orientationError}
           onClose={() => setPage('theory')} onUpdate={updateSettings} />
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" ref={pageScroll} key={page} contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
+        <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={page !== 'metronome' || !metronomeDialActive} ref={pageScroll} key={page} contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
           <View style={[styles.content, page === 'home' && styles.homeContent, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
             {page === 'map' || page === 'theory' ? <View style={styles.quizHeader}>
               {compactHomeButton}
@@ -1240,7 +1241,7 @@ function Trainer() {
             )}
             {page === 'chords' && <ChordsScreen settings={settings} showDetails={offset => pageScroll.current?.scrollTo({ y: offset + space.xl, animated: true })} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} />}
-            {page === 'metronome' && <MetronomeScreen language={settings.language} />}
+            {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={setMetronomeDialActive} />}
             {page === 'guitar-setup' && <>
               <Text style={styles.muted}>{guitarText.setupHint}</Text>
               <Button onPress={() => setPage('guitar-tuning')}>{guitarText.tune}</Button>
