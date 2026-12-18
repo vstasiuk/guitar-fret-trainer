@@ -27,7 +27,7 @@ public final class MetronomeModule: Module {
     Events("onBeat")
     AsyncFunction("start") { (bpm: Int, beats: Int, subdivision: Int, accent: Bool) in
       self.stop()
-      guard (30...500).contains(bpm), (2...4).contains(beats), (1...4).contains(subdivision) else {
+      guard (10...500).contains(bpm), (2...4).contains(beats), (1...4).contains(subdivision) else {
         throw NSError(domain: "Metronome", code: 1)
       }
       let rate = 48000.0
