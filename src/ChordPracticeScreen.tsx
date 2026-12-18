@@ -9,7 +9,7 @@ import { chordPracticeBeats, chordPracticeTurn, initialChordPractice, maxPractic
 import type { ChordPracticeSettings } from './chordPractice';
 import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { chordTranslations } from './chordTranslations';
-import { initialMetronome, tempo } from './metronome';
+import { initialMetronome, maxTempo, minTempo, tempo } from './metronome';
 import { metronomeTranslations } from './metronomeTranslations';
 import type { Settings } from './music';
 import { radius, space, type } from './design';
@@ -110,10 +110,10 @@ export function ChordPracticeScreen({ settings }: { settings: Settings }) {
     <View style={styles.card}>
       <Text style={styles.secondary}>{t.hint}</Text>
       <View style={styles.tempoRow}>
-        <Action label="−5" accessibilityLabel={`${metronome.speed} −5 BPM`} disabled={!editing || draft.bpm <= 30}
+        <Action label="−5" accessibilityLabel={`${metronome.speed} −5 BPM`} disabled={!editing || draft.bpm <= minTempo}
           onPress={() => edit(previous => ({ ...previous, bpm: tempo(previous.bpm - 5) }))} />
         <Text accessibilityLiveRegion="polite" style={styles.tempo}>{draft.bpm} BPM</Text>
-        <Action label="+5" accessibilityLabel={`${metronome.speed} +5 BPM`} disabled={!editing || draft.bpm >= 240}
+        <Action label="+5" accessibilityLabel={`${metronome.speed} +5 BPM`} disabled={!editing || draft.bpm >= maxTempo}
           onPress={() => edit(previous => ({ ...previous, bpm: tempo(previous.bpm + 5) }))} />
       </View>
       <Action label={metronome.start} primary disabled={!editing || !playback.available || chords.length < minPracticeChords}

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
-import { beatsInBar, exerciseSettings, initialMetronome, meters, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
+import { beatsInBar, exerciseSettings, initialMetronome, maxTapInterval, maxTempo, meters, minTapInterval, minTempo, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
 import type { MetronomeSettings, Subdivision } from './metronome';
 import { ThemedSwitch } from './settingsUI';
 import { MetronomePresets } from './MetronomePresets';
@@ -53,7 +53,7 @@ export function MetronomeScreen({language}: {language: Language}) {
   };
   const tap = () => {
     const now = Date.now();
-    if (taps.current.length && (now - taps.current[taps.current.length-1] > 2000 || now - taps.current[taps.current.length-1] < 250)) taps.current = [];
+    if (taps.current.length && (now - taps.current[taps.current.length-1] > maxTapInterval || now - taps.current[taps.current.length-1] < minTapInterval)) taps.current = [];
     taps.current = [...taps.current,now].slice(-5);
     const value = tappedTempo(taps.current);
     if (value !== null) change({bpm:value});
@@ -105,10 +105,10 @@ export function MetronomeScreen({language}: {language: Language}) {
         </Pressable>
       )} />
     <View style={styles.row}>
-      <Button label="−5" disabled={locked} onPress={()=>change({bpm:tempo(settings.bpm-5)})}/>
-      <Button label="−1" disabled={locked} onPress={()=>change({bpm:tempo(settings.bpm-1)})}/>
-      <Button label="+1" disabled={locked} onPress={()=>change({bpm:tempo(settings.bpm+1)})}/>
-      <Button label="+5" disabled={locked} onPress={()=>change({bpm:tempo(settings.bpm+5)})}/>
+      <Button label="−5" disabled={locked || settings.bpm <= minTempo} onPress={()=>change({bpm:tempo(settings.bpm-5)})}/>
+      <Button label="−1" disabled={locked || settings.bpm <= minTempo} onPress={()=>change({bpm:tempo(settings.bpm-1)})}/>
+      <Button label="+1" disabled={locked || settings.bpm >= maxTempo} onPress={()=>change({bpm:tempo(settings.bpm+1)})}/>
+      <Button label="+5" disabled={locked || settings.bpm >= maxTempo} onPress={()=>change({bpm:tempo(settings.bpm+5)})}/>
     </View>
     <View style={styles.row}>{[40,60,80,100,120].map(bpm=><Button key={bpm} label={String(bpm)} selected={settings.bpm===bpm} disabled={locked} onPress={()=>change({bpm})}/>)}</View>
     <Pressable accessibilityRole="button" accessibilityLabel={t.tap} accessibilityHint={t.tapHint}
@@ -146,10 +146,10 @@ export function MetronomeScreen({language}: {language: Language}) {
         <Text style={styles.muted}>{t.exercises[i][1]}</Text>
         <Text style={styles.muted}>{t.speed}</Text>
         <View style={styles.row}>
-          <Button label="−5" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)<=30} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-5)}/>
-          <Button label="−1" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)<=30} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-1)}/>
-          <Button label="+1" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)>=240} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+1)}/>
-          <Button label="+5" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm)>=240} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+5)}/>
+          <Button label="−5" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm) <= minTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-5)}/>
+          <Button label="−1" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm) <= minTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-1)}/>
+          <Button label="+1" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm) >= maxTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+1)}/>
+          <Button label="+5" disabled={!ready || busy || (exerciseTempos[i] ?? item.bpm) >= maxTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+5)}/>
         </View>
         <View style={styles.row}>{item.pattern.map((stroke,j) => {
           const current = exercise === i && playing && beat.beat * settings.subdivision + beat.subdivision === j;

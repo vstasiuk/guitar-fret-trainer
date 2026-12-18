@@ -20,7 +20,7 @@ class MetronomeModule : Module() {
     Events("onBeat")
     AsyncFunction("start") { bpm: Int, beats: Int, subdivision: Int, accent: Boolean ->
       stop()
-      require(bpm in 30..240 && beats in 2..4 && subdivision in 1..4)
+      require(bpm in 30..500 && beats in 2..4 && subdivision in 1..4)
       val rate = 48000
       val ticks = beats * subdivision
       val frames = (rate * 60.0 * beats / bpm).roundToInt()

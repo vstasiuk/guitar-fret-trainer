@@ -14,8 +14,8 @@ test('a chord advances with each metronome bar and repeats the sequence in order
 
 test('saved practice restores the draft, keeps intentional repeats, and rejects invalid chord ids', () => {
   assert.deepEqual(normalizeChordPractice(null), initialChordPractice);
-  assert.deepEqual(normalizeChordPractice({ chordIds: ['Am', null, 'missing', 'Am', 'E'], bpm: 300 }),
-    { chordIds: ['Am', 'Am', 'E'], bpm: 240 });
+  assert.deepEqual(normalizeChordPractice({ chordIds: ['Am', null, 'missing', 'Am', 'E'], bpm: 500 }),
+    { chordIds: ['Am', 'Am', 'E'], bpm: 500 });
   assert.deepEqual(normalizeChordPractice({ chordIds: [], bpm: 45 }), { chordIds: [], bpm: 45 });
   assert.equal(normalizeChordPractice({ chordIds: Array(20).fill('Am') }).chordIds.length, maxPracticeChords);
 });

@@ -3,7 +3,15 @@ export type Meter = typeof meters[number];
 export type Subdivision = 1 | 2 | 3 | 4;
 export type MetronomeSettings = { bpm: number; meter: Meter; subdivision: Subdivision; accent: boolean };
 export const initialMetronome: MetronomeSettings = { bpm: 60, meter: '4/4', subdivision: 1, accent: true };
-export const tempo = (value: number) => Number.isFinite(value) ? Math.max(30, Math.min(240, Math.round(value))) : 60;
+export const minTempo = 30;
+export const maxTempo = 500;
+const millisecondsPerMinute = 60_000;
+export const minTapInterval = millisecondsPerMinute / maxTempo;
+export const maxTapInterval = millisecondsPerMinute / minTempo;
+
+export const tempo = (value: number) => Number.isFinite(value)
+  ? Math.max(minTempo, Math.min(maxTempo, Math.round(value)))
+  : initialMetronome.bpm;
 export const beatsInBar = (meter: Meter) => meter === '6/8' ? 2 : Number(meter[0]);
 export function normalizeMetronome(value: unknown): MetronomeSettings {
   const v = (value && typeof value === 'object' ? value : {}) as Partial<MetronomeSettings>;
@@ -14,8 +22,8 @@ export function normalizeMetronome(value: unknown): MetronomeSettings {
 export function tappedTempo(taps: number[]): number | null {
   if (taps.length < 2) return null;
   const intervals = taps.slice(1).map((v,i) => v-taps[i]);
-  if (intervals.some(n => n < 250 || n > 2000)) return null;
-  return tempo(60000 / (intervals.reduce((a,b)=>a+b,0)/intervals.length));
+  if (intervals.some(n => n < minTapInterval || n > maxTapInterval)) return null;
+  return tempo(millisecondsPerMinute / (intervals.reduce((a,b)=>a+b,0)/intervals.length));
 }
 export const rhythmPresets = [
   { id: 'single', bpm: 60, subdivision: 1, pattern: ['↓','↓','↓','↓'] },

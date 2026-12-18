@@ -4,7 +4,8 @@ import { beatsInBar, exerciseSettings, initialMetronome, normalizeMetronome, rhy
 
 test('tempo range and defaults', () => {
   assert.equal(tempo(10), 30);
-  assert.equal(tempo(300), 240);
+  assert.equal(tempo(500), 500);
+  assert.equal(tempo(501), 500);
   assert.equal(tempo(NaN), 60);
   assert.deepEqual(normalizeMetronome(null), initialMetronome);
   assert.deepEqual(normalizeMetronome({bpm: 80, meter:'6/8', subdivision:2, accent:false}), {bpm:80,meter:'6/8',subdivision:3,accent:false});
@@ -18,7 +19,8 @@ test('compound meter has two dotted-quarter beats', () => {
 test('tap tempo averages recent valid intervals', () => {
   assert.equal(tappedTempo([0,1000,2000,3000]),60);
   assert.equal(tappedTempo([0,500,1000]),120);
-  assert.equal(tappedTempo([0,100]),null);
+  assert.equal(tappedTempo([0,120,240]),500);
+  assert.equal(tappedTempo([0,119]),null);
   assert.equal(tappedTempo([0,3000]),null);
   assert.equal(tappedTempo([0]),null);
 });
@@ -34,6 +36,6 @@ test('exercise tempo can change without losing the rhythm or accent', () => {
     assert.deepEqual(applied,{bpm:preset.bpm,meter:'4/4',subdivision:preset.subdivision,accent:false});
     assert.deepEqual(exerciseSettings(applied,index,85),{...applied,bpm:85});
     assert.equal(exerciseSettings(applied,index,10).bpm,30);
-    assert.equal(exerciseSettings(applied,index,300).bpm,240);
+    assert.equal(exerciseSettings(applied,index,501).bpm,500);
   }
 });
