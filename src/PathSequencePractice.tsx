@@ -62,7 +62,8 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
   const meter = phrase.meter ?? initialMetronome.meter;
   const beatCount = beatsInBar(meter);
   const target = phrase.notes[index];
-  const piece = t.pieces[phrase.id];
+  const piece = phrase.id === 'imported' ? undefined : t.pieces[phrase.id];
+  const description = [phrase.phraseCount > 1 && t.phrase(phrase.number, phrase.phraseCount), piece?.[1]].filter(Boolean).join(' · ');
   const guitar = input === 'guitar';
   const playingDemo = demoNote !== undefined;
   const runningPulse = guitar ? visualPulse : metronome.playing;
@@ -192,8 +193,8 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
 
   return <View style={styles.group}>
     {!!target && guitar && <GuitarPracticeScreenAwake />}
-    <Text accessibilityRole="header" style={styles.title}>{piece[0]}</Text>
-    <Text style={styles.muted}>{phrase.phraseCount > 1 ? t.phrase(phrase.number, phrase.phraseCount) + ' · ' : ''}{piece[1]}</Text>
+    {piece && <Text accessibilityRole="header" style={styles.title}>{piece[0]}</Text>}
+    {description && <Text style={styles.muted}>{description}</Text>}
     {target && <>
       <SettingsSegments options={[{ value: 'touch', label: guitarText.touch }, { value: 'guitar', label: guitarText.guitar }]}
         value={input} onChange={value => { void changeInput(value); }} />
@@ -209,7 +210,7 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
       {notation === 'staff' && <Text style={styles.body} accessibilityLiveRegion="polite">
         {showNoteNames(noteLabel(source.position.note, 'sharp'), language)}
       </Text>}
-      <Text style={styles.body}>{t.fretFinger} · {source.finger || t.open}    {t.pluckFinger} · {source.pluck}</Text>
+      {piece && <Text style={styles.body}>{t.fretFinger} · {source.finger || t.open}    {t.pluckFinger} · {source.pluck}</Text>}
     </>}
     {target && <>
       {guitar ? <>

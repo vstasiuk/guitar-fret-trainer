@@ -9,9 +9,9 @@ type FrettingFinger = 0 | 1 | 2 | 3 | 4;
 type PluckingFinger = 'p' | 'i' | 'm' | 'a';
 type TabNote = readonly [string: StringNumber, fret: number, finger: FrettingFinger, beats?: number, pluck?: PluckingFinger];
 export type SequenceNote = { position: Position; finger: FrettingFinger; beats: number; pluck: PluckingFinger };
-export type SequencePhrase = { id: SequenceId; number: number; phraseCount: number; bpm: number; meter?: Meter; notes: SequenceNote[] };
+export type SequencePhrase<Id extends SequenceId | 'imported' = SequenceId | 'imported'> = { id: Id; number: number; phraseCount: number; bpm: number; meter?: Meter; notes: SequenceNote[] };
 
-function makePhrases(id: SequenceId, bpm: number, phrases: readonly (readonly TabNote[])[], meter?: Meter): SequencePhrase[] {
+function makePhrases(id: SequenceId, bpm: number, phrases: readonly (readonly TabNote[])[], meter?: Meter): SequencePhrase<SequenceId>[] {
   return phrases.map((notes, index) => ({
     id, number: index + 1, phraseCount: phrases.length, bpm, meter,
     notes: notes.map(([string, fret, finger, beats = 1, pluck], noteIndex) => ({
@@ -71,7 +71,7 @@ function compoundBar(bass: TabNote, middle: TabNote, second: TabNote, top: TabNo
 }
 
 // In the training arrangements, durations are in metronome pulses.
-export const pathSequences: Record<SequenceStep, SequencePhrase[]> = {
+export const pathSequences: Record<SequenceStep, SequencePhrase<SequenceId>[]> = {
   melody: makePhrases('firstMelody', 60, [[e, f, g, f], [e, e, f, e]]),
   scales: [
     ...makePhrases('cMajor', 60, [cMajor]),
@@ -118,7 +118,7 @@ export const pathSequences: Record<SequenceStep, SequencePhrase[]> = {
   ],
 };
 
-export type SequenceWork = { id: SequenceId; level: 1 | 2 | 3; phrases: readonly SequencePhrase[] };
+export type SequenceWork = { id: SequenceId; level: 1 | 2 | 3; phrases: readonly SequencePhrase<SequenceId>[] };
 
 const difficulty: Record<SequenceId, SequenceWork['level']> = {
   firstMelody: 1, cMajor: 1, aMinor: 1, gMajor: 2, eMinor: 2,

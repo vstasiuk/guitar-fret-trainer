@@ -23,9 +23,8 @@ import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { chordTranslations } from './chordTranslations';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
 import { LearningPathScreen } from './LearningPathScreen';
-import { MelodyLibraryScreen, melodyLibraryText } from './MelodyLibraryScreen';
-import type { SequenceWork } from './pathSequences';
-import { pathSequenceText } from './pathSequenceTranslations';
+import { libraryWorkTitle, MelodyLibraryScreen, melodyLibraryText } from './MelodyLibraryScreen';
+import type { MelodySelection } from './MelodyLibraryScreen';
 import { learningPathText } from './learningPathTranslations';
 import type { LearningStep } from './learningPath';
 import { useLearningProgress } from './useLearningProgress';
@@ -880,7 +879,7 @@ function Trainer() {
   const updates = useStoreUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
-  const [melodySelection, setMelodySelection] = useState<SequenceWork>();
+  const [melodySelection, setMelodySelection] = useState<MelodySelection>();
   const [libraryOrigin, setLibraryOrigin] = useState<'home' | 'learning-path'>('home');
   const learning = useLearningProgress(practiceRevision);
   const scrollPath = useCallback((y: number, animated: boolean) => {
@@ -1121,7 +1120,7 @@ function Trainer() {
     <Pressable accessibilityRole="button" onPress={toggleOrientation} style={styles.orientationHint}><Text style={styles.orientationHintText}>{text.landscapeHint} · {text.landscape} ›</Text></Pressable>;
   const orientationError = orientationFailed && <Text style={styles.incorrect}>{text.orientationError}</Text>;
   const melodyText = melodyLibraryText[settings.language];
-  const melodyTitle = melodySelection ? pathSequenceText[settings.language].pieces[melodySelection.id][0] : melodyText.title;
+  const melodyTitle = melodySelection ? libraryWorkTitle(melodySelection, settings.language) : melodyText.title;
   const title = page === 'home' ? appConfig.name
     : page === 'learning-path' ? learningStep ? learningPathText[settings.language].steps[learningStep][0]
       : learningPathText[settings.language].title
