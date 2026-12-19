@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { positionAt } from '../src/music.ts';
-import { createSession, finishQuestion, switchFindInput } from '../src/practiceSession.ts';
+import { createSession, finishQuestion, switchFindInput, updateFindSearchDisplay } from '../src/practiceSession.ts';
 
 const questions = [positionAt(6, 3), positionAt(2, 1), positionAt(1, 5)];
 
@@ -53,4 +53,22 @@ test('other exercises keep their original input', () => {
     const started = createSession(exercise, questions, false);
     assert.deepEqual(switchFindInput(started, true), { session: started, offerSetup: false });
   }
+});
+
+test('switching to exact pitch rechecks the unfinished find-all search and keeps previous answers', () => {
+  const session = {
+    ...createSession('find-all', questions, false),
+    index: 1,
+    answers: [{ correct: true, display: 'letters' as const }],
+    search: { found: [questions[1]], hadMistake: true },
+    wrongAttempts: 2,
+  };
+  assert.equal(updateFindSearchDisplay(session, 'letters', 'letters'), session);
+  const updated = updateFindSearchDisplay(session, 'letters', 'staff');
+  assert.equal(updated.index, 1);
+  assert.equal(updated.answers, session.answers);
+  assert.equal(updated.wrongAttempts, 2);
+  assert.deepEqual(updated.search, { found: [], hadMistake: true });
+  const answered = { ...session, answers: [...session.answers, { correct: true, display: 'letters' as const }] };
+  assert.equal(updateFindSearchDisplay(answered, 'letters', 'staff'), answered);
 });

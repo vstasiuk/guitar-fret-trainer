@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AccessibilityInfo, Alert, Animated, AppState, BackHandler, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, AppState, BackHandler, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ComponentRef, ReactNode } from 'react';
 
@@ -36,10 +36,10 @@ import { fingerNotationText, fingerQuestions } from './fingerNotationContent';
 import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theoryPractice';
 import { StaffNote } from './StaffNote';
 import {
-  availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
+  availablePositions, chromaticNotes, defaults, exerciseAnswerDisplay, findPromptDisplays, findPromptNote, frets, getFindPromptDisplay, isFindStaffVisible, makeQuestions, matchesFindPosition,
   naturalNotes, noteColor, noteLabel, positionKey, preferredLanguage, readSettings, samePosition, selectNotePosition, showNoteNames, soundingNoteLabel, strings, ukrainianNoteName,
 } from './music';
-import type { Exercise, Position, Settings } from './music';
+import type { Exercise, FindPromptDisplay, Position, Settings } from './music';
 import { staffPlacement } from './staff';
 import { MetronomeScreen } from './MetronomeScreen';
 import { metronomeTranslations } from './metronomeTranslations';
@@ -50,7 +50,7 @@ import { useGuitarPractice } from './useGuitarPractice';
 import { GuitarPracticeScreenAwake } from './GuitarPracticeScreenAwake';
 import { useQuestionTimer } from './useQuestionTimer';
 import { ProgressBackupSettings } from './ProgressBackupSettings';
-import { createSession, finishQuestion, switchFindInput } from './practiceSession';
+import { createSession, finishQuestion, switchFindInput, updateFindSearchDisplay } from './practiceSession';
 import type { Session } from './practiceSession';
 import { tunerTranslations } from './tunerTranslations';
 import { themeTranslations } from './themeTranslations';
@@ -196,6 +196,23 @@ function PracticeChoiceGrid<T>({ items, kind, render }: {
   </View>;
 }
 
+function FindPromptSettings({ settings, onChange, guitar, onStaffChange }: {
+  settings: Settings; onChange: (display: FindPromptDisplay) => void;
+  guitar?: boolean; onStaffChange?: (visible: boolean) => void;
+}) {
+  const ui = useSettingsStyles();
+  const text = translations[settings.language];
+  const display = getFindPromptDisplay(settings);
+  return <>
+    <SettingsLabel icon="♪" label={text.findPromptSettings} />
+    <SettingsSegments vertical options={findPromptDisplays.map(value => ({ value, label: text.findPromptFormats[value] }))}
+      value={display} onChange={onChange} />
+    {display === 'staff' ? <Text style={ui.muted}>{text.staffHint}</Text> : onStaffChange && (
+      <SettingsSwitch icon="♫" label={text.findShowStaff} value={isFindStaffVisible(settings, guitar === true)} onChange={onStaffChange} />
+    )}
+  </>;
+}
+
 function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
   const styles = useStyles();
   const ui = useSettingsStyles();
@@ -220,6 +237,11 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
       <SettingsSwitch icon="♪" label={text.noteSound} value={settings.noteSound} onChange={noteSound => update({ ...settings, noteSound })} />
       <SettingsDivider />
       <SettingsLabel icon="◎" label={text.findSettings} />
+      <FindPromptSettings settings={settings} onChange={findPromptDisplay => update({ ...settings, findPromptDisplay })}
+        guitar={settings.findMode === 'string' && settings.findInput === 'guitar'}
+        onStaffChange={visible => update(settings.findMode === 'string' && settings.findInput === 'guitar'
+          ? { ...settings, guitarStaff: visible } : { ...settings, touchFindStaff: visible })} />
+      <SettingsDivider />
       <SettingsSegments options={[{ value: 'string', label: text.findOnString }, { value: 'all', label: text.findAll }]} value={settings.findMode} onChange={findMode => update({ ...settings, findMode })} />
       {settings.findMode === 'string' && <>
         <SettingsDivider />
@@ -846,13 +868,15 @@ function Trainer() {
     return () => { active = false; };
   }, []);
   const [session, setSession] = useState<Session | null>(null);
-  const pendingGuitarAnswer = page === 'quiz' && session?.guitar && settings.guitarAutoAdvance
+  const [findSettingsOpen, setFindSettingsOpen] = useState(false);
+  const sessionDisplay = exerciseAnswerDisplay(settings, session?.exercise ?? 'name');
+  const pendingGuitarAnswer = page === 'quiz' && !findSettingsOpen && session?.guitar && settings.guitarAutoAdvance
     ? session.answers[session.index] : undefined;
   useGuitarAutoAdvance(pendingGuitarAnswer?.guitar ? pendingGuitarAnswer : undefined, () => {
     if (session) advanceSession(session);
   });
-  const guitarPractice = useGuitarPractice(page === 'quiz' && !!session?.guitar, () => guitarAudio?.stop(), pitch => {
-    if (page !== 'quiz' || !session?.guitar) return;
+  const guitarPractice = useGuitarPractice(page === 'quiz' && !findSettingsOpen && !!session?.guitar, () => guitarAudio?.stop(), pitch => {
+    if (page !== 'quiz' || findSettingsOpen || !session?.guitar) return;
     const elapsedMs = readQuestionTime();
     setSession(current => {
       if (!current?.guitar || current.index !== session.index || current.questions !== session.questions || current.answers[current.index]) return current;
@@ -860,22 +884,22 @@ function Trainer() {
         return { ...current, retrying: true, hintOpen: false, wrongAttempts: (current.wrongAttempts ?? 0) + 1 };
       }
       return { ...current, answers: [...current.answers, {
-        correct: !current.retrying, guitar: true, mistakes: current.wrongAttempts, elapsedMs,
+        correct: !current.retrying, guitar: true, mistakes: current.wrongAttempts, elapsedMs, display: sessionDisplay,
       }] };
     });
   });
   const readQuestionTime = useQuestionTimer(session?.questions, session?.index, session?.guitar === true,
-    page === 'quiz' && !!session && !session.answers[session.index] && (!session.guitar || guitarPractice.status === 'listening'));
+    page === 'quiz' && !findSettingsOpen && !!session && !session.answers[session.index] && (!session.guitar || guitarPractice.status === 'listening'));
   const savedResult = useRef<Session | null>(null);
   const [historySaveFailed, setHistorySaveFailed] = useState(false);
   useEffect(() => {
     if (page !== 'result' || !session || savedResult.current === session) return;
     savedResult.current = session;
     setHistorySaveFailed(false);
-    void savePractice(practiceResult(session, settings.noteDisplay, new Date()))
+    void savePractice(practiceResult(session, sessionDisplay, new Date()))
       .then(() => setPracticeRevision(n => n + 1))
       .catch(() => setHistorySaveFailed(true));
-  }, [page, session, settings.noteDisplay]);
+  }, [page, session, sessionDisplay]);
   const currentPage = useRef(page);
   currentPage.current = page;
   const recordedSession = useRef<Session | null>(null);
@@ -985,7 +1009,7 @@ function Trainer() {
   }
 
   function advanceSession(activeSession: Session, skipped = false) {
-    const next = finishQuestion(activeSession, skipped);
+    const next = finishQuestion(activeSession, skipped, sessionDisplay);
     setSession(next.session);
     if (next.done) setPage('result');
   }
@@ -1000,37 +1024,37 @@ function Trainer() {
   }
 
   function answer(value: number | Position, pitch: number) {
-    if (session?.guitar) return;
+    if (session?.guitar || findSettingsOpen) return;
     const elapsedMs = readQuestionTime();
     playNote(pitch, settings.noteSound);
     setSession((current) => {
       if (!current || current.guitar || current.answers[current.index]) return current;
       const target = current.questions[current.index];
       if (current.exercise === 'find-all' && typeof value !== 'number') {
-        const targets = playablePositions.filter((position) => matchesFindPosition(target, position, 'find-all', settings.noteDisplay));
+        const targets = playablePositions.filter((position) => matchesFindPosition(target, position, 'find-all', sessionDisplay));
         const search = selectNotePosition(current.search, value, targets);
         if (search === current.search) return current;
         const wrongAttempts = (current.wrongAttempts ?? 0) + Number(Boolean(search.mistake));
         const answers = search.found.length === targets.length
-          ? [...current.answers, { correct: !search.hadMistake, elapsedMs, mistakes: wrongAttempts, targetCount: targets.length }]
+          ? [...current.answers, { correct: !search.hadMistake, elapsedMs, mistakes: wrongAttempts, targetCount: targets.length, display: sessionDisplay }]
           : current.answers;
         return { ...current, search, answers, hintOpen: false, wrongAttempts };
       }
       const selected = typeof value === 'number' ? undefined : value;
-      const correct = selected ? matchesFindPosition(target, selected, 'find', settings.noteDisplay)
+      const correct = selected ? matchesFindPosition(target, selected, 'find', sessionDisplay)
         : value === (usingStaff ? target.pitch : target.note);
       if (!correct) {
         return { ...current, retrying: true, hintOpen: false, search: { ...current.search, mistake: selected },
           wrongAttempts: (current.wrongAttempts ?? 0) + 1 };
       }
       return { ...current, answers: [...current.answers, {
-        correct: !current.retrying, selected, elapsedMs, mistakes: current.wrongAttempts,
+        correct: !current.retrying, selected, elapsedMs, mistakes: current.wrongAttempts, display: sessionDisplay,
       }] };
     });
   }
 
   const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
-  const usingStaff = settings.noteDisplay === 'staff';
+  const usingStaff = sessionDisplay === 'staff';
   const playablePositions = availablePositions(settings);
   const playable = ready && playablePositions.length > 0;
   const findExercise = settings.findMode === 'all' ? 'find-all' : 'find';
@@ -1100,9 +1124,10 @@ function Trainer() {
     const findingOnString = exercise === 'find';
     const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
     const touchStaffTarget = usingStaff ? staffPlacement(target.pitch, spelling) : undefined;
-    const findStaffEnabled = isExerciseStaffVisible(settings, guitar);
+    const findFormat = getFindPromptDisplay(settings);
+    const findStaffEnabled = isFindStaffVisible(settings, guitar);
     const wideFind = wide && findingOnString;
-    const findStaffTarget = findingOnString && (findStaffEnabled || wideFind)
+    const findStaffTarget = !naming && (findStaffEnabled || wideFind)
       ? touchStaffTarget ?? staffPlacement(target.pitch, spelling)
       : undefined;
     const label = (name: string) => showNoteNames(name, settings.language);
@@ -1114,22 +1139,22 @@ function Trainer() {
       ? playablePositions.filter(position => matchesFindPosition(target, position, 'find-all', 'staff'))
       : undefined;
     const foundPositions = guitarMatches ?? (findingAll ? search.found : undefined);
-    const shownNote = usingStaff ? (findingAll || findStaffEnabled ? undefined : touchLabel) : expected;
-    const prompt = guitar ? `${guitarText.prompt} · ${guitarLabel}`
-      : findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
-        : naming ? text.namePrompt : text.findPrompt(shownNote, target.string);
+    const shownNote = findPromptNote(guitar ? soundingNoteLabel(target.pitch, notation) : noteLabel(target.note, notation),
+      settings.language, findFormat, learningPathText[settings.language].syllables);
+    const prompt = findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
+      : naming ? text.namePrompt : text.findPrompt(shownNote, target.string);
     const missed = !feedback && (session.retrying || search.mistake);
     const hintPosition = findingAll
-      ? playablePositions.find((position) => matchesFindPosition(target, position, 'find-all', settings.noteDisplay)
+      ? playablePositions.find((position) => matchesFindPosition(target, position, 'find-all', sessionDisplay)
         && !search.found.some((found) => samePosition(found, position)))
       : target;
     const answerMethod = findingOnString && (
       <ExerciseInput language={settings.language} guitar={guitar} vertical={wideFind} onChange={changeAnswerMethod} />
     );
     const notationCue = findingOnString && <>
-      {!guitar && <ExerciseStringCue label={text.stringLabel} string={target.string} />}
+      <ExerciseStringCue label={text.stringLabel} string={target.string} />
       {findStaffTarget && <ExerciseStaff placement={findStaffTarget}
-        label={guitar ? guitarLabel : label(findStaffTarget.label)} visible={findStaffEnabled} />}
+        label={shownNote ?? text.staff} visible={findStaffEnabled} />}
     </>;
     const guitarStatus = guitar && !feedback && <>
       <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
@@ -1169,7 +1194,13 @@ function Trainer() {
               {compactHomeButton}
               {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
               <Text style={[styles.muted, styles.questionCount, wide && styles.wideQuestionCount]}>{text.question(index + 1, questions.length)}</Text>
-              {findingOnString && <ExerciseStaffToggle settings={settings} guitar={guitar} onUpdate={updateSettings} />}
+              {findingOnString && findFormat !== 'staff' &&
+                <ExerciseStaffToggle settings={settings} guitar={guitar} onUpdate={updateSettings} />}
+              {!naming && <Pressable accessibilityRole="button" accessibilityLabel={text.findSettings}
+                onPress={() => setFindSettingsOpen(true)}
+                style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
+                <Text accessible={false} style={styles.findSettingsGlyph}>⚙︎</Text>
+              </Pressable>}
               {orientationButton}
             </View>
             <ExerciseProgress completed={index + Number(!!feedback)} total={questions.length} />
@@ -1188,17 +1219,17 @@ function Trainer() {
               </View>}
               {findingAll && (
                 <View style={[styles.noteRow, wide && styles.wideMapNote]}>
-                  {touchStaffTarget && <StaffNote placement={touchStaffTarget} label={label(touchStaffTarget.label)} />}
+                  {findStaffTarget && <StaffNote placement={findStaffTarget} label={shownNote ?? text.staff} />}
                   <Text accessibilityLiveRegion="polite" style={feedback ? styles.feedback : styles.muted}>
-                    {feedback && '✓ '}{text.found(search.found.length, playablePositions.filter((position) =>
-                      matchesFindPosition(target, position, 'find-all', settings.noteDisplay)).length)}
+                    {feedback && '✓ '}{text.found(search.found.length, feedback?.targetCount ?? playablePositions.filter((position) =>
+                      matchesFindPosition(target, position, 'find-all', sessionDisplay)).length)}
                   </Text>
                 </View>
               )}
               {(!guitar || session.hintOpen || !!feedback) && <>
                 {!wide && settings.last - settings.first > 5 && <Text style={styles.muted}>{text.scrollHint}</Text>}
                 <Fretboard
-                  settings={settings}
+                  settings={{ ...settings, noteDisplay: sessionDisplay }}
                   wide={wide}
                   target={naming ? target : undefined}
                   tapped={feedback?.guitar ? undefined : feedback?.selected ?? search.mistake}
@@ -1240,6 +1271,28 @@ function Trainer() {
             )}
           </View>
         </ScrollView>
+        {!naming && <Modal visible={findSettingsOpen} animationType="fade" presentationStyle="fullScreen"
+          supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setFindSettingsOpen(false)}>
+          <SafeAreaView style={styles.safe}>
+            <ScrollView contentContainerStyle={styles.exerciseScroll}>
+              <View style={styles.content}>
+                <Text accessibilityRole="header" style={styles.heading}>{text.findSettings}</Text>
+                <FindPromptSettings settings={settings} guitar={guitar}
+                  onStaffChange={visible => updateSettings(guitar
+                    ? { ...settings, guitarStaff: visible } : { ...settings, touchFindStaff: visible })}
+                  onChange={findPromptDisplay => {
+                    const next = { ...settings, findPromptDisplay };
+                    const display = exerciseAnswerDisplay(next, exercise);
+                    setSession(current => current && updateFindSearchDisplay(current, sessionDisplay, display));
+                    updateSettings(next);
+                  }} />
+                {findingOnString && <SettingsSwitch icon="→" label={guitarText.autoAdvance} value={settings.guitarAutoAdvance}
+                  onChange={guitarAutoAdvance => updateSettings({ ...settings, guitarAutoAdvance })} />}
+                <Button onPress={() => setFindSettingsOpen(false)}>{text.practiceSettingsDone}</Button>
+              </View>
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>}
         {!wideFind && questionActions && (
           <View style={[styles.footer, wide && styles.wideFooter]}>
             <ScrollView bounces={false} contentContainerStyle={styles.footerInset}>
@@ -1386,6 +1439,7 @@ export default function App() {
 
 const useStyles = themedStyles(palette => StyleSheet.create({
   rotateButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: palette.tint },
+  findSettingsGlyph: { color: palette.accent, fontSize: 23, fontWeight: '600' },
   staffToggleOn: { backgroundColor: palette.accent },
   staffToggleIcon: { width: 28, height: 28, justifyContent: 'center', alignItems: 'center' },
   staffToggleNote: { color: palette.accent, fontSize: 23, lineHeight: 26, fontWeight: '700', includeFontPadding: false },

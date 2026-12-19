@@ -50,12 +50,13 @@ function practiceEntry(value: unknown) {
   requireValid((display === 'staff' || display === 'letters') && Array.isArray(answers) && answers.length === total);
   return { ...summary, details: { display, answers: answers.map(value => {
     const answer = record(value);
-    const { correct, solved, mistakes, guitar, elapsedMs, targetCount } = answer;
+    const { correct, solved, mistakes, guitar, elapsedMs, targetCount, display: answerDisplay } = answer;
     requireValid(typeof correct === 'boolean' && typeof solved === 'boolean' && typeof guitar === 'boolean' && count(mistakes));
     requireValid(elapsedMs === undefined || count(elapsedMs));
+    requireValid(answerDisplay === undefined || answerDisplay === 'letters' || answerDisplay === 'staff');
     requireValid(targetCount === undefined || (count(targetCount) && targetCount > 0));
     return { position: position(answer.position), selected: answer.selected === undefined ? undefined : position(answer.selected),
-      correct, solved, mistakes, guitar, elapsedMs, targetCount };
+      correct, solved, mistakes, guitar, elapsedMs, targetCount, ...(answerDisplay ? { display: answerDisplay } : {}) };
   }) } };
 }
 

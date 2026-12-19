@@ -186,3 +186,28 @@ test('guitar prompts label the sounding octave while notation uses guitar treble
   assert.equal(staffPlacement(lowE.pitch, 'sharp').label, 'E3');
   assert.equal(soundingNoteLabel(positionAt(6, 2).pitch, 'both'), 'F♯2 / G♭2');
 });
+
+test('find-note prompt formats preserve older settings and keep staff-only visible for both inputs', async () => {
+  const { exerciseAnswerDisplay, findPromptNote, getFindPromptDisplay, isFindStaffVisible } = await import('../src/music.ts');
+  const ukrainian = { ...defaults, language: 'uk' as const };
+  assert.equal(getFindPromptDisplay(ukrainian), 'both');
+  assert.equal(getFindPromptDisplay(defaults), 'letter');
+  assert.equal(getFindPromptDisplay(readSettings('{"noteDisplay":"staff"}')), 'staff');
+
+  const letters = { ...ukrainian, noteDisplay: 'staff' as const, findPromptDisplay: 'letter' as const,
+    touchFindStaff: false, guitarStaff: true };
+  assert.equal(exerciseAnswerDisplay(letters, 'find'), 'letters');
+  assert.equal(exerciseAnswerDisplay(letters, 'name'), 'staff');
+  assert.equal(isFindStaffVisible(letters, false), false);
+  assert.equal(isFindStaffVisible(letters, true), true);
+
+  const staff = readSettings('{"findPromptDisplay":"staff","touchFindStaff":false,"guitarStaff":false}');
+  assert.equal(exerciseAnswerDisplay(staff, 'find-all'), 'staff');
+  assert.equal(isFindStaffVisible(staff, false), true);
+  assert.equal(isFindStaffVisible(staff, true), true);
+
+  assert.equal(findPromptNote('A♯ / B♭', 'uk', 'both', []), 'A♯ (ля-дієз) / B♭ (сі-бемоль)');
+  assert.equal(findPromptNote('A♯', 'uk', 'letter', []), 'A♯');
+  assert.equal(findPromptNote('E4', 'uk', 'staff', []), undefined);
+  assert.equal(findPromptNote('E', 'en', 'both', ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti']), 'E (mi)');
+});

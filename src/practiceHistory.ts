@@ -1,4 +1,4 @@
-import { availablePositions, positionKey, questionKey } from './music.ts';
+import { availablePositions, exerciseAnswerDisplay, positionKey, questionKey } from './music.ts';
 import type { Exercise, NoteDisplay, Position, Settings } from './music.ts';
 import type { Session } from './practiceSession.ts';
 
@@ -11,6 +11,7 @@ type PracticeAnswer = {
   mistakes: number;
   elapsedMs?: number;
   targetCount?: number;
+  display?: NoteDisplay;
 };
 
 export type PracticeEntry = {
@@ -43,9 +44,10 @@ export function practiceResult(session: Session, display: NoteDisplay, finished:
     total: session.questions.length,
     details: {
       display,
-      answers: session.answers.map(({ correct, guitar, selected, skipped, mistakes, elapsedMs, targetCount }, index) => ({
+      answers: session.answers.map(({ correct, guitar, selected, skipped, mistakes, elapsedMs, targetCount, display: answerDisplay }, index) => ({
         position: session.questions[index], selected, correct, solved: !skipped, guitar: guitar === true,
         mistakes: mistakes ?? Number(!correct), elapsedMs, targetCount,
+        ...(answerDisplay ? { display: answerDisplay } : {}),
       })),
     },
   };
@@ -122,15 +124,16 @@ export function fretboardKnowledge(entries: readonly PracticeEntry[], learned: I
 export function weakPractice(entries: readonly PracticeEntry[], settings: Settings): WeakPractice | undefined {
   const positions = availablePositions(settings);
   const eligible = new Map(reviewModes.flatMap(mode => positions.map(position => [
-    reviewKey(mode.exercise, mode.guitar, position, settings.noteDisplay), { ...mode, position },
+    reviewKey(mode.exercise, mode.guitar, position, exerciseAnswerDisplay(settings, mode.exercise)), { ...mode, position },
   ] as const)));
   const scores = new Map<string, QuestionStats>();
 
   for (const { details, exercise, finishedAt } of chronological(entries)) {
     if (!details) continue;
     for (const answer of details.answers) {
-      if (!answer.guitar && details.display !== settings.noteDisplay) continue;
-      const key = reviewKey(exercise, answer.guitar, answer.position, details.display);
+      const display = answer.display ?? details.display;
+      if (!answer.guitar && display !== exerciseAnswerDisplay(settings, exercise)) continue;
+      const key = reviewKey(exercise, answer.guitar, answer.position, display);
       if (!eligible.has(key)) continue;
       scores.set(key, recordAnswer(scores.get(key), exercise, answer, finishedAt));
     }

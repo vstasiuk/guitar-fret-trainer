@@ -1,4 +1,4 @@
-import type { Exercise, NoteSearch, Position } from './music';
+import type { Exercise, NoteDisplay, NoteSearch, Position } from './music';
 
 export type Answer = {
   correct: boolean;
@@ -8,6 +8,7 @@ export type Answer = {
   skipped?: boolean;
   elapsedMs?: number;
   targetCount?: number;
+  display?: NoteDisplay;
 };
 export type Session = {
   exercise: Exercise;
@@ -34,7 +35,12 @@ export function switchFindInput(session: Session, guitar: boolean, setupAccepted
   return { session: { ...session, guitar, guitarSetupOffered: session.guitarSetupOffered || guitar }, offerSetup: false };
 }
 
-export function finishQuestion(session: Session, skipped = false) {
+export function updateFindSearchDisplay(session: Session, previous: NoteDisplay, next: NoteDisplay): Session {
+  if (previous === next || session.exercise !== 'find-all' || session.answers[session.index]) return session;
+  return { ...session, search: { found: [], hadMistake: session.search.hadMistake }, hintOpen: false };
+}
+
+export function finishQuestion(session: Session, skipped = false, display?: NoteDisplay) {
   const done = session.index === session.questions.length - 1;
   if (done && !skipped) return { session, done };
   return {
@@ -42,6 +48,7 @@ export function finishQuestion(session: Session, skipped = false) {
       ...session,
       answers: skipped ? [...session.answers, {
         correct: false, skipped: true, mistakes: session.wrongAttempts ?? 1,
+        ...(display ? { display } : {}),
         ...(session.guitar ? { guitar: true } : {}),
       }] : session.answers,
       index: done ? session.index : session.index + 1,

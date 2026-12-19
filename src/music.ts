@@ -25,6 +25,8 @@ const naturalNoteColors: Partial<Record<number, string>> = {
 
 export type Notation = 'sharp' | 'flat' | 'both';
 export type NoteDisplay = 'letters' | 'staff';
+export const findPromptDisplays = ['both', 'letter', 'staff'] as const;
+export type FindPromptDisplay = typeof findPromptDisplays[number];
 export type Language = 'uk' | 'en' | 'de' | 'fr' | 'es';
 
 function isLanguage(code: unknown): code is Language {
@@ -40,6 +42,7 @@ export type Settings = {
   mode: CourseMode;
   notation: Notation;
   noteDisplay: NoteDisplay;
+  findPromptDisplay?: FindPromptDisplay;
   guitarStaff: boolean;
   guitarAutoAdvance: boolean;
   touchFindStaff?: boolean;
@@ -67,6 +70,30 @@ export const defaults: Settings = {
   first: 0,
   last: 5,
 };
+
+export function getFindPromptDisplay(settings: Settings): FindPromptDisplay {
+  return settings.findPromptDisplay ?? (settings.noteDisplay === 'staff' ? 'staff' : settings.language === 'uk' ? 'both' : 'letter');
+}
+
+export function exerciseAnswerDisplay(settings: Settings, exercise: Exercise): NoteDisplay {
+  return exercise === 'name' ? settings.noteDisplay : getFindPromptDisplay(settings) === 'staff' ? 'staff' : 'letters';
+}
+
+export function isFindStaffVisible(settings: Settings, guitar: boolean) {
+  if (getFindPromptDisplay(settings) === 'staff') return true;
+  return guitar ? settings.guitarStaff : settings.touchFindStaff ?? (settings.noteDisplay === 'staff');
+}
+
+export function findPromptNote(name: string, language: Language, display: FindPromptDisplay, syllables: readonly string[]) {
+  if (display === 'staff') return undefined;
+  if (display === 'letter') return name;
+  if (language === 'uk') return showNoteNames(name, language);
+  return name.split(' / ').map(part => {
+    const syllable = syllables['CDEFGAB'.indexOf(part[0])];
+    const accidental = part.includes('♯') ? '♯' : part.includes('♭') ? '♭' : '';
+    return syllable ? `${part} (${syllable}${accidental})` : part;
+  }).join(' / ');
+}
 
 export function noteLabel(note: number, notation: Notation) {
   const sharp = sharpNames[note];
@@ -160,7 +187,7 @@ export function makeQuestions(
   const positions = availablePositions(settings);
   const guitar = exercise === 'find' && settings.findInput === 'guitar';
   const candidates = exercise === 'name' ? positions : [...new Map(positions.map(position =>
-    [questionKey(position, exercise, settings.noteDisplay, guitar), position] as const)).values()];
+    [questionKey(position, exercise, exerciseAnswerDisplay(settings, exercise), guitar), position] as const)).values()];
 
   const questions: Position[] = [];
   while (questions.length < count && candidates.length > 0) {
@@ -205,6 +232,8 @@ export function readSettings(raw: string | null, fallbackLanguage = defaults.lan
     mode: value.mode === 'advanced' ? 'advanced' : 'basic',
     notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
     noteDisplay: value.noteDisplay === 'staff' ? 'staff' : defaults.noteDisplay,
+    ...(value.findPromptDisplay === 'both' || value.findPromptDisplay === 'letter' || value.findPromptDisplay === 'staff'
+      ? { findPromptDisplay: value.findPromptDisplay } : {}),
     guitarStaff: typeof value.guitarStaff === 'boolean' ? value.guitarStaff : defaults.guitarStaff,
     guitarAutoAdvance: typeof value.guitarAutoAdvance === 'boolean' ? value.guitarAutoAdvance : defaults.guitarAutoAdvance,
     ...(typeof value.touchFindStaff === 'boolean' ? { touchFindStaff: value.touchFindStaff } : {}),
