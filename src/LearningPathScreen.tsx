@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
-import { learningSteps, nextLearningStep } from './learningPath';
+import { learningActivitySize, learningSteps, nextLearningStep } from './learningPath';
 import type { LearningProgress, LearningStep } from './learningPath';
 import { LearningPathPractice, PathButton } from './LearningPathPractice';
 import { learningPathText } from './learningPathTranslations';
@@ -66,13 +66,11 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
     <View style={styles.intro}>
       <Text accessibilityRole="header" style={styles.title}>{t.chapter}</Text>
       <Text style={styles.body}>{current ? t.goal : t.finished}</Text>
-      <View accessible accessibilityRole="progressbar" accessibilityValue={{
-        min: 0, max: learningSteps.length, now: progress.completed.length,
-        text: t.progress(progress.completed.length, learningSteps.length),
-      }} style={styles.progress}>
-        <View style={[styles.progressFill, { width: `${progress.completed.length / learningSteps.length * 100}%` }]} />
-      </View>
-      <Text style={styles.muted}>{t.progress(progress.completed.length, learningSteps.length)}</Text>
+      <PathProgress
+        completed={progress.completed.length}
+        total={learningSteps.length}
+        label={t.progress(progress.completed.length, learningSteps.length)}
+      />
     </View>
     {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
     <PathTrail key={current ?? 'finished'} settings={settings} progress={progress} current={current} saving={saving}
@@ -104,7 +102,6 @@ function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
     {learningSteps.map((step, index) => {
       const done = progress.completed.includes(step);
       const next = step === current;
-      const locked = !done && !next;
       const bend = index % 2 === 0;
       return <View key={step} style={styles.stop} onLayout={event => {
         if (!next || index === 0) return;
@@ -112,20 +109,22 @@ function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
         focusCurrent();
       }}>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.rail}>
-          {index > 0 && <View style={[styles.segment, styles.before, bend && styles.bend, (done || next) && styles.segmentDone]} />}
+          {index > 0 && <View style={[styles.segment, styles.before, bend && styles.bend, done && styles.segmentDone]} />}
           {index < learningSteps.length - 1 &&
             <View style={[styles.segment, styles.after, !bend && styles.bend, done && styles.segmentDone]} />}
           <View style={[styles.pin, bend && styles.shiftPin, done && styles.donePin, next && styles.nextPin]}>
-            <Text style={[styles.pinText, (done || next) && styles.onPin]}>{done ? '✓' : stepIcons[step]}</Text>
+            <Text style={[styles.pinText, done && styles.onPin]}>{done ? '✓' : stepIcons[step]}</Text>
           </View>
         </View>
-        <View style={[styles.stopCard, next && styles.nextCard]}>
+        <View style={[styles.stopCard, done && styles.doneCard, next && styles.nextCard]}>
           {next && <Text style={styles.eyebrow}>{t.nextUp}</Text>}
           <Text accessibilityRole="header" style={styles.stopTitle}>{t.steps[step][0]}</Text>
-          <Text style={styles.muted}>{done ? t.completed : locked ? t.locked : t.steps[step][1]}</Text>
-          {!locked && <PathButton secondary={done} disabled={saving} onPress={() => open(step)}>
-            {done ? t.review : progress.started ? t.resume : t.begin}
-          </PathButton>}
+          <Text style={done ? styles.doneLabel : styles.muted}>
+            {done ? t.completed : next ? t.steps[step][1] : t.notCompleted}
+          </Text>
+          <PathButton secondary={!next} disabled={saving} onPress={() => open(step)}>
+            {done ? t.review : t.begin}
+          </PathButton>
         </View>
       </View>;
     })}
@@ -136,13 +135,31 @@ function LearningLesson({ settings, step, play, playReference, finish, saving, e
   settings: Settings; step: LearningStep; play: (pitch: number) => void; playReference?: (pitch: number) => Promise<void>; finish: () => void; saving: boolean; error: boolean;
 }) {
   const [solved, setSolved] = useState(false);
+  const [completed, setCompleted] = useState(0);
+  const total = learningActivitySize[step];
   const t = learningPathText[settings.language];
   const styles = useStyles();
   return <View style={styles.lesson}>
+    <PathProgress completed={completed} total={total} label={t.lessonProgress(completed, total)} />
     <Text style={styles.body}>{t.steps[step][1]}</Text>
-    <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference} onSolved={() => setSolved(true)} reset={() => setSolved(false)} />
+    <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference}
+      onProgress={setCompleted} onSolved={() => setSolved(true)} reset={() => {
+        setCompleted(0);
+        setSolved(false);
+      }} />
     {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
     {solved && <PathButton disabled={saving} onPress={finish}>{t.check}</PathButton>}
+  </View>;
+}
+
+function PathProgress({ completed, total, label }: { completed: number; total: number; label: string }) {
+  const styles = useStyles();
+  return <View style={styles.progressGroup} accessible accessibilityRole="progressbar"
+    accessibilityValue={{ min: 0, max: total, now: completed, text: label }}>
+    <View style={styles.progress}>
+      <View style={[styles.progressFill, { width: `${completed / total * 100}%` }]} />
+    </View>
+    <Text style={styles.muted}>{label}</Text>
   </View>;
 }
 
@@ -151,6 +168,7 @@ const useStyles = themedStyles(p => StyleSheet.create({
   title: { ...type.heading, color: p.ink },
   body: { ...type.body, color: p.ink },
   muted: { ...type.caption, color: p.secondary },
+  progressGroup: { gap: space.xs },
   progress: { height: 6, backgroundColor: p.track, borderRadius: radius.pill, overflow: 'hidden' },
   progressFill: { height: '100%', backgroundColor: p.accent },
   stop: { flexDirection: 'row', gap: space.sm, paddingBottom: space.md },
@@ -160,7 +178,7 @@ const useStyles = themedStyles(p => StyleSheet.create({
   shiftPin: { transform: [{ translateX: -6 }] },
   pinText: { color: p.secondary, fontSize: 15, fontWeight: '700' },
   donePin: { backgroundColor: p.success, borderColor: p.success },
-  nextPin: { backgroundColor: p.accent, borderColor: p.accent },
+  nextPin: { borderColor: p.accent },
   onPin: { color: p.onAccent },
   segment: { position: 'absolute', width: 3, left: 25, borderRadius: 2, backgroundColor: p.border },
   before: { top: 0, height: 29 },
@@ -168,8 +186,10 @@ const useStyles = themedStyles(p => StyleSheet.create({
   bend: { transform: [{ translateX: -6 }] },
   segmentDone: { backgroundColor: p.accent },
   stopCard: { flex: 1, gap: space.sm, borderWidth: 1, borderColor: p.border, borderRadius: radius.lg,
-    padding: space.md, backgroundColor: p.surface },
-  nextCard: { borderColor: p.accent, backgroundColor: p.tint },
+    padding: space.md, backgroundColor: p.background },
+  doneCard: { backgroundColor: p.tint, borderColor: p.success },
+  doneLabel: { ...type.caption, color: p.success, fontWeight: '700' },
+  nextCard: { borderColor: p.accent },
   eyebrow: { ...type.caption, color: p.accent, fontWeight: '700' },
   stopTitle: { ...type.body, color: p.ink, fontWeight: '700' },
   lesson: { gap: space.md },

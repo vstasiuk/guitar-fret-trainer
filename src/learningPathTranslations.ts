@@ -4,7 +4,8 @@ import type { LearningStep } from './learningPath';
 type PathText = {
   title: string; chapter: string; goal: string; begin: string; resume: string; review: string;
   progress: (done: number, total: number) => string;
-  nextUp: string; locked: string; completed: string; finished: string; toMap: string;
+  lessonProgress: (done: number, total: number) => string;
+  nextUp: string; notCompleted: string; completed: string; finished: string; toMap: string;
   practice: string; check: string; retry: string; loading: string; storageError: string; match: string; matchBack: string; matchHint: string;
   listen: string; previewError: string;
   pulse: string; pulseReset: string; beat: string; chordSwitch: string; rhythmCheck: string;
@@ -17,7 +18,7 @@ export const learningPathText: Record<Language, PathText> = {
   uk: {
     title: 'Шлях гітариста', chapter: 'Перші кроки', goal: 'Зіграй першу мелодію в ритмі. Можна почати без гітари.',
     begin: 'Почати', resume: 'Продовжити', review: 'Повторити', progress: (a, b) => `Пройдено ${a} з ${b} зупинок`,
-    nextUp: 'Що далі', locked: 'Відкриється після попереднього кроку', completed: 'Пройдено',
+    nextUp: 'Що далі', notCompleted: 'Ще не пройдено', lessonProgress: (done, total) => `Виконано завдань: ${done} з ${total}`, completed: 'Пройдено',
     finished: 'Ти зіграв свою першу мелодію. Тепер можеш повторити будь-який крок.',
     toMap: 'До карти', practice: 'Спробувати', check: 'Завершити крок', retry: 'Спробувати ще раз', loading: 'Завантажуємо карту…', storageError: 'Не вдалося завантажити або зберегти прогрес шляху.',
     listen: 'Прослухати ноту', previewError: 'Не вдалося відтворити ноту. Торкнися ще раз.', match: 'Знайди назву для', matchBack: 'Знайди літеру для', matchHint: 'Ця пара ще раз з’явиться наприкінці.',
@@ -40,7 +41,7 @@ export const learningPathText: Record<Language, PathText> = {
   en: {
     title: 'Guitar Path', chapter: 'First Steps', goal: 'Play your first melody in time. You can start without a guitar.',
     begin: 'Start', resume: 'Continue', review: 'Review', progress: (a, b) => `${a} of ${b} stops complete`,
-    nextUp: 'Up next', locked: 'Opens after the previous step', completed: 'Complete', finished: 'You played your first melody. You can now revisit any step.',
+    nextUp: 'Up next', notCompleted: 'Not completed yet', lessonProgress: (done, total) => `${done} of ${total} tasks complete`, completed: 'Complete', finished: 'You played your first melody. You can now revisit any step.',
     toMap: 'Back to the map', practice: 'Try it', check: 'Finish step', retry: 'Try again', loading: 'Loading the map…', storageError: 'Could not load or save your path progress.',
     listen: 'Listen to the note', previewError: 'Could not play the note. Tap again to retry.', match: 'Find the name for', matchBack: 'Find the letter for', matchHint: 'You’ll see this pair again at the end.',
     pulse: 'Tap the beat', pulseReset: 'Count again. Leave about one second between taps.', beat: 'Beat',
@@ -61,7 +62,7 @@ export const learningPathText: Record<Language, PathText> = {
   de: {
     title: 'Gitarren-Lernpfad', chapter: 'Erste Schritte', goal: 'Spiele deine erste Melodie im Takt. Du kannst ohne Gitarre anfangen.',
     begin: 'Starten', resume: 'Fortsetzen', review: 'Wiederholen', progress: (a, b) => `${a} von ${b} Stationen abgeschlossen`,
-    nextUp: 'Als Nächstes', locked: 'Nach der vorherigen Station verfügbar', completed: 'Abgeschlossen', finished: 'Du hast deine erste Melodie gespielt und kannst jede Station wiederholen.',
+    nextUp: 'Als Nächstes', notCompleted: 'Noch nicht abgeschlossen', lessonProgress: (done, total) => `${done} von ${total} Aufgaben erledigt`, completed: 'Abgeschlossen', finished: 'Du hast deine erste Melodie gespielt und kannst jede Station wiederholen.',
     toMap: 'Zur Karte', practice: 'Ausprobieren', check: 'Schritt abschließen', retry: 'Erneut versuchen', loading: 'Karte wird geladen…', storageError: 'Der Fortschritt konnte nicht geladen oder gespeichert werden.',
     listen: 'Note anhören', previewError: 'Die Note konnte nicht abgespielt werden. Tippe erneut.', match: 'Finde die Silbe für', matchBack: 'Finde den Buchstaben für', matchHint: 'Dieses Paar kommt am Ende noch einmal.',
     pulse: 'Tippe den Puls', pulseReset: 'Beginne erneut und lass etwa eine Sekunde zwischen den Schlägen.', beat: 'Schlag',
@@ -82,7 +83,7 @@ export const learningPathText: Record<Language, PathText> = {
   fr: {
     title: 'Parcours guitare', chapter: 'Premiers pas', goal: 'Joue ta première mélodie en rythme. Tu peux commencer sans guitare.',
     begin: 'Commencer', resume: 'Continuer', review: 'Revoir', progress: (a, b) => `${a} étapes sur ${b} terminées`,
-    nextUp: 'À suivre', locked: 'Se débloque après l’étape précédente', completed: 'Terminée', finished: 'Tu as joué ta première mélodie. Tu peux revoir chaque étape.',
+    nextUp: 'À suivre', notCompleted: 'Pas encore terminée', lessonProgress: (done, total) => `${done} tâches sur ${total} terminées`, completed: 'Terminée', finished: 'Tu as joué ta première mélodie. Tu peux revoir chaque étape.',
     toMap: 'Retour au parcours', practice: 'Essayer', check: 'Terminer l’étape', retry: 'Réessayer', loading: 'Chargement du parcours…', storageError: 'Impossible de charger ou d’enregistrer ta progression.',
     listen: 'Écouter la note', previewError: 'Impossible de jouer la note. Touche à nouveau.', match: 'Trouve le nom correspondant à', matchBack: 'Trouve la lettre correspondant à', matchHint: 'Tu reverras cette paire à la fin.',
     pulse: 'Tape la pulsation', pulseReset: 'Recommence en laissant environ une seconde entre les frappes.', beat: 'Temps',
@@ -103,7 +104,7 @@ export const learningPathText: Record<Language, PathText> = {
   es: {
     title: 'Ruta de guitarra', chapter: 'Primeros pasos', goal: 'Toca tu primera melodía a tempo. Puedes empezar sin guitarra.',
     begin: 'Empezar', resume: 'Continuar', review: 'Repasar', progress: (a, b) => `${a} de ${b} etapas completadas`,
-    nextUp: 'Siguiente paso', locked: 'Se abre tras completar el paso anterior', completed: 'Completada', finished: 'Has tocado tu primera melodía. Ahora puedes repasar cualquier paso.',
+    nextUp: 'Siguiente paso', notCompleted: 'Aún sin completar', lessonProgress: (done, total) => `${done} de ${total} tareas completadas`, completed: 'Completada', finished: 'Has tocado tu primera melodía. Ahora puedes repasar cualquier paso.',
     toMap: 'Volver al mapa', practice: 'Practicar', check: 'Terminar paso', retry: 'Reintentar', loading: 'Cargando el mapa…', storageError: 'No se pudo cargar o guardar tu progreso en la ruta.',
     listen: 'Escuchar la nota', previewError: 'No se pudo reproducir la nota. Toca de nuevo.', match: 'Encuentra el nombre de', matchBack: 'Encuentra la letra de', matchHint: 'Volverás a ver esta pareja al final.',
     pulse: 'Marca el pulso', pulseReset: 'Empieza de nuevo dejando cerca de un segundo entre toques.', beat: 'Pulso',

@@ -146,8 +146,12 @@ export function mergeProgressBackup(existing: Row[], incoming: Row[]): Row[] {
     } else if (key === progressKeys.learningPath) {
       const local = normalizeLearningProgress(saved);
       const imported = normalizeLearningProgress(value);
-      if (imported.completed.length > local.completed.length || (!local.started && imported.started)) {
-        changes.push([key, imported]);
+      const merged = normalizeLearningProgress({
+        completed: [...local.completed, ...imported.completed],
+        started: local.started || imported.started,
+      });
+      if (merged.completed.length > local.completed.length || merged.started !== local.started) {
+        changes.push([key, merged]);
       }
     } else if (key === progressKeys.rhythms) {
       const local = rhythmPresets(saved);

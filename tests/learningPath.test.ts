@@ -1,33 +1,47 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  answerNoteMatch, countSteadyTaps, finishLearningStep, firstMelody, learningSteps,
+  answerNoteMatch, countSteadyTaps, finishLearningStep, firstMelody, learningActivitySize, learningSteps,
   makeNoteMatches, nextLearningStep, normalizeLearningProgress, noteGroups,
 } from '../src/learningPath.ts';
 import { showNoteNames } from '../src/music.ts';
 import { createProgressBackup, mergeProgressBackup, parseProgressBackup } from '../src/progressBackup.ts';
 import { progressKeys } from '../src/progressStorageKeys.ts';
 
-test('complete steps in order and keep all completed steps replayable', () => {
+test('complete any lesson and recommend the first unfinished one', () => {
   const initial = normalizeLearningProgress(null);
-  assert.equal(nextLearningStep(initial), 'notes');
-  assert.equal(finishLearningStep(initial, 'melody'), initial);
-  const first = finishLearningStep(initial, 'notes');
+  const finale = finishLearningStep(initial, 'melody');
+  assert.deepEqual(finale, { completed: ['melody'], started: true });
+  assert.equal(nextLearningStep(finale), 'notes');
+
+  const first = finishLearningStep(finale, 'notes');
   assert.equal(finishLearningStep(first, 'notes'), first);
   assert.equal(nextLearningStep(first), 'strings');
-  assert.deepEqual(normalizeLearningProgress({ completed: ['rhythm', 'notes'], started: false }), first);
-  const complete = learningSteps.reduce(finishLearningStep, initial);
+  assert.deepEqual(normalizeLearningProgress({ completed: ['melody', 'notes', 'notes', 'unknown'], started: false }), first);
+  assert.deepEqual(normalizeLearningProgress({ completed: ['notes', 'strings'], started: true }),
+    { completed: ['notes', 'strings'], started: true });
+
+  const complete = [...learningSteps].reverse().reduce(finishLearningStep, initial);
   assert.deepEqual(complete.completed, learningSteps);
   assert.equal(nextLearningStep(complete), undefined);
 });
 
-test('restore the furthest checkpoint and keep newer local progress', () => {
+test('backup import combines different completed lessons and never removes local progress', () => {
   const key = progressKeys.learningPath;
   const started = normalizeLearningProgress({ started: true });
-  const completed = finishLearningStep(started, 'notes');
-  const imported = parseProgressBackup(createProgressBackup([[key, completed]]));
-  assert.deepEqual(mergeProgressBackup([[key, started]], imported), [[key, completed]]);
-  assert.deepEqual(mergeProgressBackup([[key, completed]], [[key, started]]), []);
+  const local = finishLearningStep(started, 'notes');
+  const other = finishLearningStep(started, 'staff');
+  const imported = parseProgressBackup(createProgressBackup([[key, other]]));
+  const merged = { completed: ['notes', 'staff'], started: true };
+  assert.deepEqual(mergeProgressBackup([[key, local]], imported), [[key, merged]]);
+  assert.deepEqual(mergeProgressBackup([[key, merged]], imported), []);
+  assert.deepEqual(mergeProgressBackup([[key, merged]], [[key, started]]), []);
+});
+
+test('every progress bar counts the tasks used by its lesson', () => {
+  assert.deepEqual(learningActivitySize, {
+    notes: 18, strings: 3, rhythm: 4, frets: 3, staff: 3, chords: 4, melody: 8,
+  });
 });
 
 test('match all seven notes both ways and repeat an incorrect match at the end', () => {

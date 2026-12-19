@@ -7,18 +7,17 @@ export type LearningProgress = { completed: LearningStep[]; started: boolean };
 export function normalizeLearningProgress(value: unknown): LearningProgress {
   const saved = (value && typeof value === 'object' ? value : {}) as Partial<LearningProgress>;
   const completed = Array.isArray(saved.completed) ? saved.completed : [];
-  const next = learningSteps.findIndex(step => !completed.includes(step));
-  const prefix = learningSteps.slice(0, next < 0 ? learningSteps.length : next);
-  return { completed: prefix, started: saved.started === true || prefix.length > 0 };
+  const known = learningSteps.filter(step => completed.includes(step));
+  return { completed: known, started: saved.started === true || known.length > 0 };
 }
 
 export function nextLearningStep(progress: LearningProgress): LearningStep | undefined {
-  return learningSteps[progress.completed.length];
+  return learningSteps.find(step => !progress.completed.includes(step));
 }
 
 export function finishLearningStep(progress: LearningProgress, step: LearningStep): LearningProgress {
-  if (nextLearningStep(progress) !== step) return progress;
-  return { completed: [...progress.completed, step], started: true };
+  if (progress.completed.includes(step)) return progress;
+  return normalizeLearningProgress({ completed: [...progress.completed, step], started: true });
 }
 
 export const openStringPositions = [positionAt(1, 0), positionAt(6, 0), positionAt(1, 1)];
@@ -36,6 +35,20 @@ export function makeNoteMatches(group: readonly number[], groupIndex: number): N
     return { note, reverse, options: [...options.slice(offset), ...options.slice(0, offset)] };
   }));
 }
+
+export const noteMatchRounds = noteGroups.map(makeNoteMatches);
+export const steadyTapGoal = 4;
+export const chordChangeGoal = 4;
+
+export const learningActivitySize: Record<LearningStep, number> = {
+  notes: noteMatchRounds.reduce((total, round) => total + round.length, 0),
+  strings: openStringPositions.length,
+  rhythm: steadyTapGoal,
+  frets: firstStringNotes.length,
+  staff: firstStringNotes.length,
+  chords: chordChangeGoal,
+  melody: firstMelody.length,
+};
 
 export function answerNoteMatch(queue: NoteMatch[], answer: number): NoteMatch[] {
   const [current, ...rest] = queue;

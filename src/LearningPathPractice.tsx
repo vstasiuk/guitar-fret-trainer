@@ -9,7 +9,7 @@ import { Fretboard } from './Fretboard';
 import { initialMetronome } from './metronome';
 import { metronomeTranslations } from './metronomeTranslations';
 import {
-  answerNoteMatch, countSteadyTaps, firstMelody, firstStringNotes, makeNoteMatches, noteGroups, openStringPositions,
+  answerNoteMatch, chordChangeGoal, countSteadyTaps, firstMelody, firstStringNotes, noteGroups, noteMatchRounds, openStringPositions, steadyTapGoal,
 } from './learningPath';
 import type { LearningStep, NoteMatch } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
@@ -21,7 +21,7 @@ import { themedStyles } from './theme';
 import { translations } from './translations';
 import { useMetronomePlayback } from './useMetronomePlayback';
 
-type Props = { settings: Settings; onSolved: () => void; play: (pitch: number) => void };
+type Props = { settings: Settings; onProgress: (count: number) => void; onSolved: () => void; play: (pitch: number) => void };
 
 export function PathButton({ children, secondary, disabled, onPress }: {
   children: ReactNode; secondary?: boolean; disabled?: boolean; onPress: () => void;
@@ -40,7 +40,7 @@ function ChoiceRow({ items, pick }: { items: { value: number; label: string }[];
   )}</View>;
 }
 
-function NoteMatchGame({ settings, onSolved, playReference }: Omit<Props, 'play'> & { playReference?: (pitch: number) => Promise<void> }) {
+function NoteMatchGame({ settings, onProgress, onSolved, playReference }: Omit<Props, 'play'> & { playReference?: (pitch: number) => Promise<void> }) {
   const { language } = settings;
   const t = learningPathText[language];
   const ui = translations[language];
@@ -81,7 +81,7 @@ function NoteMatchGame({ settings, onSolved, playReference }: Omit<Props, 'play'
       inAnswer.current = false;
       setFeedback(undefined);
       if (queue.length) return;
-      if (group + 1 === noteGroups.length) {
+      if (group + 1 === noteMatchRounds.length) {
         setFinished(true);
         onSolved();
       } else setGroup(group + 1);
@@ -92,7 +92,7 @@ function NoteMatchGame({ settings, onSolved, playReference }: Omit<Props, 'play'
     <Text style={styles.muted}>{ui.question(group + 1, noteGroups.length)}</Text>
     <ChoiceRow items={noteGroups[group].map(value => ({ value, label: pair(value) }))} pick={preview} />
     {audioStatus}
-    <PathButton onPress={() => setQueue(makeNoteMatches(noteGroups[group], group))}>{t.practice}</PathButton>
+    <PathButton onPress={() => setQueue(noteMatchRounds[group])}>{t.practice}</PathButton>
   </>;
 
   return <>
@@ -107,7 +107,12 @@ function NoteMatchGame({ settings, onSolved, playReference }: Omit<Props, 'play'
         inAnswer.current = true;
         const correct = question.note === value;
         preview(value);
-        setQueue(answerNoteMatch(queue, value));
+        const remaining = answerNoteMatch(queue, value);
+        setQueue(remaining);
+        if (correct) {
+          const previousGroups = noteMatchRounds.slice(0, group).reduce((total, round) => total + round.length, 0);
+          onProgress(previousGroups + noteMatchRounds[group].length - remaining.length);
+        }
         setFeedback({ note: question.note, correct });
       }} />
   </>;
@@ -132,29 +137,30 @@ function Pulse({ language }: { language: Settings['language'] }) {
   </View>;
 }
 
-function PulsePractice({ settings, onSolved }: Props) {
+function PulsePractice({ settings, onProgress, onSolved }: Props) {
   const t = learningPathText[settings.language];
   const styles = useStyles();
   const taps = useRef<number[]>([]);
   const [count, setCount] = useState(0);
   const [reset, setReset] = useState(false);
   return <>
-    {count < 4 && <Pulse language={settings.language} />}
-    <Text accessibilityLiveRegion="polite" style={styles.body}>{t.beat} {count} / 4</Text>
+    {count < steadyTapGoal && <Pulse language={settings.language} />}
+    <Text accessibilityLiveRegion="polite" style={styles.body}>{t.beat} {count} / {steadyTapGoal}</Text>
     {reset && <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.pulseReset}</Text>}
-    {count < 4 && <PathButton onPress={() => {
-      if (taps.current.length >= 4) return;
+    {count < steadyTapGoal && <PathButton onPress={() => {
+      if (taps.current.length >= steadyTapGoal) return;
       const times = [...taps.current, Date.now()];
       const steady = countSteadyTaps(times);
       taps.current = times.slice(-steady);
       setCount(steady);
       setReset(steady < times.length);
-      if (steady === 4) onSolved();
+      onProgress(steady);
+      if (steady === steadyTapGoal) onSolved();
     }}>{t.pulse}</PathButton>}
   </>;
 }
 
-function BoardPractice({ settings, onSolved, play, reset, step }: Props & { step: 'strings' | 'frets' | 'staff' | 'melody'; reset: () => void }) {
+function BoardPractice({ settings, onProgress, onSolved, play, reset, step }: Props & { step: 'strings' | 'frets' | 'staff' | 'melody'; reset: () => void }) {
   const { language } = settings;
   const t = learningPathText[language];
   const ui = translations[language];
@@ -222,6 +228,7 @@ function BoardPractice({ settings, onSolved, play, reset, step }: Props & { step
         setWrong(undefined);
         setFeedback(position);
         setIndex(index + 1);
+        onProgress(index + 1);
         if (index + 1 === sequence.length) onSolved();
       }} />
     {wrong && <Text accessibilityLiveRegion="polite" style={styles.body}>{ui.tryAgain}</Text>}
@@ -229,7 +236,7 @@ function BoardPractice({ settings, onSolved, play, reset, step }: Props & { step
   </>;
 }
 
-function ChordPractice({ settings, onSolved }: Props) {
+function ChordPractice({ settings, onProgress, onSolved }: Props) {
   const { language } = settings;
   const t = learningPathText[language];
   const styles = useStyles();
@@ -243,9 +250,9 @@ function ChordPractice({ settings, onSolved }: Props) {
     <Text accessibilityRole="header" style={styles.prompt}>{chord}</Text>
     {shape && <ChordDiagram shape={shape} fretLabel={chordTranslations[language].fret} />}
     <Text style={styles.body}>{t.chordGoal}</Text>
-    {turn < 4 && <>
+    {turn < chordChangeGoal && <>
       <Pulse language={language} />
-      <Text style={styles.muted}>{t.chordSwitch} · {turn}/4</Text>
+      <Text style={styles.muted}>{t.chordSwitch} · {turn}/{chordChangeGoal}</Text>
       <ChoiceRow items={[{ value: 0, label: 'Em' }, { value: 1, label: 'Am' }]} pick={index => {
         if (turnRef.current !== turn) return;
         if ((index === 0 ? 'Em' : 'Am') !== next) {
@@ -255,7 +262,8 @@ function ChordPractice({ settings, onSolved }: Props) {
         turnRef.current += 1;
         setWrong(false);
         setTurn(turn + 1);
-        if (turn === 3) onSolved();
+        onProgress(turn + 1);
+        if (turn + 1 === chordChangeGoal) onSolved();
       }} />
       {wrong && <Text accessibilityLiveRegion="polite" style={styles.body}>{translations[language].tryAgain}</Text>}
     </>}
@@ -265,7 +273,7 @@ function ChordPractice({ settings, onSolved }: Props) {
 export function LearningPathPractice({ step, playReference, ...props }: Props & {
   step: LearningStep; reset: () => void; playReference?: (pitch: number) => Promise<void>;
 }) {
-  if (step === 'notes') return <NoteMatchGame settings={props.settings} onSolved={props.onSolved} playReference={playReference} />;
+  if (step === 'notes') return <NoteMatchGame settings={props.settings} onProgress={props.onProgress} onSolved={props.onSolved} playReference={playReference} />;
   if (step === 'rhythm') return <PulsePractice {...props} />;
   if (step === 'chords') return <ChordPractice {...props} />;
   return <BoardPractice {...props} step={step} />;
