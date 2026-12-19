@@ -2,9 +2,9 @@ import { positionAt, samePosition } from './music.ts';
 import type { Position, StringNumber } from './music.ts';
 import type { Meter } from './metronome.ts';
 
-export const sequenceSteps = ['scales', 'classicalMelodies', 'etudes'] as const;
+export const sequenceSteps = ['melody', 'scales', 'classicalMelodies', 'etudes'] as const;
 export type SequenceStep = typeof sequenceSteps[number];
-export type SequenceId = 'cMajor' | 'aMinor' | 'odeToJoy' | 'nightMusic' | 'sor60' | 'openArpeggio';
+export type SequenceId = 'firstMelody' | 'cMajor' | 'aMinor' | 'odeToJoy' | 'nightMusic' | 'sor60' | 'openArpeggio';
 type FrettingFinger = 0 | 1 | 2 | 3 | 4;
 type PluckingFinger = 'p' | 'i' | 'm' | 'a';
 type TabNote = readonly [string: StringNumber, fret: number, finger: FrettingFinger, beats?: number, pluck?: PluckingFinger];
@@ -46,6 +46,7 @@ function withBeats([string, fret, finger]: TabNote, beats: number): TabNote {
 
 // First-position teaching arrangements. Durations are in metronome pulses.
 export const pathSequences: Record<SequenceStep, SequencePhrase[]> = {
+  melody: makePhrases('firstMelody', 60, [[e, f, g, f, e, e, f, e]]),
   scales: [
     ...makePhrases('cMajor', 60, [cMajor]),
     ...makePhrases('aMinor', 60, [aMinor]),

@@ -5,6 +5,14 @@ import { positionAt } from '../src/music.ts';
 import { matchesSequenceNote, pathSequences, sequenceTaskCount } from '../src/pathSequences.ts';
 import { measureRows, writtenDuration } from '../src/staff.ts';
 
+test('the first melody retains its eight notes and accepts their guitar pitches', () => {
+  const [phrase] = pathSequences.melody;
+  assert.equal(sequenceTaskCount('melody'), 8);
+  assert.deepEqual(phrase.notes.map(({ position }) => position.fret), [0, 1, 3, 1, 0, 0, 1, 0]);
+  assert.ok(phrase.notes.every(note => matchesSequenceNote(note, note.position.pitch)));
+  assert.ok(phrase.notes.every(note => !matchesSequenceNote(note, note.position.pitch - 12)));
+});
+
 test('the two exercises climb a full major and natural minor octave and return', () => {
   const [major, minor] = pathSequences.scales;
   for (const [phrase, offsets] of [

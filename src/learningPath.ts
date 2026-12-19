@@ -1,8 +1,8 @@
 import { fingerQuestions } from './fingerNotationContent.ts';
 import { naturalNotes, positionAt } from './music.ts';
-import { sequenceSteps, sequenceTaskCount } from './pathSequences.ts';
+import { pathSequences, sequenceSteps, sequenceTaskCount } from './pathSequences.ts';
 
-export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', 'melody', ...sequenceSteps] as const;
+export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', ...sequenceSteps] as const;
 export type LearningStep = typeof learningSteps[number];
 export type LearningProgress = { completed: LearningStep[]; started: boolean };
 
@@ -24,7 +24,7 @@ export function finishLearningStep(progress: LearningProgress, step: LearningSte
 
 export const openStringPositions = [positionAt(1, 0), positionAt(6, 0), positionAt(1, 1)];
 export const firstStringNotes = [positionAt(1, 0), positionAt(1, 1), positionAt(1, 3)];
-export const firstMelody = [0, 1, 3, 1, 0, 0, 1, 0].map(fret => positionAt(1, fret));
+export const firstMelody = pathSequences.melody[0].notes.map(note => note.position);
 
 export const noteGroups = [naturalNotes.slice(0, 3), naturalNotes.slice(3, 5), naturalNotes.slice(5)];
 export type NoteMatch = { note: number; reverse: boolean; options: number[] };

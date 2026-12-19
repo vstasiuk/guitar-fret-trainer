@@ -14,7 +14,7 @@ import type { Language, Position, Settings } from './music';
 import { matchesSequenceNote } from './pathSequences';
 import type { SequenceNote, SequencePhrase } from './pathSequences';
 import { pathSequenceText } from './pathSequenceTranslations';
-import { SettingsSegments } from './settingsUI';
+import { SettingsSegments, SettingsSwitch } from './settingsUI';
 import { measureRows } from './staff';
 import { StaffMeasures } from './StaffNote';
 import { themedStyles } from './theme';
@@ -24,7 +24,7 @@ import { useMetronomePlayback } from './useMetronomePlayback';
 
 type DemoRun = { timer?: ReturnType<typeof setTimeout> };
 
-export function PathSequencePractice({ settings, phrases, play, playReference, stopReference, onProgress, onSolved, reset }: {
+export function PathSequencePractice({ settings, phrases, play, playReference, stopReference, onProgress, onSolved, reset, onRestartOnMistakeChange }: {
   settings: Settings;
   phrases: readonly SequencePhrase[];
   play: (pitch: number) => void;
@@ -33,6 +33,7 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
   onProgress: (count: number) => void;
   onSolved?: () => void;
   reset?: () => void;
+  onRestartOnMistakeChange: (enabled: boolean) => void;
 }) {
   const { language } = settings;
   const t = pathSequenceText[language];
@@ -45,7 +46,7 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [index, setIndex] = useState(0);
   const [input, setInput] = useState<'touch' | 'guitar'>('touch');
-  const [notation, setNotation] = useState<'tab' | 'staff'>('tab');
+  const [notation, setNotation] = useState<'tab' | 'staff'>(phrases[0].id === 'firstMelody' ? 'staff' : 'tab');
   const [bpm, setBpm] = useState(phrases[0].bpm);
   const [wrong, setWrong] = useState(false);
   const [demoNote, setDemoNote] = useState<number>();
@@ -108,7 +109,8 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
   function submit(answer: number | Position) {
     if (!target || cursor.current !== index || demo.current || changingInput.current) return;
     if (!matchesSequenceNote(target, answer)) {
-      setWrong(true);
+      if (settings.restartMelodyOnMistake) restart(true);
+      else setWrong(true);
       return;
     }
     const next = ++cursor.current;
@@ -145,6 +147,13 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
     setVisualPulse(false);
     setBpm(next === phraseIndex ? bpm : phrases[next].bpm);
     setPhraseIndex(next);
+  }
+
+  function restart(afterMistake = false) {
+    cancelDemo();
+    void metronome.stop();
+    nextPhrase(0);
+    setWrong(afterMistake);
   }
 
   async function startDemo() {
@@ -192,6 +201,9 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
       <SettingsSegments options={[{ value: 'tab', label: t.tablature }, { value: 'staff', label: t.staff }]}
         value={notation} onChange={setNotation} />
     </>}
+    <PathButton secondary onPress={() => restart()}>{t.restart}</PathButton>
+    <SettingsSwitch icon="↺" label={t.restartOnMistake} value={settings.restartMelodyOnMistake}
+      onChange={onRestartOnMistakeChange} />
     {notation === 'tab' ? <TabMeasures language={language} notes={phrase.notes} index={demoNote ?? index} meter={meter} />
       : <StaffMeasures notes={phrase.notes} activeIndex={demoNote ?? index} language={language} meter={meter} />}
     {source && <>
@@ -208,7 +220,9 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
       </> : <Fretboard settings={boardSettings} hideInactiveStrings reference={source?.position}
         onSelect={playingDemo ? undefined : position => { play(position.pitch); submit(position); }} />}
       {!guitar && !playReference && <Text style={styles.muted}>{metroText.unavailable}</Text>}
-      {wrong && <Text accessibilityLiveRegion="polite" style={styles.body}>{guitar ? guitarText.wrong : ui.tryAgain}</Text>}
+      {wrong && <Text accessibilityLiveRegion="polite" style={styles.body}>
+        {settings.restartMelodyOnMistake ? t.restarted : guitar ? guitarText.wrong : ui.tryAgain}
+      </Text>}
       <View style={styles.controls}>
         <PathButton secondary disabled={runningPulse || playingDemo || metronome.busy} onPress={() => setBpm(tempo(bpm - 5))}>−5</PathButton>
         <Text style={styles.body}>{bpm} BPM</Text>
@@ -235,7 +249,7 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
     {!target && !playingDemo && <>
       <Text accessibilityLiveRegion="polite" style={styles.good}>✓ {pathText.completed}</Text>
       {phraseIndex + 1 < phrases.length && <PathButton onPress={() => nextPhrase(phraseIndex + 1)}>{t.next}</PathButton>}
-      <PathButton secondary onPress={() => nextPhrase(phraseIndex)}>{t.repeat}</PathButton>
+      {phrases.length > 1 && <PathButton secondary onPress={() => nextPhrase(phraseIndex)}>{t.repeat}</PathButton>}
     </>}
   </View>;
 }

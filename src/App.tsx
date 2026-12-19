@@ -1439,11 +1439,13 @@ function Trainer() {
               openLibrary={() => { setMelodySelection(undefined); setPage('melody-library'); }} libraryLabel={melodyText.title}
               open={openLearningStep} scrollTo={scrollPath} play={playLearningNote}
               playReference={playLearningReference}
+              onRestartOnMistakeChange={restartMelodyOnMistake => updateSettings({ ...settings, restartMelodyOnMistake })}
               stopReference={stopNotePlayback} />}
             {page === 'melody-library' && <MelodyLibraryScreen settings={settings} selection={melodySelection}
               open={selection => { setMelodySelection(selection); scrollPath(0, false); }}
               play={playLearningNote}
               playReference={playLearningReference}
+              onRestartOnMistakeChange={restartMelodyOnMistake => updateSettings({ ...settings, restartMelodyOnMistake })}
               stopReference={stopNotePlayback} />}
             {page === 'practice-settings' && <>
               <PracticeSettings settings={settings} update={updateSettings} />

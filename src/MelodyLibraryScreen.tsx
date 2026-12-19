@@ -29,6 +29,7 @@ type Playback = {
   play: (pitch: number) => void;
   playReference?: (pitch: number) => Promise<void>;
   stopReference: () => Promise<void> | undefined;
+  onRestartOnMistakeChange: (enabled: boolean) => void;
 };
 
 export function MelodyLibraryScreen({ selection, open, ...playback }: Playback & {

@@ -9,7 +9,7 @@ import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
 import { initialMetronome } from './metronome';
 import { metronomeTranslations } from './metronomeTranslations';
 import {
-  answerNoteMatch, chordChangeGoal, countSteadyTaps, firstMelody, firstStringNotes, noteGroups, noteMatchRounds, openStringPositions, steadyTapGoal,
+  answerNoteMatch, chordChangeGoal, countSteadyTaps, firstStringNotes, noteGroups, noteMatchRounds, openStringPositions, steadyTapGoal,
 } from './learningPath';
 import type { LearningStep, NoteMatch } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
@@ -152,13 +152,12 @@ function PulsePractice({ settings, onProgress, onSolved }: Props) {
   </>;
 }
 
-function BoardPractice({ settings, onProgress, onSolved, play, reset, step }: Props & { step: 'strings' | 'frets' | 'staff' | 'melody'; reset: () => void }) {
+function BoardPractice({ settings, onProgress, onSolved, play, step }: Props & { step: 'strings' | 'frets' | 'staff' }) {
   const { language } = settings;
   const t = learningPathText[language];
   const ui = translations[language];
   const styles = useStyles();
-  const sequence = step === 'strings' ? openStringPositions : step === 'melody' ? firstMelody
-    : step === 'staff' ? [firstStringNotes[2], firstStringNotes[0], firstStringNotes[1]] : firstStringNotes;
+  const sequence = step === 'strings' ? openStringPositions : step === 'staff' ? [firstStringNotes[2], firstStringNotes[0], firstStringNotes[1]] : firstStringNotes;
   const [index, setIndex] = useState(0);
   const [showStaffExample, setShowStaffExample] = useState(step === 'staff');
   const [wrong, setWrong] = useState<Position>();
@@ -178,21 +177,10 @@ function BoardPractice({ settings, onProgress, onSolved, play, reset, step }: Pr
   </>;
   if (!target) return <>
     <Text accessibilityLiveRegion="polite" style={styles.good}>✓ {t.completed}</Text>
-    {step === 'melody' && <PathButton secondary onPress={() => {
-      positionIndex.current = 0;
-      reset();
-      setIndex(0);
-      setFeedback(undefined);
-    }}>{t.review}</PathButton>}
   </>;
   const staff = step === 'staff';
 
   return <>
-    {step === 'melody' && <>
-      <Pulse language={language} />
-      <Text style={styles.muted}>{t.melodyCue}</Text>
-      <StaffMeasures notes={sequence.map(position => ({ position, beats: 1 }))} activeIndex={index} language={language} meter="4/4" />
-    </>}
     <Text style={styles.muted}>{ui.question(index + 1, sequence.length)}</Text>
     <Text accessibilityRole="header" style={styles.prompt}>
       {staff ? ui.stringLabel + ' 1'
@@ -270,7 +258,7 @@ function FingerPathPractice({ settings, onProgress, onSolved }: Props) {
 }
 
 export function LearningPathPractice({ step, playReference, stopReference, ...props }: Props & {
-  step: LearningStep; reset: () => void; playReference?: (pitch: number) => Promise<void>;
+  step: LearningStep; onRestartOnMistakeChange: (enabled: boolean) => void; reset: () => void; playReference?: (pitch: number) => Promise<void>;
   stopReference: () => Promise<void> | undefined;
 }) {
   if (step === 'notes') return <NoteMatchGame settings={props.settings} onProgress={props.onProgress} onSolved={props.onSolved} playReference={playReference} />;
