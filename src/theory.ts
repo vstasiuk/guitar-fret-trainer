@@ -1,8 +1,10 @@
+import { fingerNotationText } from './fingerNotationContent.ts';
 import { positionAt } from './music.ts';
 
-export const theoryTopics = ['notes', 'frets', 'staff', 'clefs', 'octaveMarks',
+export const theoryTopics = ['notes', 'frets', 'fingers', 'staff', 'clefs', 'octaveMarks',
   'unison', 'octaves', 'bString', 'twelfth', 'intervals', 'major', 'minor'] as const;
 export type TheoryTopic = typeof theoryTopics[number];
+export type FretboardTheoryTopic = Exclude<TheoryTopic, 'fingers'>;
 
 export function restoreTheoryTopic(value: string | null): TheoryTopic {
   return theoryTopics.find(topic => topic === value) ?? theoryTopics[0];
@@ -32,6 +34,7 @@ export const examples = {
 
 type Lesson = { title: string; body: string };
 const uk: Record<TheoryTopic, Lesson> = {
+  fingers: fingerNotationText.uk,
   staff: { title: 'Нотний стан', body: 'Нотний стан має п’ять ліній і чотири проміжки. Їх рахують знизу вгору. Нота стоїть на лінії або між лініями. У скрипковому ключі нижня лінія — E (мі), а перший проміжок — F (фа). Короткі додаткові лінії дають змогу записувати ноти за межами стану. Торкнися C (до) в прикладі: воно записане на першій додатковій лінії знизу.' },
   clefs: { title: 'Музичні ключі', body: 'Ключ визначає, які ноти стоять на лініях і в проміжках. Скрипковий ключ закручується навколо другої лінії знизу — це G (соль). Дві крапки басового ключа оточують четверту лінію — F (фа). Ключ до вказує, де записане середнє до: на третій лінії в альтовому ключі й на четвертій у теноровому. Гітарні партії зазвичай читають зі скрипкового ключа.' },
   octaveMarks: { title: 'Октавні позначки', body: 'Маленька 8 під скрипковим ключем означає, що ноти звучать на октаву нижче від запису. Наприклад, відкрита 6-та струна звучить як E2 (мі), а на стані записується як E3 (мі). У гітарних партіях це правило діє й без цифри 8. Позначки 8va над уривком і 8vb під ним зміщують лише позначені ноти на одну октаву вгору або вниз. Позначки 15ma та 15mb зміщують їх на дві октави.' },
@@ -47,6 +50,7 @@ const uk: Record<TheoryTopic, Lesson> = {
 };
 
 const en: typeof uk = {
+  fingers: fingerNotationText.en,
   staff: { title: 'The staff', body: 'The staff has five lines and four spaces, counted from the bottom. A note sits on a line or in a space. In treble clef, the bottom line is E and the first space is F. Short ledger lines extend the staff for notes outside it. Tap C in the example to see it on the first ledger line below the staff.' },
   clefs: { title: 'Musical clefs', body: 'A clef tells you which notes occupy the lines and spaces. The treble clef curls around the second line from the bottom, which is G. The bass clef’s two dots surround the fourth line, which is F. A C clef marks middle C on the third line in alto clef and on the fourth line in tenor clef. Guitar music usually uses treble clef.' },
   octaveMarks: { title: 'Octave markings', body: 'A small 8 below the treble clef means the notes sound an octave below their written pitch. The open sixth string sounds E2 and is written E3. Guitar parts follow this convention even when the 8 is omitted. An 8va line above a passage or an 8vb line below it shifts only the marked notes up or down one octave. The markings 15ma and 15mb shift them by two octaves.' },
@@ -62,6 +66,7 @@ const en: typeof uk = {
 };
 
 const de: typeof uk = {
+  fingers: fingerNotationText.de,
   staff: { title: 'Das Notensystem', body: 'Das Notensystem hat fünf Linien und vier Zwischenräume, die von unten gezählt werden. Eine Note steht auf einer Linie oder in einem Zwischenraum. Im Violinschlüssel steht E auf der untersten Linie und F im ersten Zwischenraum. Hilfslinien erweitern das System. Tippe im Beispiel auf C: Es steht auf der ersten Hilfslinie unter dem System.' },
   clefs: { title: 'Notenschlüssel', body: 'Der Notenschlüssel ordnet den Linien und Zwischenräumen Töne zu. Der Violinschlüssel umschließt die zweite Linie von unten, auf der G liegt. Die Punkte des Bassschlüssels umgeben die vierte Linie, auf der F liegt. Der C-Schlüssel zeigt das mittlere C an: auf der dritten Linie im Altschlüssel und der vierten im Tenorschlüssel. Gitarrennoten stehen gewöhnlich im Violinschlüssel.' },
   octaveMarks: { title: 'Oktavierungszeichen', body: 'Eine kleine 8 unter dem Violinschlüssel bedeutet, dass die Noten eine Oktave tiefer klingen als geschrieben. Die leere 6. Saite klingt als E2 und wird als E3 notiert. Bei Gitarrenstimmen gilt das auch ohne die 8. Eine 8va-Linie über einem Abschnitt oder eine 8vb-Linie darunter verschiebt nur die gekennzeichneten Noten um eine Oktave nach oben oder unten. Mit 15ma oder 15mb sind es zwei Oktaven.' },
@@ -77,6 +82,7 @@ const de: typeof uk = {
 };
 
 const fr: typeof uk = {
+  fingers: fingerNotationText.fr,
   staff: { title: 'La portée', body: 'La portée a cinq lignes et quatre interlignes, comptés à partir du bas. Une note se place sur une ligne ou dans un interligne. En clé de sol, la ligne du bas correspond à mi (E) et le premier interligne à fa (F). Des lignes supplémentaires prolongent la portée. Touche le do (C) de l’exemple pour le voir sur la première ligne supplémentaire en dessous.' },
   clefs: { title: 'Les clés musicales', body: 'La clé attribue des notes aux lignes et aux interlignes. La clé de sol s’enroule autour de la deuxième ligne en partant du bas, celle de sol (G). Les points de la clé de fa entourent la quatrième ligne, celle de fa (F). La clé d’ut indique le do central sur la troisième ligne en clé d’alto et sur la quatrième en clé de ténor. Les partitions de guitare utilisent généralement la clé de sol.' },
   octaveMarks: { title: 'Les indications d’octave', body: 'Un petit 8 sous la clé de sol indique que les notes sonnent une octave plus bas qu’elles ne sont écrites. La sixième corde à vide sonne E2 et s’écrit E3. Cette convention s’applique aussi quand le 8 est omis dans une partition de guitare. Une ligne 8va au-dessus d’un passage ou 8vb en dessous déplace seulement les notes indiquées d’une octave vers le haut ou le bas. Avec 15ma ou 15mb, le déplacement est de deux octaves.' },
@@ -92,6 +98,7 @@ const fr: typeof uk = {
 };
 
 const es: typeof uk = {
+  fingers: fingerNotationText.es,
   staff: { title: 'El pentagrama', body: 'El pentagrama tiene cinco líneas y cuatro espacios, que se cuentan desde abajo. Una nota puede estar sobre una línea o en un espacio. En clave de sol, la línea inferior corresponde a mi (E) y el primer espacio a fa (F). Las líneas adicionales permiten escribir notas fuera del pentagrama. Toca el do (C) del ejemplo para verlo sobre la primera línea adicional inferior.' },
   clefs: { title: 'Las claves musicales', body: 'La clave asigna notas a las líneas y los espacios. La clave de sol rodea la segunda línea desde abajo, que corresponde a sol (G). Los puntos de la clave de fa rodean la cuarta línea, que corresponde a fa (F). La clave de do sitúa el do central en la tercera línea en clave de alto y en la cuarta en clave de tenor. La guitarra se escribe normalmente en clave de sol.' },
   octaveMarks: { title: 'Signos de octava', body: 'Un 8 pequeño debajo de la clave de sol indica que las notas suenan una octava por debajo de lo escrito. La sexta cuerda al aire suena E2 y se escribe E3. Esta convención también se aplica si el 8 se omite en una partitura de guitarra. Una línea 8va encima de un pasaje u 8vb debajo desplaza solo las notas indicadas una octava hacia arriba o abajo. 15ma y 15mb indican dos octavas.' },

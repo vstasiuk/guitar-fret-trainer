@@ -26,6 +26,14 @@ test('complete any lesson and recommend the first unfinished one', () => {
   assert.equal(nextLearningStep(complete), undefined);
 });
 
+test('adding the finger lesson preserves every previously completed checkpoint', () => {
+  const saved = learningSteps.filter(step => step !== 'fingers');
+  const restored = normalizeLearningProgress({ completed: saved });
+  assert.deepEqual(restored.completed, saved);
+  assert.equal(nextLearningStep(restored), 'fingers');
+  assert.ok(learningSteps.indexOf('fingers') < learningSteps.indexOf('chords'));
+});
+
 test('backup import combines different completed lessons and never removes local progress', () => {
   const key = progressKeys.learningPath;
   const started = normalizeLearningProgress({ started: true });
@@ -40,7 +48,7 @@ test('backup import combines different completed lessons and never removes local
 
 test('every progress bar counts the tasks used by its lesson', () => {
   assert.deepEqual(learningActivitySize, {
-    notes: 18, strings: 3, rhythm: 4, frets: 3, staff: 3, chords: 4, melody: 8,
+    notes: 18, strings: 3, rhythm: 4, frets: 3, staff: 3, fingers: 4, chords: 4, melody: 8,
   });
 });
 

@@ -1,7 +1,7 @@
 import { positionAt, samePosition } from './music.ts';
 import type { Language, Position } from './music.ts';
 import { examples } from './theory.ts';
-import type { TheoryTopic } from './theory.ts';
+import type { FretboardTheoryTopic } from './theory.ts';
 
 export type TheoryQuestion =
   | { kind: 'note' | 'written'; target: Position }
@@ -21,7 +21,7 @@ function writtenNotes(positions: readonly Position[]): TheoryQuestion[] {
   return positions.map(target => ({ kind: 'written', target }));
 }
 
-export const theoryQuestions: Record<TheoryTopic, TheoryQuestion[]> = {
+export const theoryQuestions: Record<FretboardTheoryTopic, TheoryQuestion[]> = {
   notes: examples.notes.map(target => ({ kind: 'note', target })),
   frets: pairs('interval', examples.frets.slice(1).map(target => [examples.frets[0], target])),
   staff: writtenNotes(examples.staff),

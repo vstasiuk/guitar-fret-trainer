@@ -1,6 +1,7 @@
+import { fingerQuestions } from './fingerNotationContent.ts';
 import { naturalNotes, positionAt } from './music.ts';
 
-export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'chords', 'melody'] as const;
+export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', 'melody'] as const;
 export type LearningStep = typeof learningSteps[number];
 export type LearningProgress = { completed: LearningStep[]; started: boolean };
 
@@ -46,6 +47,7 @@ export const learningActivitySize: Record<LearningStep, number> = {
   rhythm: steadyTapGoal,
   frets: firstStringNotes.length,
   staff: firstStringNotes.length,
+  fingers: fingerQuestions.length,
   chords: chordChangeGoal,
   melody: firstMelody.length,
 };

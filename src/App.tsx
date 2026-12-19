@@ -30,7 +30,9 @@ import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrien
 import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayout';
 import { compactNoteRow, localizedNoteColumns, shouldSuggestLandscape } from './fretboardLayout';
 import { adjacentTheoryTopic, examples, restoreTheoryTopic, theoryLessons, theoryTopics } from './theory';
-import type { TheoryTopic } from './theory';
+import type { FretboardTheoryTopic, TheoryTopic } from './theory';
+import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
+import { fingerNotationText, fingerQuestions } from './fingerNotationContent';
 import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theoryPractice';
 import { StaffNote } from './StaffNote';
 import {
@@ -110,13 +112,13 @@ function AnswerChoices({ wide, compact, columns, children }: {
   wide: boolean; compact: boolean; columns?: number; children: ReactNode[];
 }) {
   const styles = useStyles();
-  return wide ? (
-    <ScrollView horizontal style={styles.wideChoicesScroll} contentContainerStyle={[styles.choices, styles.wideChoices]}>
   if (!wide && columns) return <View style={styles.noteChoiceGrid}>
     {Array.from({ length: Math.ceil(children.length / columns) }, (_, row) => (
       <View key={row} style={styles.noteChoiceRow}>{children.slice(row * columns, (row + 1) * columns)}</View>
     ))}
   </View>;
+  return wide ? (
+    <ScrollView horizontal style={styles.wideChoicesScroll} contentContainerStyle={[styles.choices, styles.wideChoices]}>
       {children}
     </ScrollView>
   ) : <View style={[styles.choices, compact && styles.compactChoices]}>{children}</View>;
@@ -124,16 +126,16 @@ function AnswerChoices({ wide, compact, columns, children }: {
 
 function Choice({ label, selected, onPress, large, color, compact, gridWidth, noteTile }: {
   label: string; selected: boolean; onPress: () => void; large?: boolean; color?: string; compact?: boolean; gridWidth?: number;
+  noteTile?: { caption: string; accessibilityLabel: string; minHeight: number; width?: number };
 }) {
   const styles = useStyles();
-  noteTile?: { caption: string; accessibilityLabel: string; minHeight: number; width?: number };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      accessibilityLabel={noteTile?.accessibilityLabel}
       onPress={onPress}
       style={({ pressed }) => [
-      accessibilityLabel={noteTile?.accessibilityLabel}
         styles.choice, large && styles.largeChoice, selected && styles.choiceSelected,
         color && { backgroundColor: color, borderColor: color }, compact && styles.compactChoice,
         gridWidth !== undefined && [styles.settingsGridChoice, { width: gridWidth }],
@@ -144,11 +146,11 @@ function Choice({ label, selected, onPress, large, color, compact, gridWidth, no
       <Text style={[styles.choiceText, large && styles.largeChoiceText, noteTile && styles.noteChoiceLabel, gridWidth !== undefined && styles.settingsGridChoiceText, selected && styles.choiceTextLight, color && styles.noteColorText]}>
         {label}
       </Text>
-    </Pressable>
-  );
       {noteTile && <Text style={[styles.choiceText, styles.noteChoiceCaption, color && styles.noteColorText]}>
         {noteTile.caption}
       </Text>}
+    </Pressable>
+  );
 }
 
 function LanguageSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
@@ -395,7 +397,7 @@ function GuitarAnswerFeedback({ label }: { label: string }) {
 }
 
 function TheoryPractice({ settings, wide, topic, orientationButton, orientationError, onClose, onUpdate }: {
-  settings: Settings; wide: boolean; topic: TheoryTopic; orientationButton: ReactNode; orientationError: ReactNode;
+  settings: Settings; wide: boolean; topic: FretboardTheoryTopic; orientationButton: ReactNode; orientationError: ReactNode;
   onClose: () => void; onUpdate: (settings: Settings) => void;
 }) {
   const styles = useStyles();
@@ -541,8 +543,8 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHe
   const [selected, setSelected] = useState<Position>();
   const text = translations[settings.language];
   const lessons = theoryLessons[settings.language];
-  const positions = examples[topic];
-  const fretsShown = positions.map((position) => position.fret);
+  const positions = topic === 'fingers' ? undefined : examples[topic];
+  const fretsShown = positions?.map((position) => position.fret);
   const spellFlats = topic === 'minor' || topic === 'intervals';
   const spelling = spellFlats || (settings.notation === 'flat' && settings.mode === 'advanced') ? 'flat' : 'sharp';
   const placement = selected && staffPlacement(selected.pitch, spelling);
@@ -579,10 +581,10 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHe
 
   const lesson = <View style={ui.card}>
     <Text style={styles.lessonText}>{lessons[topic].body}</Text>
-    <Text style={styles.muted}>{text.theoryTap}</Text>
+    {positions && <Text style={styles.muted}>{text.theoryTap}</Text>}
   </View>;
 
-  const board = <View style={wide ? { height: boardHeight } : undefined}>
+  const board = positions && fretsShown ? <View style={wide ? { height: boardHeight } : undefined}>
     <View style={wide ? styles.wideBoardRow : undefined}>
       <Fretboard key={topic} wide={wide} settings={{ ...settings, mode: spellFlats ? 'advanced' : settings.mode,
         notation: spellFlats ? 'flat' : settings.notation, first: Math.min(...fretsShown), last: Math.max(...fretsShown),
@@ -601,7 +603,7 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHe
         </View>
       )}
     </View>
-  </View>;
+  </View> : <FingerNotationGuide language={settings.language} />;
 
   const navigation = <View style={styles.theoryNavigation}>
     <View style={styles.theoryNavButton}><Button secondary disabled={!previous} onPress={() => { if (previous) changeTopic(previous); }}>{text.theoryPrevious}</Button></View>
@@ -611,12 +613,30 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHe
 
   return <>
     {selector}
-    {!wide && lesson}
+    {(!wide || !positions) && lesson}
     {board}
-    {wide && lesson}
+    {wide && positions && lesson}
     <Button onPress={onPractice}>{theoryPracticeText[settings.language].start}</Button>
     {navigation}
   </>;
+}
+
+function FingerTheoryPractice({ language, onClose }: { language: Settings['language']; onClose: () => void }) {
+  const styles = useStyles();
+  const [completed, setCompleted] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  return <ScrollView contentContainerStyle={styles.exerciseScroll}>
+    <View style={styles.content}>
+      <ExerciseBackButton label={theoryPracticeText[language].back} onPress={onClose} />
+      <Text accessibilityRole="header" style={styles.title}>{fingerNotationText[language].title}</Text>
+      <ExerciseProgress completed={completed} total={fingerQuestions.length} />
+      <FingerNotationQuiz key={attempt} language={language} onProgress={setCompleted} />
+      {completed === fingerQuestions.length && <Button onPress={() => {
+        setCompleted(0);
+        setAttempt(value => value + 1);
+      }}>{translations[language].newExercise}</Button>}
+    </View>
+  </ScrollView>;
 }
 
 function PracticeKnowledgeMap({ settings, entries, learned, onPractice }: {
@@ -1070,6 +1090,7 @@ function Trainer() {
     const target = questions[index];
     const feedback = answers[index];
     const naming = exercise === 'name';
+    const localizedGrid = settings.language === 'uk' && settings.mode === 'advanced' && !usingStaff;
     const compact = settings.language !== 'uk' && !wide && compactAnswers && !usingStaff && settings.mode === 'basic';
     const findingAll = exercise === 'find-all';
     const findingOnString = exercise === 'find';
@@ -1090,7 +1111,6 @@ function Trainer() {
       : undefined;
     const foundPositions = guitarMatches ?? (findingAll ? search.found : undefined);
     const shownNote = usingStaff ? (findingAll || findStaffEnabled ? undefined : touchLabel) : expected;
-    const localizedGrid = settings.language === 'uk' && settings.mode === 'advanced' && !usingStaff;
     const prompt = guitar ? `${guitarText.prompt} · ${guitarLabel}`
       : findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
         : naming ? text.namePrompt : text.findPrompt(shownNote, target.string);
@@ -1242,7 +1262,9 @@ function Trainer() {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} hidden={wide} />
       {page === 'quiz' && session?.guitar && <GuitarPracticeScreenAwake />}
-      {page === 'quiz' ? renderSession() : page === 'theory-practice' ? (
+      {page === 'quiz' ? renderSession() : page === 'theory-practice' && theoryTopic === 'fingers' ? (
+        <FingerTheoryPractice language={settings.language} onClose={() => setPage('theory')} />
+      ) : page === 'theory-practice' && theoryTopic !== 'fingers' ? (
         <TheoryPractice settings={settings} wide={wide} topic={theoryTopic}
           orientationButton={orientationButton} orientationError={orientationError}
           onClose={() => setPage('theory')} onUpdate={updateSettings} />
@@ -1436,6 +1458,11 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, paddingHorizontal: 10 },
   largeChoice: { minWidth: 48, minHeight: 48 },
+  noteChoiceGrid: { gap: space.sm },
+  noteChoiceRow: { flexDirection: 'row', gap: space.sm },
+  noteChoiceTile: { minWidth: 0, paddingHorizontal: space.xs, paddingVertical: space.xs, gap: 2 },
+  noteChoiceLabel: { textAlign: 'center' },
+  noteChoiceCaption: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
   choiceSelected: { backgroundColor: palette.accent, borderColor: palette.accent },
   choiceText: { color: palette.accent, fontWeight: '700', fontSize: 16 },
   largeChoiceText: { fontSize: 20 },
@@ -1458,11 +1485,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   guitarFeedbackRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   guitarFeedbackLabel: { flexShrink: 1 },
   incorrect: { color: palette.error },
-  noteChoiceGrid: { gap: space.sm },
-  noteChoiceRow: { flexDirection: 'row', gap: space.sm },
-  noteChoiceTile: { minWidth: 0, paddingHorizontal: space.xs, paddingVertical: space.xs, gap: 2 },
-  noteChoiceLabel: { textAlign: 'center' },
-  noteChoiceCaption: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
   streakCard: { padding: space.lg, gap: space.md },
   streakHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   streakFlame: { fontSize: 46 },

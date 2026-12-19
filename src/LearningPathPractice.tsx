@@ -6,6 +6,7 @@ import { chordTranslations } from './chordTranslations';
 import { getCatalog } from './chords';
 import { space, radius, type } from './design';
 import { Fretboard } from './Fretboard';
+import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
 import { initialMetronome } from './metronome';
 import { metronomeTranslations } from './metronomeTranslations';
 import {
@@ -270,12 +271,23 @@ function ChordPractice({ settings, onProgress, onSolved }: Props) {
   </>;
 }
 
+function FingerPathPractice({ settings, onProgress, onSolved }: Props) {
+  const [ready, setReady] = useState(false);
+  const { language } = settings;
+  if (!ready) return <>
+    <FingerNotationGuide language={language} />
+    <PathButton onPress={() => setReady(true)}>{learningPathText[language].practice}</PathButton>
+  </>;
+  return <FingerNotationQuiz language={language} onProgress={onProgress} onSolved={onSolved} />;
+}
+
 export function LearningPathPractice({ step, playReference, ...props }: Props & {
   step: LearningStep; reset: () => void; playReference?: (pitch: number) => Promise<void>;
 }) {
   if (step === 'notes') return <NoteMatchGame settings={props.settings} onProgress={props.onProgress} onSolved={props.onSolved} playReference={playReference} />;
   if (step === 'rhythm') return <PulsePractice {...props} />;
   if (step === 'chords') return <ChordPractice {...props} />;
+  if (step === 'fingers') return <FingerPathPractice {...props} />;
   return <BoardPractice {...props} step={step} />;
 }
 

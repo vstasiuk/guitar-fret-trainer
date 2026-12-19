@@ -1,3 +1,4 @@
+import { fingerNotationText } from './fingerNotationContent';
 import type { Language } from './music';
 import type { LearningStep } from './learningPath';
 
@@ -34,6 +35,7 @@ export const learningPathText: Record<Language, PathText> = {
       rhythm: ['Відчуй пульс', 'Пульс — рівні удари, під які можна рахувати. При 60 BPM проходить одна секунда між ударами. Вистукай чотири рівні удари.'],
       frets: ['Перші ноти на грифі', 'На першій струні E (мі) звучить на ладу 0, F (фа) — на ладу 1, G (соль) — на ладу 3. Знайди ці ноти на грифі.'],
       staff: ['Прочитай три ноти', 'На нотному стані звук піднімається від лінії до проміжку й далі. Зістав три зображення нот із ладами 0, 1 та 3 першої струни.'],
+      fingers: [fingerNotationText.uk.title, fingerNotationText.uk.pathIntro],
       chords: ['Перші акорди', 'Акорд — кілька нот, зіграних разом. На схемі ○ позначає відкриту струну, × — струну, якої не торкаємося. Почни з Em і потренуй чотири переходи до Am і назад.'],
       melody: ['Зіграй першу мелодію', 'З’єднай знайомі ноти в коротку мелодію. Спершу зіграй у своєму темпі, а потім спробуй по одній ноті на удар метронома.'],
     },
@@ -55,6 +57,7 @@ export const learningPathText: Record<Language, PathText> = {
       rhythm: ['Feel the pulse', 'A pulse is a series of even beats you can count along to. At 60 BPM there’s one second between beats. Tap four even beats.'],
       frets: ['Find your first notes', 'On string 1, E is at fret 0, F at fret 1 and G at fret 3. Find each note on the fretboard.'],
       staff: ['Read three notes', 'Higher notes move upwards from line to space and on to the next line. Match the three written notes to frets 0, 1 and 3 on string 1.'],
+      fingers: [fingerNotationText.en.title, fingerNotationText.en.pathIntro],
       chords: ['Play your first chords', 'A chord combines several notes. On the diagram, ○ means play the open string and × means skip that string. Start on Em and practise four changes to Am and back.'],
       melody: ['Play your first melody', 'Put familiar notes together into a short melody. Play it at your own pace, then try one note per metronome beat.'],
     },
@@ -76,6 +79,7 @@ export const learningPathText: Record<Language, PathText> = {
       rhythm: ['Spüre den Puls', 'Ein Puls besteht aus gleichmäßigen Schlägen. Bei 60 BPM liegt eine Sekunde zwischen den Schlägen. Tippe vier gleichmäßige Schläge.'],
       frets: ['Finde erste Noten', 'Auf Saite 1 liegt E bei Bund 0, F bei Bund 1 und G bei Bund 3. Finde diese Noten.'],
       staff: ['Lies drei Noten', 'Höhere Noten wandern von Linie zu Zwischenraum nach oben. Ordne drei Noten den Bünden 0, 1 und 3 auf Saite 1 zu.'],
+      fingers: [fingerNotationText.de.title, fingerNotationText.de.pathIntro],
       chords: ['Erste Akkorde', 'Ein Akkord besteht aus mehreren Noten. Im Diagramm steht ○ für eine Leersaite und × für eine ausgelassene Saite. Beginne mit Em und wechsle viermal zwischen Em und Am.'],
       melody: ['Spiele eine Melodie', 'Verbinde die bekannten Noten zu einer kurzen Melodie. Spiele zuerst in deinem Tempo und dann eine Note pro Metronomschlag.'],
     },
@@ -97,6 +101,7 @@ export const learningPathText: Record<Language, PathText> = {
       rhythm: ['Sens la pulsation', 'La pulsation est une suite de temps réguliers. À 60 BPM, une seconde sépare deux temps. Tape quatre temps réguliers.'],
       frets: ['Premières notes sur le manche', 'Sur la corde 1, E (mi) est en case 0, F (fa) en case 1 et G (sol) en case 3. Retrouve ces notes.'],
       staff: ['Lis trois notes', 'Une note plus aiguë monte de la ligne à l’interligne. Associe les trois notes sur la portée aux cases 0, 1 et 3 de la corde 1.'],
+      fingers: [fingerNotationText.fr.title, fingerNotationText.fr.pathIntro],
       chords: ['Premiers accords', 'Un accord réunit plusieurs notes. Sur le schéma, ○ indique une corde à vide et × une corde à éviter. Commence par Em et alterne quatre fois avec Am.'],
       melody: ['Joue ta première mélodie', 'Enchaîne les notes apprises. Joue d’abord à ton rythme, puis essaie une note par temps du métronome.'],
     },
@@ -118,6 +123,7 @@ export const learningPathText: Record<Language, PathText> = {
       rhythm: ['Siente el pulso', 'El pulso son golpes regulares que puedes contar. A 60 BPM pasa un segundo entre golpes. Marca cuatro pulsos regulares.'],
       frets: ['Primeras notas en el diapasón', 'En la cuerda 1, E (mi) está en el traste 0, F (fa) en el 1 y G (sol) en el 3. Encuentra las tres notas.'],
       staff: ['Lee tres notas', 'Las notas más agudas suben de una línea al espacio siguiente. Relaciona tres notas escritas con los trastes 0, 1 y 3 de la cuerda 1.'],
+      fingers: [fingerNotationText.es.title, fingerNotationText.es.pathIntro],
       chords: ['Primeros acordes', 'Un acorde combina varias notas. En el dibujo, ○ es una cuerda al aire y × una cuerda que no se toca. Empieza en Em y alterna con Am cuatro veces.'],
       melody: ['Toca tu primera melodía', 'Reúne las notas conocidas para tocar una melodía corta. Empieza a tu ritmo y luego intenta tocar una nota por pulso.'],
     },

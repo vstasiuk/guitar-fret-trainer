@@ -9,7 +9,7 @@ import type { Settings } from './music';
 import { themedStyles } from './theme';
 
 const stepIcons: Record<LearningStep, string> = {
-  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', chords: '⇄', melody: '♫',
+  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', melody: '♫',
 };
 
 export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference }: {

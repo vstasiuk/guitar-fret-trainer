@@ -4,6 +4,8 @@ import { adjacentTheoryTopic, restoreTheoryTopic, theoryLessons, theoryTopics } 
 import { gradeTheoryAnswer, theoryQuestions } from '../src/theoryPractice.ts';
 import { positionAt, soundingNoteLabel } from '../src/music.ts';
 import { staffPlacement } from '../src/staff.ts';
+import { fingerNotationText, fingerQuestions, frettingFingers, pickingFingers } from '../src/fingerNotationContent.ts';
+import { getCatalog } from '../src/chords.ts';
 
 test('theory restores valid topics and falls back to the first for missing or invalid values', () => {
   for (const topic of theoryTopics) assert.equal(restoreTheoryTopic(topic), topic);
@@ -19,9 +21,10 @@ test('theory navigation respects topic order and does not wrap at boundaries', (
   });
 });
 
-test('each theory lesson has playable questions with the intended musical relationship', () => {
+test('each fretboard theory lesson has playable questions with the intended musical relationship', () => {
   const scaleOffsets = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
   for (const topic of theoryTopics) {
+    if (topic === 'fingers') continue;
     assert.ok(theoryQuestions[topic].length > 1);
     for (const question of theoryQuestions[topic]) {
       assert.ok(question.target.fret >= 0 && question.target.fret <= 12);
@@ -65,4 +68,16 @@ test('notation lessons use playable examples of staff lines, ledger lines and wr
   const guitarNotes = theoryQuestions.octaveMarks.map(({ target }) => target.pitch);
   assert.deepEqual(guitarNotes.map(pitch => soundingNoteLabel(pitch, 'sharp')), ['E2', 'E3', 'E4']);
   assert.deepEqual(guitarNotes.map(pitch => staffPlacement(pitch, 'sharp').label), ['E3', 'E4', 'E5']);
+});
+
+test('finger notation teaches and quizzes all four numbers in every language', () => {
+  assert.deepEqual([...fingerQuestions.map(question => question.finger)].sort(), [...frettingFingers]);
+  assert.deepEqual(pickingFingers, ['p', 'i', 'm', 'a']);
+  for (const text of Object.values(fingerNotationText)) {
+    assert.equal(new Set(text.names).size, frettingFingers.length);
+    assert.ok(text.whichFinger(4).includes('4'));
+    assert.ok(text.whichNumber(text.names[3]).toLowerCase().includes(text.names[3].toLowerCase()));
+  }
+  const am = getCatalog().find(chord => chord.id === 'Am')?.shapes[0];
+  assert.deepEqual(am?.fingers, [0, 0, 2, 3, 1, 0]);
 });
