@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { melodyLibrary } from '../src/melodyLibrary.ts';
 import { positionAt } from '../src/music.ts';
 import { matchesSequenceNote, pathSequences, sequenceTaskCount } from '../src/pathSequences.ts';
 
@@ -50,4 +51,18 @@ test('the arpeggio separates the bass thumb from the three plucking fingers', ()
   const phrase = pathSequences.etudes.find(phrase => phrase.id === 'openArpeggio')!;
   assert.deepEqual(phrase.notes.map(note => note.pluck), ['p', 'i', 'm', 'a', 'p', 'i', 'm', 'a']);
   assert.deepEqual(phrase.notes.map(note => note.position.pitch), [40, 55, 59, 64, 45, 57, 60, 64]);
+});
+
+test('the melody library starts with Metallica and opens the six-note guitar excerpt on the correct strings', () => {
+  const [metallica, beethoven, mozart] = melodyLibrary;
+  assert.equal(metallica.id, 'nothingElseMatters');
+  assert.deepEqual(metallica.sections.map(section => section.id), ['intro', 'verse', 'chorus', 'solo', 'outro']);
+  const [intro, ...pending] = metallica.sections;
+  const [phrase] = intro.phrases!;
+  assert.ok(pending.every(section => section.phrases === undefined));
+  assert.equal(phrase.meter, '6/8');
+  assert.deepEqual(phrase.notes.map(note => note.position.string), [6, 3, 2, 1, 2, 3]);
+  assert.ok(phrase.notes.every(note => note.position.fret === 0 && matchesSequenceNote(note, note.position.pitch)));
+  assert.ok(Math.abs(phrase.notes.reduce((total, note) => total + note.beats, 0) - 2) < 1e-9);
+  assert.deepEqual([...beethoven.sections[0].phrases!, ...mozart.sections[0].phrases!], pathSequences.classicalMelodies);
 });

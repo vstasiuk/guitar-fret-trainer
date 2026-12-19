@@ -23,6 +23,9 @@ import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { chordTranslations } from './chordTranslations';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
 import { LearningPathScreen } from './LearningPathScreen';
+import { MelodyLibraryScreen, melodyLibraryText } from './MelodyLibraryScreen';
+import type { MelodySelection } from './melodyLibrary';
+import { pathSequenceText } from './pathSequenceTranslations';
 import { learningPathText } from './learningPathTranslations';
 import type { LearningStep } from './learningPath';
 import { useLearningProgress } from './useLearningProgress';
@@ -86,7 +89,7 @@ const languages = [
 const notationChoices = ['sharp', 'flat', 'both'] as const;
 
 type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'theory-practice'
-  | 'learning-path' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
+  | 'learning-path' | 'melody-library' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
 
 function Button({ children, onPress, secondary, disabled, selected }: {
   children: ReactNode;
@@ -858,6 +861,7 @@ function Trainer() {
   const updates = useStoreUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
+  const [melodySelection, setMelodySelection] = useState<MelodySelection>();
   const learning = useLearningProgress(practiceRevision);
   const scrollPath = useCallback((y: number, animated: boolean) => {
     pageScroll.current?.scrollTo({ y, animated });
@@ -866,6 +870,12 @@ function Trainer() {
     setLearningStep(step);
     scrollPath(0, false);
   }
+  const backFromMelodyLibrary = useCallback(() => {
+    if (melodySelection?.section) setMelodySelection({ melody: melodySelection.melody });
+    else if (melodySelection) setMelodySelection(undefined);
+    else setPage('learning-path');
+    scrollPath(0, false);
+  }, [melodySelection, scrollPath]);
   const reminders = usePracticeReminders(settings.language, ready, practiceRevision, () => setPage('home'));
   const [storageError, setStorageError] = useState(false);
   const [learned, setLearned] = useState<ReadonlySet<string>>();
@@ -933,6 +943,10 @@ function Trainer() {
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (page === 'home') return false;
+      if (page === 'melody-library') {
+        backFromMelodyLibrary();
+        return true;
+      }
       if (page === 'learning-path' && learningStep) {
         setLearningStep(undefined);
         scrollPath(0, false);
@@ -943,14 +957,14 @@ function Trainer() {
       return true;
     });
     return () => listener.remove();
-  }, [guitarSetupSource, learningStep, page, scrollPath]);
+  }, [backFromMelodyLibrary, guitarSetupSource, learningStep, page, scrollPath]);
 
   useEffect(() => {
-    if (!orientationPage && page !== 'learning-path') return;
+    if (!orientationPage && page !== 'learning-path' && page !== 'melody-library') return;
     return () => {
       void guitarAudio?.stop().catch((error) => console.warn('Could not stop guitar audio', error));
     };
-  }, [learningStep, orientationPage, page]);
+  }, [learningStep, melodySelection, orientationPage, page]);
 
   function updateSettings(next: Settings) {
     setSettings(next);
@@ -1082,9 +1096,12 @@ function Trainer() {
     shouldSuggestLandscape(page === 'map' ? 0 : settings.first, page === 'map' ? 12 : settings.last) &&
     <Pressable accessibilityRole="button" onPress={toggleOrientation} style={styles.orientationHint}><Text style={styles.orientationHintText}>{text.landscapeHint} · {text.landscape} ›</Text></Pressable>;
   const orientationError = orientationFailed && <Text style={styles.incorrect}>{text.orientationError}</Text>;
+  const melodyText = melodyLibraryText[settings.language];
+  const melodyTitle = melodySelection ? pathSequenceText[settings.language].pieces[melodySelection.melody.id][0] : melodyText.title;
   const title = page === 'home' ? appConfig.name
     : page === 'learning-path' ? learningStep ? learningPathText[settings.language].steps[learningStep][0]
       : learningPathText[settings.language].title
+    : page === 'melody-library' ? melodySelection?.section ? melodyText.sections[melodySelection.section.id] : melodyTitle
     : page === 'chords' ? chordTranslations[settings.language].title
     : page === 'chord-practice' ? chordPracticeTranslations[settings.language].title
     : page === 'metronome' ? metronomeTranslations[settings.language].title
@@ -1387,6 +1404,9 @@ function Trainer() {
                 </Pressable>
               ) : page === 'learning-path' && learningStep ? (
                 <ExerciseBackButton label={learningPathText[settings.language].toMap} onPress={() => openLearningStep()} />
+              ) : page === 'melody-library' ? (
+                <ExerciseBackButton label={melodySelection?.section ? melodyTitle
+                  : melodySelection ? melodyText.title : learningPathText[settings.language].toMap} onPress={backFromMelodyLibrary} />
               ) : page !== 'history' && page !== 'settings' && homeButton}
               <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             </>}
@@ -1396,7 +1416,13 @@ function Trainer() {
               findExercise={findExercise} path={learning.progress} start={startNewExercise} open={setPage} tapTitle={reminders.tapTitle} />}
             {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
               progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
+              openLibrary={() => { setMelodySelection(undefined); setPage('melody-library'); }} libraryLabel={melodyText.title}
               open={openLearningStep} scrollTo={scrollPath} play={pitch => playNote(pitch, settings.noteSound)}
+              playReference={guitarAudio ? pitch => guitarAudio.playReference?.(pitch) ?? guitarAudio.play(pitch) : undefined}
+              stopReference={stopNotePlayback} />}
+            {page === 'melody-library' && <MelodyLibraryScreen settings={settings} selection={melodySelection}
+              open={selection => { setMelodySelection(selection); scrollPath(0, false); }}
+              play={pitch => playNote(pitch, settings.noteSound)}
               playReference={guitarAudio ? pitch => guitarAudio.playReference?.(pitch) ?? guitarAudio.play(pitch) : undefined}
               stopReference={stopNotePlayback} />}
             {page === 'practice-settings' && <>

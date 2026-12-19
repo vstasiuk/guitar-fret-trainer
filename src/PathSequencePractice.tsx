@@ -6,12 +6,12 @@ import { GuitarPracticeScreenAwake } from './GuitarPracticeScreenAwake';
 import { guitarPracticeTranslations } from './guitarPracticeTranslations';
 import { PathButton } from './LearningPathButton';
 import { learningPathText } from './learningPathTranslations';
-import { initialMetronome, tempo } from './metronome';
+import { beatsInBar, initialMetronome, tempo } from './metronome';
 import { metronomeTranslations } from './metronomeTranslations';
 import { noteLabel, showNoteNames } from './music';
 import type { Language, Position, Settings } from './music';
-import { matchesSequenceNote, pathSequences } from './pathSequences';
-import type { SequenceNote, SequenceStep } from './pathSequences';
+import { matchesSequenceNote } from './pathSequences';
+import type { SequenceNote, SequencePhrase } from './pathSequences';
 import { pathSequenceText } from './pathSequenceTranslations';
 import { SettingsSegments } from './settingsUI';
 import { staffPlacement } from './staff';
@@ -23,15 +23,15 @@ import { useMetronomePlayback } from './useMetronomePlayback';
 
 type DemoRun = { timer?: ReturnType<typeof setTimeout> };
 
-export function PathSequencePractice({ settings, step, play, playReference, stopReference, onProgress, onSolved, reset }: {
+export function PathSequencePractice({ settings, phrases, play, playReference, stopReference, onProgress, onSolved, reset }: {
   settings: Settings;
-  step: SequenceStep;
+  phrases: readonly SequencePhrase[];
   play: (pitch: number) => void;
   playReference?: (pitch: number) => Promise<void>;
   stopReference: () => Promise<void> | undefined;
   onProgress: (count: number) => void;
-  onSolved: () => void;
-  reset: () => void;
+  onSolved?: () => void;
+  reset?: () => void;
 }) {
   const { language } = settings;
   const t = pathSequenceText[language];
@@ -41,7 +41,6 @@ export function PathSequencePractice({ settings, step, play, playReference, stop
   const ui = translations[language];
   const styles = useStyles();
 
-  const phrases = pathSequences[step];
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [index, setIndex] = useState(0);
   const [input, setInput] = useState<'touch' | 'guitar'>('touch');
@@ -58,6 +57,8 @@ export function PathSequencePractice({ settings, step, play, playReference, stop
   const metronome = useMetronomePlayback();
 
   const phrase = phrases[phraseIndex];
+  const meter = phrase.meter ?? initialMetronome.meter;
+  const beatCount = beatsInBar(meter);
   const target = phrase.notes[index];
   const piece = t.pieces[phrase.id];
   const previousNotes = phrases.slice(0, phraseIndex).reduce((count, item) => count + item.notes.length, 0);
@@ -67,7 +68,9 @@ export function PathSequencePractice({ settings, step, play, playReference, stop
   const activeBeat = guitar ? visualBeat : metronome.beat.beat;
   const source = playingDemo ? phrase.notes[demoNote] : target;
   const boardSettings: Settings = {
-    ...settings, first: 0, last: 3, strings: [...new Set(phrase.notes.map(note => note.position.string))],
+    ...settings, first: 0,
+    last: Math.max(3, ...phrase.notes.map(note => note.position.fret)),
+    strings: [...new Set(phrase.notes.map(note => note.position.string))],
     mode: 'basic', noteDisplay: 'letters',
   };
 
@@ -95,9 +98,9 @@ export function PathSequencePractice({ settings, step, play, playReference, stop
 
   useEffect(() => {
     if (!visualPulse) return;
-    const timer = setInterval(() => setVisualBeat(beat => (beat + 1) % 4), 60_000 / bpm);
+    const timer = setInterval(() => setVisualBeat(beat => (beat + 1) % beatCount), 60_000 / bpm);
     return () => clearInterval(timer);
-  }, [bpm, visualPulse]);
+  }, [beatCount, bpm, visualPulse]);
 
   const microphone = useGuitarPractice(guitar && !!target, stopReference, submit);
 
@@ -114,7 +117,7 @@ export function PathSequencePractice({ settings, step, play, playReference, stop
     if (next === phrase.notes.length) {
       void metronome.stop();
       setVisualPulse(false);
-      if (phraseIndex + 1 === phrases.length) onSolved();
+      if (phraseIndex + 1 === phrases.length) onSolved?.();
     }
   }
 
@@ -133,7 +136,7 @@ export function PathSequencePractice({ settings, step, play, playReference, stop
 
   function nextPhrase(next: number) {
     cursor.current = 0;
-    reset();
+    reset?.();
     onProgress(phrases.slice(0, next).reduce((count, item) => count + item.notes.length, 0));
     setIndex(0);
     setWrong(false);
@@ -189,7 +192,7 @@ export function PathSequencePractice({ settings, step, play, playReference, stop
         value={notation} onChange={setNotation} />
     </>}
     {source && <>
-      {notation === 'tab' ? <TabWindow language={language} notes={phrase.notes} index={demoNote ?? index} />
+      {notation === 'tab' ? <TabWindow language={language} notes={phrase.notes} index={demoNote ?? index} windowSize={meter === '6/8' ? 6 : 4} />
         : <View style={styles.group}>
           <StaffNote placement={staffPlacement(source.position.pitch, 'sharp')}
             label={showNoteNames(noteLabel(source.position.note, 'sharp'), language)} />
@@ -215,10 +218,10 @@ export function PathSequencePractice({ settings, step, play, playReference, stop
           setVisualBeat(0);
           setVisualPulse(value => !value);
         } else if (metronome.playing) void metronome.stop();
-        else void metronome.start({ ...initialMetronome, bpm });
+        else void metronome.start({ ...initialMetronome, bpm, meter });
       }}>{runningPulse ? metroText.stop : guitar ? t.visualPulse : metroText.title}</PathButton>}
       {runningPulse && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.beats}>
-        {[0, 1, 2, 3].map(beat => <Text key={beat} style={[styles.beat, activeBeat === beat && styles.activeBeat]}>{beat + 1}</Text>)}
+        {Array.from({ length: beatCount }, (_, beat) => <Text key={beat} style={[styles.beat, activeBeat === beat && styles.activeBeat]}>{beat + 1}</Text>)}
       </View>}
       {runningPulse && <Text style={styles.muted}>{t.rehearsal}</Text>}
       {metronome.error && <Text accessibilityLiveRegion="polite" style={styles.muted}>{metroText.error}</Text>}
@@ -236,12 +239,12 @@ export function PathSequencePractice({ settings, step, play, playReference, stop
   </View>;
 }
 
-function TabWindow({ language, notes, index }: { language: Language; notes: SequenceNote[]; index: number }) {
+function TabWindow({ language, notes, index, windowSize }: { language: Language; notes: SequenceNote[]; index: number; windowSize: number }) {
   const styles = useStyles();
   const ui = translations[language];
   const position = notes[index].position;
-  const start = Math.floor(index / 4) * 4;
-  const window = notes.slice(start, start + 4);
+  const start = Math.floor(index / windowSize) * windowSize;
+  const window = notes.slice(start, start + windowSize);
   return <View accessible accessibilityLabel={ui.fretPosition(position.string, position.fret)} style={styles.tab}>
     {[1, 2, 3, 4, 5, 6].map(string => <View key={string} style={styles.tabRow}>
       <Text style={styles.tabString}>{string}</Text>

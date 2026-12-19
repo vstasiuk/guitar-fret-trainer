@@ -21,7 +21,7 @@ import { themedStyles } from './theme';
 import { translations } from './translations';
 import { useMetronomePlayback } from './useMetronomePlayback';
 import { PathButton } from './LearningPathButton';
-import { isSequenceStep } from './pathSequences';
+import { isSequenceStep, pathSequences } from './pathSequences';
 import { PathSequencePractice } from './PathSequencePractice';
 
 type Props = { settings: Settings; onProgress: (count: number) => void; onSolved: () => void; play: (pitch: number) => void };
@@ -281,7 +281,7 @@ export function LearningPathPractice({ step, playReference, stopReference, ...pr
   if (step === 'rhythm') return <PulsePractice {...props} />;
   if (step === 'chords') return <ChordPractice {...props} />;
   if (step === 'fingers') return <FingerPathPractice {...props} />;
-  if (isSequenceStep(step)) return <PathSequencePractice {...props} step={step}
+  if (isSequenceStep(step)) return <PathSequencePractice {...props} phrases={pathSequences[step]}
     playReference={playReference} stopReference={stopReference} />;
   return <BoardPractice {...props} step={step} />;
 }

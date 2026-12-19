@@ -17,6 +17,7 @@ export const pathSequenceText: Record<Language, SequenceText> = {
       etudes: ['Етюди', 'Почни з перших чотирьох тактів етюду Сора. Чергуй вказівний і середній пальці, коли переходиш між струнами.'],
     },
     pieces: {
+      nothingElseMatters: ['Nothing Else Matters', 'Перший такт вступу. Зіграй арпеджіо на відкритих струнах і дай нотам прозвучати разом.'],
       cMajor: ['До мажор', 'Піднімися від C (до) до наступного C і повернися вниз.'],
       aMinor: ['Ля мінор', 'Зіграй натуральний мінор від відкритої струни A (ля).'],
       odeToJoy: ['Бетховен · Ода до радості', 'Повтори тему й послухай, як різняться закінчення двох фраз.'],
@@ -36,6 +37,7 @@ export const pathSequenceText: Record<Language, SequenceText> = {
       etudes: ['Studies', 'Play the first four bars of Sor’s study. Alternate index and middle fingers when crossing strings.'],
     },
     pieces: {
+      nothingElseMatters: ['Nothing Else Matters', 'First bar of the intro. Play the open-string arpeggio and let the notes ring together.'],
       cMajor: ['C major', 'Climb from C to the next C and back down.'], aMinor: ['A minor', 'Play the natural minor scale from the open A string.'],
       odeToJoy: ['Beethoven · Ode to Joy', 'Listen for the different endings of the two phrases.'],
       nightMusic: ['Mozart · Eine kleine Nachtmusik', 'Play a simplified opening motif and listen for the leap between G and D.'],
@@ -54,6 +56,7 @@ export const pathSequenceText: Record<Language, SequenceText> = {
       etudes: ['Etüden', 'Spiele die ersten vier Takte von Sors Etüde. Wechsle beim Saitenwechsel Zeige- und Mittelfinger ab.'],
     },
     pieces: {
+      nothingElseMatters: ['Nothing Else Matters', 'Erster Takt des Intros. Spiele das Arpeggio auf leeren Saiten und lass die Töne zusammen ausklingen.'],
       cMajor: ['C-Dur', 'Spiele von C zum nächsten C und zurück.'], aMinor: ['a-Moll', 'Spiele die natürliche Molltonleiter ab der leeren A-Saite.'],
       odeToJoy: ['Beethoven · Ode an die Freude', 'Achte auf die unterschiedlichen Schlüsse beider Phrasen.'],
       nightMusic: ['Mozart · Eine kleine Nachtmusik', 'Spiele das vereinfachte Anfangsmotiv und höre den Sprung zwischen G und D.'],
@@ -72,6 +75,7 @@ export const pathSequenceText: Record<Language, SequenceText> = {
       etudes: ['Études', 'Joue les quatre premières mesures de l’étude de Sor. Alterne index et majeur en changeant de corde.'],
     },
     pieces: {
+      nothingElseMatters: ['Nothing Else Matters', 'Première mesure de l’intro. Joue l’arpège sur les cordes à vide et laisse les notes résonner ensemble.'],
       cMajor: ['Do majeur', 'Monte de do à l’octave puis redescends.'], aMinor: ['La mineur', 'Joue la gamme mineure naturelle à partir de la corde de la à vide.'],
       odeToJoy: ['Beethoven · Ode à la joie', 'Écoute la différence entre les deux fins de phrase.'],
       nightMusic: ['Mozart · Une petite musique de nuit', 'Joue le motif d’ouverture simplifié et écoute le saut entre sol et ré.'],
@@ -90,6 +94,7 @@ export const pathSequenceText: Record<Language, SequenceText> = {
       etudes: ['Estudios', 'Toca los cuatro primeros compases del estudio de Sor. Alterna índice y medio al cambiar de cuerda.'],
     },
     pieces: {
+      nothingElseMatters: ['Nothing Else Matters', 'Primer compás de la intro. Toca el arpegio con cuerdas al aire y deja que las notas resuenen juntas.'],
       cMajor: ['Do mayor', 'Sube desde do hasta el siguiente do y baja.'], aMinor: ['La menor', 'Toca la escala menor natural desde la cuerda de la al aire.'],
       odeToJoy: ['Beethoven · Oda a la alegría', 'Escucha cómo cambian los finales de las dos frases.'],
       nightMusic: ['Mozart · Pequeña serenata nocturna', 'Toca el motivo inicial simplificado y escucha el salto entre sol y re.'],
