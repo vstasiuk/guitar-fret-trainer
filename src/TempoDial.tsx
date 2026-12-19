@@ -7,7 +7,7 @@ import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle,
   tempoDialDelta, tempoDialDetent, tempoDialDetents } from './tempoDialMath';
 import { themedStyles } from './theme';
 
-const diameter = 156;
+const diameter = 140;
 const outerDiameter = 184;
 const touchPadding = 6;
 const touchSize = outerDiameter + 2 * touchPadding;
