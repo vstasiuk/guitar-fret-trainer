@@ -12,7 +12,7 @@ const stepIcons: Record<LearningStep, string> = {
   notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', chords: '⇄', melody: '♫',
 };
 
-export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play }: {
+export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference }: {
   settings: Settings;
   step?: LearningStep;
   progress?: LearningProgress;
@@ -22,6 +22,7 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
   open: (step?: LearningStep) => void;
   scrollTo: (y: number, animated: boolean) => void;
   play: (pitch: number) => void;
+  playReference?: (pitch: number) => Promise<void>;
 }) {
   const t = learningPathText[settings.language];
   const styles = useStyles();
@@ -57,7 +58,7 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
     <PathButton secondary onPress={retry}>{t.retry}</PathButton>
   </> : <Text style={styles.muted}>{t.loading}</Text>;
 
-  if (step) return <LearningLesson key={step} settings={settings} step={step} play={play}
+  if (step) return <LearningLesson key={step} settings={settings} step={step} play={play} playReference={playReference}
     saving={saving} error={error} finish={() => void changeStep(async () => { await save(step); })} />;
 
   const current = nextLearningStep(progress);
@@ -131,15 +132,15 @@ function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
   </View>;
 }
 
-function LearningLesson({ settings, step, play, finish, saving, error }: {
-  settings: Settings; step: LearningStep; play: (pitch: number) => void; finish: () => void; saving: boolean; error: boolean;
+function LearningLesson({ settings, step, play, playReference, finish, saving, error }: {
+  settings: Settings; step: LearningStep; play: (pitch: number) => void; playReference?: (pitch: number) => Promise<void>; finish: () => void; saving: boolean; error: boolean;
 }) {
   const [solved, setSolved] = useState(false);
   const t = learningPathText[settings.language];
   const styles = useStyles();
   return <View style={styles.lesson}>
     <Text style={styles.body}>{t.steps[step][1]}</Text>
-    <LearningPathPractice step={step} settings={settings} play={play} onSolved={() => setSolved(true)} reset={() => setSolved(false)} />
+    <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference} onSolved={() => setSolved(true)} reset={() => setSolved(false)} />
     {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
     {solved && <PathButton disabled={saving} onPress={finish}>{t.check}</PathButton>}
   </View>;

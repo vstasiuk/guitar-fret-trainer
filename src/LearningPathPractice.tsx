@@ -40,7 +40,7 @@ function ChoiceRow({ items, pick }: { items: { value: number; label: string }[];
   )}</View>;
 }
 
-function NoteMatchGame({ settings, onSolved, play }: Props) {
+function NoteMatchGame({ settings, onSolved, playReference }: Omit<Props, 'play'> & { playReference?: (pitch: number) => Promise<void> }) {
   const { language } = settings;
   const t = learningPathText[language];
   const ui = translations[language];
@@ -50,6 +50,21 @@ function NoteMatchGame({ settings, onSolved, play }: Props) {
   const [feedback, setFeedback] = useState<{ note: number; correct: boolean }>();
   const [finished, setFinished] = useState(false);
   const inAnswer = useRef(false);
+  const [audioFailed, setAudioFailed] = useState(false);
+  const previewRequest = useRef(0);
+  function preview(note: number) {
+    if (!playReference) return;
+    const request = ++previewRequest.current;
+    void playReference(60 + note).then(
+      () => { if (request === previewRequest.current) setAudioFailed(false); },
+      () => { if (request === previewRequest.current) setAudioFailed(true); },
+    );
+  }
+  const audioStatus = !playReference || audioFailed ? (
+    <Text accessibilityLiveRegion="polite" style={styles.muted}>
+      {!playReference ? metronomeTranslations[language].unavailable : t.previewError}
+    </Text>
+  ) : undefined;
   const question = queue[0];
   const letter = (note: number) => noteLabel(note, 'sharp');
   const syllable = (note: number) => t.syllables[naturalNotes.indexOf(note)];
@@ -60,6 +75,8 @@ function NoteMatchGame({ settings, onSolved, play }: Props) {
     <Text accessibilityLiveRegion="polite" style={feedback.correct ? styles.good : styles.body}>
       {feedback.correct ? '✓ ' : ''}{pair(feedback.note)}{!feedback.correct && ` · ${t.matchHint}`}
     </Text>
+    {playReference && <PathButton secondary onPress={() => preview(feedback.note)}>{t.listen}</PathButton>}
+    {audioStatus}
     <PathButton onPress={() => {
       inAnswer.current = false;
       setFeedback(undefined);
@@ -73,7 +90,8 @@ function NoteMatchGame({ settings, onSolved, play }: Props) {
 
   if (!question) return <>
     <Text style={styles.muted}>{ui.question(group + 1, noteGroups.length)}</Text>
-    <ChoiceRow items={noteGroups[group].map(value => ({ value, label: pair(value) }))} pick={note => play(60 + note)} />
+    <ChoiceRow items={noteGroups[group].map(value => ({ value, label: pair(value) }))} pick={preview} />
+    {audioStatus}
     <PathButton onPress={() => setQueue(makeNoteMatches(noteGroups[group], group))}>{t.practice}</PathButton>
   </>;
 
@@ -81,12 +99,14 @@ function NoteMatchGame({ settings, onSolved, play }: Props) {
     <Text accessibilityRole="header" style={styles.prompt}>
       {question.reverse ? t.matchBack : t.match} {question.reverse ? syllable(question.note) : letter(question.note)}
     </Text>
+    {playReference && <PathButton secondary onPress={() => preview(question.note)}>{t.listen}</PathButton>}
+    {audioStatus}
     <ChoiceRow items={question.options.map(value => ({ value, label: question.reverse ? letter(value) : syllable(value) }))}
       pick={value => {
         if (inAnswer.current) return;
         inAnswer.current = true;
         const correct = question.note === value;
-        if (correct) play(60 + value);
+        preview(value);
         setQueue(answerNoteMatch(queue, value));
         setFeedback({ note: question.note, correct });
       }} />
@@ -242,8 +262,10 @@ function ChordPractice({ settings, onSolved }: Props) {
   </>;
 }
 
-export function LearningPathPractice({ step, ...props }: Props & { step: LearningStep; reset: () => void }) {
-  if (step === 'notes') return <NoteMatchGame {...props} />;
+export function LearningPathPractice({ step, playReference, ...props }: Props & {
+  step: LearningStep; reset: () => void; playReference?: (pitch: number) => Promise<void>;
+}) {
+  if (step === 'notes') return <NoteMatchGame settings={props.settings} onSolved={props.onSolved} playReference={playReference} />;
   if (step === 'rhythm') return <PulsePractice {...props} />;
   if (step === 'chords') return <ChordPractice {...props} />;
   return <BoardPractice {...props} step={step} />;

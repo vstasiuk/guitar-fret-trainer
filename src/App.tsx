@@ -59,6 +59,7 @@ import { CollapsibleSettingsGroup, SettingsGroup, SettingsChevron, SettingsDivid
 
 const guitarAudio = requireOptionalNativeModule<{
   play(pitch: number): Promise<void>;
+  playReference?(pitch: number): Promise<void>;
   stop(): Promise<void>;
 }>('GuitarAudio');
 
@@ -1243,7 +1244,8 @@ function Trainer() {
               findExercise={findExercise} path={learning.progress} start={startNewExercise} open={setPage} tapTitle={reminders.tapTitle} />}
             {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
               progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
-              open={openLearningStep} scrollTo={scrollPath} play={pitch => playNote(pitch, settings.noteSound)} />}
+              open={openLearningStep} scrollTo={scrollPath} play={pitch => playNote(pitch, settings.noteSound)}
+              playReference={guitarAudio ? pitch => guitarAudio.playReference?.(pitch) ?? guitarAudio.play(pitch) : undefined} />}
             {page === 'practice-settings' && <>
               <PracticeSettings settings={settings} update={updateSettings} />
               <Button onPress={() => setPage('home')}>{text.practiceSettingsDone}</Button>

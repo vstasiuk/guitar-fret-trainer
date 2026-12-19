@@ -5,6 +5,7 @@ public final class GuitarAudioModule: Module {
   private var player: AVAudioPlayer?
   private var currentPitch: Int?
   private var chordPlayers: [AVAudioPlayer] = []
+  private var referenceSession: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
 
   private func stopChord() {
     chordPlayers.forEach { $0.stop() }
@@ -20,20 +21,53 @@ public final class GuitarAudioModule: Module {
     return url.flatMap { Bundle(url: $0) }
   }()
 
+  private func playSample(_ pitch: Int) throws {
+    stopChord()
+    if currentPitch != pitch {
+      guard let url = samples?.url(forResource: "guitar_\(pitch)", withExtension: "wav") else {
+        throw NSError(domain: "GuitarAudio", code: 2)
+      }
+      let next = try AVAudioPlayer(contentsOf: url)
+      player?.stop()
+      player = next
+      currentPitch = pitch
+    }
+    player?.currentTime = 0
+    guard player?.play() == true else { throw NSError(domain: "GuitarAudio", code: 3) }
+  }
+
+  private func restoreReferenceSession() {
+    guard let previous = referenceSession else { return }
+    referenceSession = nil
+    let session = AVAudioSession.sharedInstance()
+    guard session.category == .playback, session.mode == .default,
+          session.categoryOptions == .mixWithOthers else { return }
+    try? session.setCategory(previous.category, mode: previous.mode, options: previous.options)
+  }
+
   public func definition() -> ModuleDefinition {
     Name("GuitarAudio")
 
     AsyncFunction("play") { (pitch: Int) in
       guard (36...83).contains(pitch) else { return }
-      self.stopChord()
-      if self.currentPitch != pitch {
-        guard let url = self.samples?.url(forResource: "guitar_\(pitch)", withExtension: "wav") else { return }
-        self.player?.stop()
-        self.player = try AVAudioPlayer(contentsOf: url)
-        self.currentPitch = pitch
+      try self.playSample(pitch)
+    }.runOnQueue(audioQueue)
+
+    AsyncFunction("playReference") { (pitch: Int) in
+      guard (36...83).contains(pitch) else { return }
+      let session = AVAudioSession.sharedInstance()
+      // A deliberately selected lesson example should also play in Silent mode.
+      if session.category == .ambient || session.category == .soloAmbient {
+        let previous = (session.category, session.mode, session.categoryOptions)
+        try session.setCategory(.playback, mode: .default, options: .mixWithOthers)
+        self.referenceSession = previous
       }
-      self.player?.currentTime = 0
-      self.player?.play()
+      do {
+        try self.playSample(pitch)
+      } catch {
+        self.restoreReferenceSession()
+        throw error
+      }
     }.runOnQueue(audioQueue)
 
     AsyncFunction("playChord") { (pitches: [Int], arpeggio: Bool) in
@@ -88,6 +122,7 @@ public final class GuitarAudioModule: Module {
     AsyncFunction("stop") {
       self.stopChord()
       self.player?.stop()
+      self.restoreReferenceSession()
     }.runOnQueue(audioQueue)
     OnDestroy {
       self.audioQueue.async {
@@ -95,6 +130,7 @@ public final class GuitarAudioModule: Module {
         self.player?.stop()
         self.player = nil
         self.currentPitch = nil
+        self.restoreReferenceSession()
       }
     }
   }

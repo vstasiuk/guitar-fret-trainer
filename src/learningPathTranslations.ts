@@ -6,6 +6,7 @@ type PathText = {
   progress: (done: number, total: number) => string;
   nextUp: string; locked: string; completed: string; finished: string; toMap: string;
   practice: string; check: string; retry: string; loading: string; storageError: string; match: string; matchBack: string; matchHint: string;
+  listen: string; previewError: string;
   pulse: string; pulseReset: string; beat: string; chordSwitch: string; rhythmCheck: string;
   melodyCue: string; staffHint: string; theoryGuide: string; practiceGuides: [string, string, string]; chordGoal: string;
   syllables: string[];
@@ -19,7 +20,7 @@ export const learningPathText: Record<Language, PathText> = {
     nextUp: 'Що далі', locked: 'Відкриється після попереднього кроку', completed: 'Пройдено',
     finished: 'Ти зіграв свою першу мелодію. Тепер можеш повторити будь-який крок.',
     toMap: 'До карти', practice: 'Спробувати', check: 'Завершити крок', retry: 'Спробувати ще раз', loading: 'Завантажуємо карту…', storageError: 'Не вдалося завантажити або зберегти прогрес шляху.',
-    match: 'Знайди назву для', matchBack: 'Знайди літеру для', matchHint: 'Ця пара ще раз з’явиться наприкінці.',
+    listen: 'Прослухати ноту', previewError: 'Не вдалося відтворити ноту. Торкнися ще раз.', match: 'Знайди назву для', matchBack: 'Знайди літеру для', matchHint: 'Ця пара ще раз з’явиться наприкінці.',
     pulse: 'Торкнися в ритмі', pulseReset: 'Почни відлік знову. Залишай близько секунди між дотиками.',
     beat: 'Удар', chordSwitch: 'Обери наступний акорд', rhythmCheck: 'Увімкнути пульс',
     melodyCue: 'Грай зліва направо, по одній ноті на удар.', staffHint: 'Показати назву ноти', theoryGuide: 'Уроки про ноти, гриф і нотний стан.',
@@ -41,7 +42,7 @@ export const learningPathText: Record<Language, PathText> = {
     begin: 'Start', resume: 'Continue', review: 'Review', progress: (a, b) => `${a} of ${b} stops complete`,
     nextUp: 'Up next', locked: 'Opens after the previous step', completed: 'Complete', finished: 'You played your first melody. You can now revisit any step.',
     toMap: 'Back to the map', practice: 'Try it', check: 'Finish step', retry: 'Try again', loading: 'Loading the map…', storageError: 'Could not load or save your path progress.',
-    match: 'Find the name for', matchBack: 'Find the letter for', matchHint: 'You’ll see this pair again at the end.',
+    listen: 'Listen to the note', previewError: 'Could not play the note. Tap again to retry.', match: 'Find the name for', matchBack: 'Find the letter for', matchHint: 'You’ll see this pair again at the end.',
     pulse: 'Tap the beat', pulseReset: 'Count again. Leave about one second between taps.', beat: 'Beat',
     chordSwitch: 'Choose the next chord', rhythmCheck: 'Start the pulse', melodyCue: 'Play left to right, one note per beat.', staffHint: 'Show the note name', theoryGuide: 'Lessons on notes, the fretboard and reading music.',
     practiceGuides: ['Name the note shown on the fretboard.', 'Find the given note on the indicated string.', 'Find all positions of the given note in the selected range.'],
@@ -62,7 +63,7 @@ export const learningPathText: Record<Language, PathText> = {
     begin: 'Starten', resume: 'Fortsetzen', review: 'Wiederholen', progress: (a, b) => `${a} von ${b} Stationen abgeschlossen`,
     nextUp: 'Als Nächstes', locked: 'Nach der vorherigen Station verfügbar', completed: 'Abgeschlossen', finished: 'Du hast deine erste Melodie gespielt und kannst jede Station wiederholen.',
     toMap: 'Zur Karte', practice: 'Ausprobieren', check: 'Schritt abschließen', retry: 'Erneut versuchen', loading: 'Karte wird geladen…', storageError: 'Der Fortschritt konnte nicht geladen oder gespeichert werden.',
-    match: 'Finde die Silbe für', matchBack: 'Finde den Buchstaben für', matchHint: 'Dieses Paar kommt am Ende noch einmal.',
+    listen: 'Note anhören', previewError: 'Die Note konnte nicht abgespielt werden. Tippe erneut.', match: 'Finde die Silbe für', matchBack: 'Finde den Buchstaben für', matchHint: 'Dieses Paar kommt am Ende noch einmal.',
     pulse: 'Tippe den Puls', pulseReset: 'Beginne erneut und lass etwa eine Sekunde zwischen den Schlägen.', beat: 'Schlag',
     chordSwitch: 'Wähle den nächsten Akkord', rhythmCheck: 'Puls starten', melodyCue: 'Spiele von links nach rechts, eine Note pro Schlag.', staffHint: 'Notennamen anzeigen', theoryGuide: 'Lektionen über Noten, Griffbrett und Notenlesen.',
     practiceGuides: ['Benenne die Note auf dem Griffbrett.', 'Finde die Note auf der angegebenen Saite.', 'Finde alle Positionen der Note im gewählten Bundbereich.'],
@@ -83,7 +84,7 @@ export const learningPathText: Record<Language, PathText> = {
     begin: 'Commencer', resume: 'Continuer', review: 'Revoir', progress: (a, b) => `${a} étapes sur ${b} terminées`,
     nextUp: 'À suivre', locked: 'Se débloque après l’étape précédente', completed: 'Terminée', finished: 'Tu as joué ta première mélodie. Tu peux revoir chaque étape.',
     toMap: 'Retour au parcours', practice: 'Essayer', check: 'Terminer l’étape', retry: 'Réessayer', loading: 'Chargement du parcours…', storageError: 'Impossible de charger ou d’enregistrer ta progression.',
-    match: 'Trouve le nom correspondant à', matchBack: 'Trouve la lettre correspondant à', matchHint: 'Tu reverras cette paire à la fin.',
+    listen: 'Écouter la note', previewError: 'Impossible de jouer la note. Touche à nouveau.', match: 'Trouve le nom correspondant à', matchBack: 'Trouve la lettre correspondant à', matchHint: 'Tu reverras cette paire à la fin.',
     pulse: 'Tape la pulsation', pulseReset: 'Recommence en laissant environ une seconde entre les frappes.', beat: 'Temps',
     chordSwitch: 'Choisis l’accord suivant', rhythmCheck: 'Lancer la pulsation', melodyCue: 'Joue de gauche à droite, une note par temps.', staffHint: 'Afficher le nom de la note', theoryGuide: 'Des leçons sur les notes, le manche et la lecture musicale.',
     practiceGuides: ['Nomme la note affichée sur le manche.', 'Trouve la note sur la corde indiquée.', 'Trouve toutes les positions de cette note dans la zone choisie.'],
@@ -104,7 +105,7 @@ export const learningPathText: Record<Language, PathText> = {
     begin: 'Empezar', resume: 'Continuar', review: 'Repasar', progress: (a, b) => `${a} de ${b} etapas completadas`,
     nextUp: 'Siguiente paso', locked: 'Se abre tras completar el paso anterior', completed: 'Completada', finished: 'Has tocado tu primera melodía. Ahora puedes repasar cualquier paso.',
     toMap: 'Volver al mapa', practice: 'Practicar', check: 'Terminar paso', retry: 'Reintentar', loading: 'Cargando el mapa…', storageError: 'No se pudo cargar o guardar tu progreso en la ruta.',
-    match: 'Encuentra el nombre de', matchBack: 'Encuentra la letra de', matchHint: 'Volverás a ver esta pareja al final.',
+    listen: 'Escuchar la nota', previewError: 'No se pudo reproducir la nota. Toca de nuevo.', match: 'Encuentra el nombre de', matchBack: 'Encuentra la letra de', matchHint: 'Volverás a ver esta pareja al final.',
     pulse: 'Marca el pulso', pulseReset: 'Empieza de nuevo dejando cerca de un segundo entre toques.', beat: 'Pulso',
     chordSwitch: 'Elige el siguiente acorde', rhythmCheck: 'Iniciar pulso', melodyCue: 'Toca de izquierda a derecha, una nota por pulso.', staffHint: 'Mostrar el nombre de la nota', theoryGuide: 'Lecciones sobre notas, diapasón y lectura musical.',
     practiceGuides: ['Nombra la nota señalada en el diapasón.', 'Encuentra la nota en la cuerda indicada.', 'Encuentra todas las posiciones de la nota en el rango elegido.'],
