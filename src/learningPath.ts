@@ -1,7 +1,8 @@
 import { fingerQuestions } from './fingerNotationContent.ts';
 import { naturalNotes, positionAt } from './music.ts';
+import { sequenceSteps, sequenceTaskCount } from './pathSequences.ts';
 
-export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', 'melody'] as const;
+export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', 'melody', ...sequenceSteps] as const;
 export type LearningStep = typeof learningSteps[number];
 export type LearningProgress = { completed: LearningStep[]; started: boolean };
 
@@ -50,6 +51,9 @@ export const learningActivitySize: Record<LearningStep, number> = {
   fingers: fingerQuestions.length,
   chords: chordChangeGoal,
   melody: firstMelody.length,
+  scales: sequenceTaskCount('scales'),
+  classicalMelodies: sequenceTaskCount('classicalMelodies'),
+  etudes: sequenceTaskCount('etudes'),
 };
 
 export function answerNoteMatch(queue: NoteMatch[], answer: number): NoteMatch[] {

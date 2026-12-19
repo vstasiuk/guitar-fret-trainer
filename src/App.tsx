@@ -65,6 +65,10 @@ const guitarAudio = requireOptionalNativeModule<{
   stop(): Promise<void>;
 }>('GuitarAudio');
 
+function stopNotePlayback() {
+  return guitarAudio?.stop();
+}
+
 function playNote(pitch: number, enabled: boolean) {
   if (enabled) {
     void guitarAudio?.play(pitch).catch((error) => console.warn('Could not play guitar audio', error));
@@ -1300,7 +1304,8 @@ function Trainer() {
             {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
               progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
               open={openLearningStep} scrollTo={scrollPath} play={pitch => playNote(pitch, settings.noteSound)}
-              playReference={guitarAudio ? pitch => guitarAudio.playReference?.(pitch) ?? guitarAudio.play(pitch) : undefined} />}
+              playReference={guitarAudio ? pitch => guitarAudio.playReference?.(pitch) ?? guitarAudio.play(pitch) : undefined}
+              stopReference={stopNotePlayback} />}
             {page === 'practice-settings' && <>
               <PracticeSettings settings={settings} update={updateSettings} />
               <Button onPress={() => setPage('home')}>{text.practiceSettingsDone}</Button>

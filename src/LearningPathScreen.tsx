@@ -3,16 +3,17 @@ import { StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
 import { learningActivitySize, learningSteps, nextLearningStep } from './learningPath';
 import type { LearningProgress, LearningStep } from './learningPath';
-import { LearningPathPractice, PathButton } from './LearningPathPractice';
+import { LearningPathPractice } from './LearningPathPractice';
+import { PathButton } from './LearningPathButton';
 import { learningPathText } from './learningPathTranslations';
 import type { Settings } from './music';
 import { themedStyles } from './theme';
 
 const stepIcons: Record<LearningStep, string> = {
-  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', melody: '♫',
+  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬',
 };
 
-export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference }: {
+export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference }: {
   settings: Settings;
   step?: LearningStep;
   progress?: LearningProgress;
@@ -23,6 +24,7 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
   scrollTo: (y: number, animated: boolean) => void;
   play: (pitch: number) => void;
   playReference?: (pitch: number) => Promise<void>;
+  stopReference: () => Promise<void> | undefined;
 }) {
   const t = learningPathText[settings.language];
   const styles = useStyles();
@@ -58,7 +60,7 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
     <PathButton secondary onPress={retry}>{t.retry}</PathButton>
   </> : <Text style={styles.muted}>{t.loading}</Text>;
 
-  if (step) return <LearningLesson key={step} settings={settings} step={step} play={play} playReference={playReference}
+  if (step) return <LearningLesson key={step} settings={settings} step={step} play={play} playReference={playReference} stopReference={stopReference}
     saving={saving} error={error} finish={() => void changeStep(async () => { await save(step); })} />;
 
   const current = nextLearningStep(progress);
@@ -131,8 +133,9 @@ function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
   </View>;
 }
 
-function LearningLesson({ settings, step, play, playReference, finish, saving, error }: {
-  settings: Settings; step: LearningStep; play: (pitch: number) => void; playReference?: (pitch: number) => Promise<void>; finish: () => void; saving: boolean; error: boolean;
+function LearningLesson({ settings, step, play, playReference, stopReference, finish, saving, error }: {
+  settings: Settings; step: LearningStep; play: (pitch: number) => void; playReference?: (pitch: number) => Promise<void>;
+  stopReference: () => Promise<void> | undefined; finish: () => void; saving: boolean; error: boolean;
 }) {
   const [solved, setSolved] = useState(false);
   const [completed, setCompleted] = useState(0);
@@ -142,7 +145,7 @@ function LearningLesson({ settings, step, play, playReference, finish, saving, e
   return <View style={styles.lesson}>
     <PathProgress completed={completed} total={total} label={t.lessonProgress(completed, total)} />
     <Text style={styles.body}>{t.steps[step][1]}</Text>
-    <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference}
+    <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference} stopReference={stopReference}
       onProgress={setCompleted} onSolved={() => setSolved(true)} reset={() => {
         setCompleted(0);
         setSolved(false);

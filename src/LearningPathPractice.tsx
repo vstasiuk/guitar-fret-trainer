@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ChordDiagram } from './ChordDiagram';
 import { chordTranslations } from './chordTranslations';
 import { getCatalog } from './chords';
@@ -21,18 +20,11 @@ import { StaffNote } from './StaffNote';
 import { themedStyles } from './theme';
 import { translations } from './translations';
 import { useMetronomePlayback } from './useMetronomePlayback';
+import { PathButton } from './LearningPathButton';
+import { isSequenceStep } from './pathSequences';
+import { PathSequencePractice } from './PathSequencePractice';
 
 type Props = { settings: Settings; onProgress: (count: number) => void; onSolved: () => void; play: (pitch: number) => void };
-
-export function PathButton({ children, secondary, disabled, onPress }: {
-  children: ReactNode; secondary?: boolean; disabled?: boolean; onPress: () => void;
-}) {
-  const styles = useStyles();
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
-    onPress={onPress} style={({ pressed }) => [styles.action, secondary && styles.secondary, (pressed || disabled) && styles.dim]}>
-    <Text style={[styles.buttonLabel, secondary && styles.secondaryLabel]}>{children}</Text>
-  </Pressable>;
-}
 
 function ChoiceRow({ items, pick }: { items: { value: number; label: string }[]; pick: (value: number) => void }) {
   const styles = useStyles();
@@ -281,26 +273,24 @@ function FingerPathPractice({ settings, onProgress, onSolved }: Props) {
   return <FingerNotationQuiz language={language} onProgress={onProgress} onSolved={onSolved} />;
 }
 
-export function LearningPathPractice({ step, playReference, ...props }: Props & {
+export function LearningPathPractice({ step, playReference, stopReference, ...props }: Props & {
   step: LearningStep; reset: () => void; playReference?: (pitch: number) => Promise<void>;
+  stopReference: () => Promise<void> | undefined;
 }) {
   if (step === 'notes') return <NoteMatchGame settings={props.settings} onProgress={props.onProgress} onSolved={props.onSolved} playReference={playReference} />;
   if (step === 'rhythm') return <PulsePractice {...props} />;
   if (step === 'chords') return <ChordPractice {...props} />;
   if (step === 'fingers') return <FingerPathPractice {...props} />;
+  if (isSequenceStep(step)) return <PathSequencePractice {...props} step={step}
+    playReference={playReference} stopReference={stopReference} />;
   return <BoardPractice {...props} step={step} />;
 }
 
 const useStyles = themedStyles(p => StyleSheet.create({
-  action: { backgroundColor: p.accent, borderRadius: radius.md, minHeight: 48, padding: space.md, alignItems: 'center', justifyContent: 'center' },
-  secondary: { backgroundColor: p.tint },
-  buttonLabel: { ...type.button, color: p.onAccent, textAlign: 'center' },
-  secondaryLabel: { color: p.ink },
   choice: { flexGrow: 1, minWidth: 60 },
   example: { flexGrow: 1, minWidth: 84, alignItems: 'center', gap: space.xs },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   group: { gap: space.sm, alignItems: 'stretch' },
-  dim: { opacity: 0.58 },
   body: { ...type.body, color: p.ink },
   muted: { ...type.caption, color: p.secondary },
   prompt: { ...type.heading, color: p.ink },
