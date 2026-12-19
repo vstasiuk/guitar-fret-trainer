@@ -7,7 +7,7 @@ import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle,
   tempoDialDelta, tempoDialDetent, tempoDialDetents } from './tempoDialMath';
 import { themedStyles } from './theme';
 
-const diameter = 164;
+const diameter = 156;
 const outerDiameter = 184;
 const touchPadding = 6;
 const touchSize = outerDiameter + 2 * touchPadding;
@@ -183,7 +183,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
     borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   tick: { position: 'absolute', width: 2, height: 6, marginLeft: -1, marginTop: -3, borderRadius: 1, backgroundColor: palette.secondary },
   majorTick: { height: 10, marginTop: -5 },
-  filledTick: { backgroundColor: palette.accent, width: 4, marginLeft: -2, borderRadius: 2 },
+  filledTick: { backgroundColor: palette.warning, width: 4, marginLeft: -2, borderRadius: 2 },
   gripMark: { backgroundColor: palette.gold, width: 4, marginLeft: -2, borderRadius: 2 },
   marker: { position: 'absolute', width: 10, height: 10, marginLeft: -5, marginTop: -5, borderRadius: 5, backgroundColor: palette.accent },
   transport: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
