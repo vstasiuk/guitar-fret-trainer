@@ -40,6 +40,7 @@
     "icon": "./assets/app-icon.png",
     "plugins": [
       "./plugins/with-async-storage-ios-resource-target.cjs",
+      "./plugins/with-android-expo-module-registry.cjs",
       [
         "expo-splash-screen",
         {
