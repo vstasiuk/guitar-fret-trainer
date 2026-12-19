@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fretboardLayout, localizedNoteColumns, shouldSuggestLandscape } from '../src/fretboardLayout.ts';
+import { compactFretboard, compactFretboardMinHeight, fretboardLayout, noteAnswerGrid, shouldSuggestLandscape } from '../src/fretboardLayout.ts';
 
 test('landscape fills available width and height with all 13 fret positions', () => {
   const layout = fretboardLayout(720, 280, 13);
@@ -38,16 +38,20 @@ test('the open-string column uses less width when space permits', () => {
   assert.equal(fretboardLayout(350, 160, 1, true).openWidth, 306);
 });
 
-test('seven note buttons use a compact row on standard phones and wrap at large text sizes', async () => {
-  const { compactNoteRow } = await import('../src/fretboardLayout.ts');
-  assert.equal(compactNoteRow(350, 1), true);
-  assert.equal(compactNoteRow(280, 1), false);
-  assert.equal(compactNoteRow(350, 1.4), false);
+test('landscape answer grids fit all seven or twelve notes without horizontal scrolling', () => {
+  assert.deepEqual(noteAnswerGrid(700, 7, true, 68, 4), { columns: 7, cardWidth: 96 });
+  assert.deepEqual(noteAnswerGrid(600, 12, true, 88, 4), { columns: 6, cardWidth: 96 });
+  assert.deepEqual(noteAnswerGrid(480, 12, true, 88, 4), { columns: 4, cardWidth: 117 });
 });
 
-test('localized chromatic answers fit three columns and adapt to larger text or narrow screens', () => {
-  assert.equal(localizedNoteColumns(398, 1, 8), 3);
-  assert.equal(localizedNoteColumns(288, 1, 8), 3);
-  assert.equal(localizedNoteColumns(288, 1.4, 8), 2);
-  assert.equal(localizedNoteColumns(288, 2, 8), 1);
+test('portrait keeps a four-plus-three grid and adapts to wider note names', () => {
+  assert.deepEqual(noteAnswerGrid(358, 7, false, 68, 8), { columns: 4, cardWidth: 83 });
+  assert.deepEqual(noteAnswerGrid(288, 12, false, 88, 8), { columns: 3, cardWidth: 90 });
+  assert.deepEqual(noteAnswerGrid(288, 12, false, 124, 8), { columns: 2, cardWidth: 140 });
+});
+
+test('the compact landscape fretboard fits six rows and their labels in its reserved height', () => {
+  const { header, footer, minRowHeight } = compactFretboard;
+  assert.equal(fretboardLayout(600, compactFretboardMinHeight, 6, true, true).rowHeight, minRowHeight);
+  assert.equal(fretboardLayout(600, 190, 6, true, true).rowHeight * 6 + header + footer, 188);
 });

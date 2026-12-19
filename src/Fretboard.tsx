@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, positionKey, samePosition, showNoteNames, strings } from './music';
 import type { Position, Settings } from './music';
 import type { KnowledgeStatus, PositionKnowledge } from './practiceHistory';
-import { fretboardLayout, fretLabelWidth } from './fretboardLayout';
+import { compactFretboard, fretboardLayout, fretLabelWidth } from './fretboardLayout';
 import { radius } from './design';
 import { themedStyles } from './theme';
 import { translations } from './translations';
@@ -18,6 +18,7 @@ type Props = {
   settings: Settings;
   map?: boolean;
   wide?: boolean;
+  compact?: boolean;
   hideInactiveStrings?: boolean;
   example?: readonly Position[];
   target?: Position;
@@ -31,19 +32,20 @@ type Props = {
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, wide, hideInactiveStrings, example, target, reference, tapped, solution, showSolutionLabel = true, found, knowledge, focusFret, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, compact = false, hideInactiveStrings, example, target, reference, tapped, solution, showSolutionLabel = true, found, knowledge, focusFret, onSelect }: Props) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
   const last = map ? 12 : settings.last;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const count = last - first + 1;
-  const { columnWidth, openWidth, rowHeight } = fretboardLayout(size.width, size.height, count, first === 0);
+  const { columnWidth, openWidth, rowHeight } = fretboardLayout(size.width, size.height, count, first === 0, compact);
   const widthDifference = columnWidth - openWidth;
   const canScroll = columnWidth * count - widthDifference > size.width - fretLabelWidth + 0.5;
   const rowSize = { height: wide ? rowHeight : 44 };
-  const compactIndex = wide ? { height: 22, lineHeight: 22 } : undefined;
-  const compactFooter = wide ? { height: 18 } : undefined;
+  const headerHeight = compact ? compactFretboard.header : 22;
+  const compactIndex = wide ? { height: headerHeight, lineHeight: headerHeight } : undefined;
+  const compactFooter = wide ? { height: compact ? compactFretboard.footer : 18 } : undefined;
   const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
   const text = translations[settings.language];
   const visibleStrings = hideInactiveStrings ? strings.filter(string => settings.strings.includes(string.number)) : strings;
@@ -60,8 +62,8 @@ export function Fretboard({ settings, map, wide, hideInactiveStrings, example, t
       <View style={styles.labels}>
         <Text style={[styles.index, compactIndex]}>{text.fret}</Text>
         {visibleStrings.map((string) => (
-          <View key={string.number} style={[styles.label, rowSize]}>
-            <Text style={styles.labelNumber}>{string.number}</Text>
+          <View key={string.number} style={[styles.label, rowSize, target?.string === string.number && styles.targetAxis]}>
+            <Text style={[styles.labelNumber, target?.string === string.number && styles.targetAxisText]}>{string.number}</Text>
             <Text style={styles.labelText}>{string.name}</Text>
           </View>
         ))}
@@ -70,7 +72,7 @@ export function Fretboard({ settings, map, wide, hideInactiveStrings, example, t
       <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator={canScroll} scrollEnabled={canScroll} persistentScrollbar={canScroll}>
         {frets.slice(first, last + 1).map((fret) => (
           <View key={fret} style={{ width: fret === 0 ? openWidth : columnWidth }}>
-            <Text style={[styles.index, compactIndex]}>{fret}</Text>
+            <Text style={[styles.index, compactIndex, target?.fret === fret && styles.targetAxis, target?.fret === fret && styles.targetAxisText]}>{fret}</Text>
             {visibleStrings.map((string) => {
               const position = positionAt(string.number, fret);
               const noteAllowed = settings.mode === 'advanced' || naturalNotes.includes(position.note);
@@ -102,12 +104,14 @@ export function Fretboard({ settings, map, wide, hideInactiveStrings, example, t
                     <View style={[
                       styles.dot,
                       (highlighted || referenceNote) && styles.target,
-                      highlighted && !showNote && settings.noteColors && styles.neutralTarget,
+                      highlighted && !showNote && styles.questionTarget,
+                      highlighted && !showNote && compact && styles.compactQuestionTarget,
                       wrong && styles.wrong,
                       correct && styles.correct,
                       color && { backgroundColor: color },
                     ]}>
-                      <Text style={[styles.note, (highlighted || referenceNote) && !settings.noteColors && styles.targetNote,
+                      <Text style={[styles.note, referenceNote && !settings.noteColors && styles.targetNote,
+                        highlighted && !showNote && compact && styles.compactQuestionText,
                         wrong && styles.wrongNote, correct && styles.correctNote, color && styles.coloredNote]}>
                         {showNote ? label : correct ? '✓' : highlighted ? '?' : '×'}
                       </Text>
@@ -175,7 +179,11 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   wire: { position: 'absolute', width: '100%', backgroundColor: palette.secondary },
   dot: { minWidth: 25, borderRadius: 13, paddingHorizontal: 3, paddingVertical: 4, backgroundColor: palette.warningSurface },
   target: { backgroundColor: palette.gold },
-  neutralTarget: { backgroundColor: palette.tint },
+  targetAxis: { backgroundColor: palette.track },
+  targetAxisText: { color: palette.ink, fontWeight: '700' },
+  questionTarget: { backgroundColor: palette.tint, borderColor: palette.accent, borderWidth: 2, paddingVertical: 2 },
+  compactQuestionTarget: { paddingVertical: 0, minWidth: 21 },
+  compactQuestionText: { fontSize: 11, lineHeight: 15, includeFontPadding: false },
   wrong: { backgroundColor: palette.error },
   correct: { backgroundColor: palette.accent },
   note: { textAlign: 'center', fontWeight: '700', fontSize: 12, color: palette.ink },

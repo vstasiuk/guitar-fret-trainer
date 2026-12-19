@@ -28,7 +28,7 @@ import type { LearningStep } from './learningPath';
 import { useLearningProgress } from './useLearningProgress';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
 import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayout';
-import { compactNoteRow, localizedNoteColumns, shouldSuggestLandscape } from './fretboardLayout';
+import { compactFretboardMinHeight, noteAnswerGrid, shouldSuggestLandscape } from './fretboardLayout';
 import { adjacentTheoryTopic, examples, restoreTheoryTopic, theoryLessons, theoryTopics } from './theory';
 import type { FretboardTheoryTopic, TheoryTopic } from './theory';
 import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
@@ -112,25 +112,24 @@ function Button({ children, onPress, secondary, disabled, selected }: {
   );
 }
 
-function AnswerChoices({ wide, compact, columns, children }: {
-  wide: boolean; compact: boolean; columns?: number; children: ReactNode[];
+function AnswerChoices({ gap, columns, cardWidth, children }: {
+  gap: number; columns: number; cardWidth: number; children: ReactNode[];
 }) {
   const styles = useStyles();
-  if (!wide && columns) return <View style={styles.noteChoiceGrid}>
+  return <View style={{ gap }}>
     {Array.from({ length: Math.ceil(children.length / columns) }, (_, row) => (
-      <View key={row} style={styles.noteChoiceRow}>{children.slice(row * columns, (row + 1) * columns)}</View>
+      <View key={row} style={[styles.noteChoiceRow, { gap }]}>
+        {children.slice(row * columns, (row + 1) * columns).map((child, index) => (
+          <View key={index} style={{ width: cardWidth }}>{child}</View>
+        ))}
+      </View>
     ))}
   </View>;
-  return wide ? (
-    <ScrollView horizontal style={styles.wideChoicesScroll} contentContainerStyle={[styles.choices, styles.wideChoices]}>
-      {children}
-    </ScrollView>
-  ) : <View style={[styles.choices, compact && styles.compactChoices]}>{children}</View>;
 }
 
-function Choice({ label, selected, onPress, large, color, compact, gridWidth, noteTile }: {
-  label: string; selected: boolean; onPress: () => void; large?: boolean; color?: string; compact?: boolean; gridWidth?: number;
-  noteTile?: { caption: string; accessibilityLabel: string; minHeight: number; width?: number };
+function Choice({ label, selected, onPress, color, gridWidth, noteTile }: {
+  label: string; selected: boolean; onPress: () => void; color?: string; gridWidth?: number;
+  noteTile?: { caption?: string; accessibilityLabel: string; minHeight: number };
 }) {
   const styles = useStyles();
   return (
@@ -140,17 +139,17 @@ function Choice({ label, selected, onPress, large, color, compact, gridWidth, no
       accessibilityLabel={noteTile?.accessibilityLabel}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.choice, large && styles.largeChoice, selected && styles.choiceSelected,
-        color && { backgroundColor: color, borderColor: color }, compact && styles.compactChoice,
+        styles.choice, selected && styles.choiceSelected,
+        color && { backgroundColor: color, borderColor: color },
         gridWidth !== undefined && [styles.settingsGridChoice, { width: gridWidth }],
-        noteTile && [styles.noteChoiceTile, { minHeight: noteTile.minHeight, width: noteTile.width, flex: noteTile.width ? undefined : 1 }],
+        noteTile && [styles.noteChoiceTile, { minHeight: noteTile.minHeight }],
         pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.choiceText, large && styles.largeChoiceText, noteTile && styles.noteChoiceLabel, gridWidth !== undefined && styles.settingsGridChoiceText, selected && styles.choiceTextLight, color && styles.noteColorText]}>
+      <Text style={[styles.choiceText, noteTile && styles.noteChoiceLabel, gridWidth !== undefined && styles.settingsGridChoiceText, selected && styles.choiceTextLight, color && styles.noteColorText]}>
         {label}
       </Text>
-      {noteTile && <Text style={[styles.choiceText, styles.noteChoiceCaption, color && styles.noteColorText]}>
+      {noteTile?.caption && <Text style={[styles.choiceText, styles.noteChoiceCaption, color && styles.noteColorText]}>
         {noteTile.caption}
       </Text>}
     </Pressable>
@@ -803,8 +802,6 @@ function Trainer() {
   const [orientationReady, setOrientationReady] = useState(false);
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const quizWidth = Math.min(690, width - insets.left - insets.right - 2 * space.lg);
-  const compactAnswers = compactNoteRow(quizWidth, fontScale);
   const [theoryTopic, setTheoryTopic] = useState<TheoryTopic>('notes');
   const theoryTopicChanged = useRef(false);
   const theoryTopicWrites = useRef(Promise.resolve());
@@ -1131,8 +1128,6 @@ function Trainer() {
     const feedback = answers[index];
     const naming = exercise === 'name';
     const nameFormat = getNameAnswerFormat(settings);
-    const localizedGrid = nameFormat === 'both' && settings.mode === 'advanced';
-    const compact = nameFormat === 'letter' && !wide && compactAnswers && settings.mode === 'basic';
     const findingAll = exercise === 'find-all';
     const findingOnString = exercise === 'find';
     const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
@@ -1206,6 +1201,45 @@ function Trainer() {
       </>
     );
 
+    let answerChoices: ReactNode;
+    if (naming && !feedback) {
+      const notes = settings.mode === 'basic' ? naturalNotes : chromaticNotes;
+      const gap = wide ? space.xs : space.sm;
+      const availableWidth = width - insets.left - insets.right - (wide ? 16 : 2 * space.lg);
+      const gridWidth = wide ? availableWidth : Math.min(690, availableWidth);
+      const showNames = nameFormat === 'both';
+      const alternateNames = notation === 'both' && settings.mode === 'advanced';
+      const textCardWidth = alternateNames ? 88 : showNames ? 68 : 48;
+      const minCardWidth = usingStaff ? 68 : Math.ceil(textCardWidth * Math.max(1, fontScale));
+      const grid = noteAnswerGrid(gridWidth, notes.length, wide, minCardWidth, gap);
+      const octaveStart = target.pitch - target.note;
+      const placements = usingStaff ? notes.map(note => staffPlacement(octaveStart + note, spelling)) : [];
+      const range = usingStaff ? { lowest: placements[0].step, highest: placements[placements.length - 1].step } : undefined;
+
+      answerChoices = <AnswerChoices {...grid} gap={gap}>
+        {notes.map((note, choiceIndex) => {
+          const color = settings.noteColors ? noteColor(note) : undefined;
+          const pitch = octaveStart + note;
+          const placement = placements[choiceIndex];
+          if (placement) {
+            return <Pressable key={note} accessibilityRole="button" accessibilityLabel={label(placement.label)}
+              style={({ pressed }) => [styles.staffChoice, pressed && styles.pressed]}
+              onPress={() => answer(pitch, pitch)}>
+              <StaffNote placement={placement} color={color} compact={wide || grid.cardWidth < 92} range={range} />
+            </Pressable>;
+          }
+          const letters = noteLabel(note, notation);
+          return <Choice key={note} label={letters} selected={false} color={color}
+            noteTile={{
+              caption: showNames ? letters.split(' / ').map(name => localizedNoteName(name, settings.language) ?? name).join('\n') : undefined,
+              accessibilityLabel: formattedNote(letters, settings.language, nameFormat) ?? letters,
+              minHeight: (showNames ? (alternateNames ? 68 : 52) : 44) * Math.max(1, fontScale),
+            }}
+            onPress={() => answer(note, pitch)} />;
+        })}
+      </AnswerChoices>;
+    }
+
     return (
       <>
         <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={wide ? styles.wideScroll : styles.exerciseScroll}>
@@ -1234,7 +1268,7 @@ function Trainer() {
             {(!guitar || session.hintOpen || !!feedback) && orientationHint}{orientationError}
             {!wide && guitarStatus}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
-            <View style={wide ? styles.wideBoardRow : undefined}>
+            <View style={wide ? [styles.wideBoardRow, naming && styles.wideNameBoard] : undefined}>
               {wide && nameStaffCue}
               {wideFind && <View style={styles.wideFindControls}>
                 {answerMethod}
@@ -1256,6 +1290,7 @@ function Trainer() {
                 <Fretboard
                   settings={{ ...settings, noteDisplay: sessionDisplay }}
                   wide={wide}
+                  compact={wide && naming}
                   target={naming ? target : undefined}
                   tapped={feedback?.guitar ? undefined : feedback?.selected ?? search.mistake}
                   solution={!foundPositions && (feedback || (guitar && session.hintOpen)) ? target : undefined}
@@ -1266,37 +1301,14 @@ function Trainer() {
                 />
               </>}
             </View>
-            {naming && !feedback && (
-              <AnswerChoices wide={wide} compact={compact} columns={localizedGrid ? localizedNoteColumns(quizWidth, fontScale, space.sm) : undefined}>
-                {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => {
-                  const color = settings.noteColors ? noteColor(note) : undefined;
-                  const pitch = target.pitch - target.note + note;
-                  if (usingStaff) {
-                    const placement = staffPlacement(pitch, spelling);
-                    return (
-                      <Pressable key={note} accessibilityRole="button" accessibilityLabel={label(placement.label)}
-                        style={({ pressed }) => [styles.staffChoice, pressed && styles.pressed]}
-                        onPress={() => answer(pitch, pitch)}>
-                        <StaffNote placement={placement} color={color} />
-                      </Pressable>
-                    );
-                  }
-                  const letters = noteLabel(note, notation);
-                  const answerText = formattedNote(letters, settings.language, nameFormat) ?? letters;
-                  return <Choice key={note} label={localizedGrid ? letters : answerText}
-                    selected={false} large={settings.language !== 'uk' && !localizedGrid} compact={compact} color={color}
-                    noteTile={localizedGrid ? {
-                      caption: letters.split(' / ').map(name => localizedNoteName(name, settings.language) ?? name).join('\n'),
-                      accessibilityLabel: answerText,
-                      minHeight: (notation === 'both' ? 70 : 54) * Math.max(1, fontScale),
-                      width: wide ? Math.ceil(100 * Math.max(1, fontScale)) : undefined,
-                    } : undefined}
-                    onPress={() => answer(note, pitch)} />;
-                })}
-              </AnswerChoices>
-            )}
+            {!wide && answerChoices}
           </View>
         </ScrollView>
+        {wide && answerChoices && (
+          <ScrollView style={styles.wideAnswerDock} contentContainerStyle={styles.wideAnswerInset} bounces={false}>
+            {answerChoices}
+          </ScrollView>
+        )}
         <Modal visible={exerciseSettingsOpen} animationType="fade" presentationStyle="fullScreen"
           supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setExerciseSettingsOpen(false)}>
           <SafeAreaView style={styles.safe}>
@@ -1494,8 +1506,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   exerciseScroll: { padding: space.lg, paddingBottom: space.xl },
   quizContent: { gap: space.md },
   mapTitle: { ...type.heading, textAlign: 'center' },
-  compactChoices: { flexWrap: 'nowrap', gap: 4 },
-  compactChoice: { flex: 1, minWidth: 0, paddingHorizontal: 0, minHeight: 48 },
   theoryTopicLabel: { flex: 1, gap: 2 },
   theoryOption: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: space.sm, gap: space.sm, borderRadius: radius.sm },
   theoryOptionSelected: { backgroundColor: palette.tint },
@@ -1509,8 +1519,9 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   widePrompt: { flex: 1, fontSize: 16, color: palette.ink, fontWeight: '600', textAlign: 'center' },
   wideBoardRow: { flex: 1, minHeight: 208, flexDirection: 'row', alignItems: 'stretch', gap: 6 },
   wideMapNote: { flexDirection: 'column', justifyContent: 'center', alignItems: 'center', maxWidth: 110, gap: 4 },
-  wideChoicesScroll: { flexGrow: 0, flexShrink: 0 },
-  wideChoices: { flexWrap: 'nowrap', alignItems: 'center', gap: 4 },
+  wideNameBoard: { minHeight: compactFretboardMinHeight },
+  wideAnswerDock: { flexGrow: 0, flexShrink: 0, maxHeight: '55%' },
+  wideAnswerInset: { paddingHorizontal: 8, paddingBottom: 4 },
   wideFooter: { maxHeight: '35%' },
   wideActions: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   safe: { flex: 1, backgroundColor: palette.background },
@@ -1542,20 +1553,16 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   settingsGridRow: { flexDirection: 'row', gap: practiceChoiceGap },
   settingsGridChoice: { minWidth: 0, minHeight: 44, paddingHorizontal: 2 },
   settingsGridChoiceText: { fontSize: 14, textAlign: 'center' },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, paddingHorizontal: 10 },
-  largeChoice: { minWidth: 48, minHeight: 48 },
-  noteChoiceGrid: { gap: space.sm },
-  noteChoiceRow: { flexDirection: 'row', gap: space.sm },
-  noteChoiceTile: { minWidth: 0, paddingHorizontal: space.xs, paddingVertical: space.xs, gap: 2 },
-  noteChoiceLabel: { textAlign: 'center' },
+  noteChoiceRow: { flexDirection: 'row', justifyContent: 'center' },
+  noteChoiceTile: { flexGrow: 1, minWidth: 0, paddingHorizontal: space.xs, paddingVertical: space.xs, gap: 2 },
+  noteChoiceLabel: { fontSize: 18, textAlign: 'center' },
   noteChoiceCaption: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
   choiceSelected: { backgroundColor: palette.accent, borderColor: palette.accent },
   choiceText: { color: palette.accent, fontWeight: '700', fontSize: 16 },
-  largeChoiceText: { fontSize: 20 },
   choiceTextLight: { color: palette.onAccent },
   noteColorText: { color: '#FFFFFF' },
-  staffChoice: { justifyContent: 'center', alignItems: 'center', padding: 3, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
+  staffChoice: { minHeight: 44, justifyContent: 'center', alignItems: 'center', padding: 3, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   mapNote: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   muted: { color: palette.secondary, ...type.caption },
   quizScroll: { flex: 1 },

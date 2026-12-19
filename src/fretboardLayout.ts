@@ -1,8 +1,10 @@
 export const fretLabelWidth = 44;
 const minColumnWidth = 44;
 const openStringWidthRatio = 2 / 3;
+export const compactFretboard = { header: 18, footer: 14, minRowHeight: 20 };
+export const compactFretboardMinHeight = compactFretboard.header + compactFretboard.footer + 6 * compactFretboard.minRowHeight;
 
-export function fretboardLayout(width: number, height: number, count: number, includesOpen = false) {
+export function fretboardLayout(width: number, height: number, count: number, includesOpen = false, compact = false) {
   const available = width - fretLabelWidth;
   const narrowerOpen = includesOpen && count > 1;
   const frettedCount = count - 1;
@@ -12,7 +14,9 @@ export function fretboardLayout(width: number, height: number, count: number, in
   return {
     columnWidth,
     openWidth: narrowerOpen ? Math.max(minColumnWidth, columnWidth * openStringWidthRatio) : columnWidth,
-    rowHeight: Math.max(28, Math.floor((height - 40) / 6)),
+    rowHeight: compact
+      ? Math.max(compactFretboard.minRowHeight, Math.floor((height - compactFretboard.header - compactFretboard.footer) / 6))
+      : Math.max(28, Math.floor((height - 40) / 6)),
   };
 }
 
@@ -21,11 +25,9 @@ export function shouldSuggestLandscape(first: number, last: number) {
   return last - Math.max(1, first) + 1 > 5;
 }
 
-export function compactNoteRow(width: number, fontScale: number) {
-  return width >= 7 * 40 + 6 * 4 && fontScale <= 1.2;
-}
-
-export function localizedNoteColumns(width: number, fontScale: number, gap: number) {
-  const minWidth = Math.ceil(88 * Math.max(1, fontScale));
-  return Math.max(1, Math.min(3, Math.floor((width + gap) / (minWidth + gap))));
+export function noteAnswerGrid(width: number, count: number, wide: boolean, minCardWidth: number, gap: number) {
+  const preferredColumns = wide ? (count === 7 ? 7 : 6) : (count === 7 ? 4 : 3);
+  const fittingColumns = Math.max(1, Math.min(preferredColumns, Math.floor((width + gap) / (minCardWidth + gap))));
+  const columns = Math.ceil(count / Math.ceil(count / fittingColumns));
+  return { columns, cardWidth: Math.max(0, Math.floor((width - (columns - 1) * gap) / columns)) };
 }
