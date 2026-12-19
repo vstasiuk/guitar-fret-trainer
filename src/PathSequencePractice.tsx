@@ -63,7 +63,6 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
   const beatCount = beatsInBar(meter);
   const target = phrase.notes[index];
   const piece = t.pieces[phrase.id];
-  const previousNotes = phrases.slice(0, phraseIndex).reduce((count, item) => count + item.notes.length, 0);
   const guitar = input === 'guitar';
   const playingDemo = demoNote !== undefined;
   const runningPulse = guitar ? visualPulse : metronome.playing;
@@ -109,15 +108,15 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
   function submit(answer: number | Position) {
     if (!target || cursor.current !== index || demo.current || changingInput.current) return;
     if (!matchesSequenceNote(target, answer)) {
-      if (settings.restartMelodyOnMistake) restart(true);
+      if (settings.restartMelodyOnMistake) restart(phraseIndex, true);
       else setWrong(true);
       return;
     }
     const next = ++cursor.current;
     setWrong(false);
     setIndex(next);
-    onProgress(previousNotes + next);
     if (next === phrase.notes.length) {
+      onProgress(phraseIndex + 1);
       void metronome.stop();
       setVisualPulse(false);
       if (phraseIndex + 1 === phrases.length) onSolved?.();
@@ -140,7 +139,7 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
   function nextPhrase(next: number) {
     cursor.current = 0;
     reset?.();
-    onProgress(phrases.slice(0, next).reduce((count, item) => count + item.notes.length, 0));
+    onProgress(next);
     setIndex(0);
     setWrong(false);
     setDemoError(false);
@@ -149,10 +148,10 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
     setPhraseIndex(next);
   }
 
-  function restart(afterMistake = false) {
+  function restart(next = 0, afterMistake = false) {
     cancelDemo();
     void metronome.stop();
-    nextPhrase(0);
+    nextPhrase(next);
     setWrong(afterMistake);
   }
 

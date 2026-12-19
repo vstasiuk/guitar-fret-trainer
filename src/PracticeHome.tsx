@@ -13,10 +13,11 @@ import { learningPathText } from './learningPathTranslations';
 
 type Tab = 'home' | 'history' | 'settings';
 type Tool = 'tuner' | 'metronome' | 'map' | 'chords';
-type Destination = Tool | 'practice-settings' | 'chord-practice' | 'theory' | 'learning-path';
+type Destination = Tool | 'practice-settings' | 'chord-practice' | 'theory' | 'learning-path' | 'melody-library';
 type Props = {
   settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
   path?: LearningProgress;
+  libraryLabel: string;
   start: (exercise: Exercise) => void; open: (destination: Destination) => void; tapTitle: () => void;
 };
 function ExerciseTile({ label, guide, symbol, primary, compact, outline, disabled, onPress }: {
@@ -36,7 +37,7 @@ function ExerciseTile({ label, guide, symbol, primary, compact, outline, disable
   </Pressable>;
 }
 
-export function PracticeHome({ settings, ready, playable, findExercise, path, start, open, tapTitle }: Props) {
+export function PracticeHome({ settings, ready, playable, findExercise, path, libraryLabel, start, open, tapTitle }: Props) {
   const styles = useStyles();
   const t = translations[settings.language];
   const learning = learningPathText[settings.language];
@@ -59,6 +60,7 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, st
       {!!path?.started && <Text style={styles.pathText}>{learning.progress(path.completed.length, learningSteps.length)}</Text>}
       <Text style={styles.pathAction}>{path?.started ? nextStep ? learning.resume : learning.review : learning.begin} ›</Text>
     </Pressable>
+    <ExerciseTile label={libraryLabel} symbol="♬" compact outline disabled={!ready} onPress={() => open('melody-library')} />
     <View style={styles.practiceBlock}>
       <Text accessibilityRole="header" style={styles.section}>{t.practiceTitle}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={t.configurePractice + ', ' + t.modes[settings.mode] + ', ' + t.fretRange(settings.first, settings.last)}

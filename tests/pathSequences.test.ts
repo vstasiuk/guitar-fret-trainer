@@ -2,22 +2,24 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { melodyLibrary } from '../src/melodyLibrary.ts';
 import { positionAt } from '../src/music.ts';
-import { matchesSequenceNote, pathSequences, sequenceTaskCount } from '../src/pathSequences.ts';
+import { matchesSequenceNote, pathSequences, sequenceTaskCount, sequenceWorks } from '../src/pathSequences.ts';
 import { measureRows, writtenDuration } from '../src/staff.ts';
 
 test('the first melody retains its eight notes and accepts their guitar pitches', () => {
-  const [phrase] = pathSequences.melody;
-  assert.equal(sequenceTaskCount('melody'), 8);
-  assert.deepEqual(phrase.notes.map(({ position }) => position.fret), [0, 1, 3, 1, 0, 0, 1, 0]);
-  assert.ok(phrase.notes.every(note => matchesSequenceNote(note, note.position.pitch)));
-  assert.ok(phrase.notes.every(note => !matchesSequenceNote(note, note.position.pitch - 12)));
+  const notes = pathSequences.melody.flatMap(phrase => phrase.notes);
+  assert.equal(sequenceTaskCount('melody'), 2);
+  assert.deepEqual(notes.map(({ position }) => position.fret), [0, 1, 3, 1, 0, 0, 1, 0]);
+  assert.ok(notes.every(note => matchesSequenceNote(note, note.position.pitch)));
+  assert.ok(notes.every(note => !matchesSequenceNote(note, note.position.pitch - 12)));
 });
 
-test('the two exercises climb a full major and natural minor octave and return', () => {
-  const [major, minor] = pathSequences.scales;
+test('each selectable scale climbs a full major or natural minor octave and returns', () => {
+  const [major, minor, gMajor, eMinor] = pathSequences.scales;
   for (const [phrase, offsets] of [
     [major, [0, 2, 4, 5, 7, 9, 11, 12]],
     [minor, [0, 2, 3, 5, 7, 8, 10, 12]],
+    [gMajor, [0, 2, 4, 5, 7, 9, 11, 12]],
+    [eMinor, [0, 2, 3, 5, 7, 8, 10, 12]],
   ] as const) {
     const root = phrase.notes[0].position.pitch;
     assert.deepEqual(phrase.notes.map(note => note.position.pitch - root),
@@ -25,29 +27,29 @@ test('the two exercises climb a full major and natural minor octave and return',
   }
 });
 
-test('the excerpt phrases preserve the lesson meter and fit the playable first-position range', () => {
-  for (const [phrases, measureCount] of [
-    [pathSequences.classicalMelodies.slice(0, 2), 4],
-    [pathSequences.classicalMelodies.slice(2), 2],
-    [pathSequences.etudes, 2],
+test('full pieces are listed by difficulty and have the expected complete measures', () => {
+  for (const [step, expected] of [
+    ['classicalMelodies', [8, 12, 16]],
+    ['etudes', [8, 8, 8]],
   ] as const) {
-    for (const phrase of phrases) {
-      const totalBeats = phrase.notes.reduce((beats, note) => beats + note.beats, 0);
-      assert.equal(totalBeats, measureCount * 4);
-      for (const note of phrase.notes) {
-        assert.ok(note.position.fret <= 3);
-        assert.ok(note.beats > 0);
-        assert.equal(note.finger === 0, note.position.fret === 0);
-      }
-    }
+    const works = sequenceWorks(step);
+    assert.deepEqual(works.map(work => work.level), [1, 2, 3]);
+    const measures = works.map(work => work.phrases.flatMap(phrase => {
+      const meter = phrase.meter ?? '4/4';
+      const bars = measureRows(phrase.notes, meter).flat();
+      bars.forEach(bar => {
+        const beats = bar.reduce((total, { note }) => total + note.beats, 0);
+        assert.ok(Math.abs(beats - (meter === '6/8' ? 2 : 4)) < 1e-9);
+      });
+      return bars;
+    }).length);
+    assert.deepEqual(measures, expected);
+    assert.equal(sequenceTaskCount(step), works.reduce((total, work) => total + work.phrases.length, 0));
   }
-  assert.equal(sequenceTaskCount('scales'), 30);
-  assert.equal(sequenceTaskCount('classicalMelodies'), 39);
-  assert.equal(sequenceTaskCount('etudes'), 22);
 });
 
 test('sequence input checks a fret position on screen and the exact pitch with guitar', () => {
-  const note = pathSequences.classicalMelodies[0].notes[0];
+  const note = pathSequences.classicalMelodies.find(phrase => phrase.id === 'odeToJoy')!.notes[0];
   const samePitch = positionAt(2, 5);
   assert.equal(samePitch.pitch, note.position.pitch);
   assert.equal(matchesSequenceNote(note, note.position), true);
@@ -62,14 +64,15 @@ test('the arpeggio separates the bass thumb from the three plucking fingers', ()
   assert.deepEqual(phrase.notes.map(note => note.position.pitch), [40, 55, 59, 64, 45, 57, 60, 64]);
 });
 
-test('the melody library reuses the two classical guitar excerpts', () => {
-  assert.deepEqual(melodyLibrary.map(melody => melody.id), ['odeToJoy', 'nightMusic']);
-  assert.deepEqual(melodyLibrary.flatMap(melody => melody.sections.flatMap(section => section.phrases)),
-    pathSequences.classicalMelodies);
+test('the melody library reuses every full melody and study from the learning path', () => {
+  assert.deepEqual(melodyLibrary.melodies.map(work => work.id), ['firstMelody', 'frereJacques', 'twinkle', 'odeToJoy']);
+  assert.deepEqual(melodyLibrary.melodies.flatMap(work => work.phrases),
+    [...pathSequences.melody, ...pathSequences.classicalMelodies]);
+  assert.deepEqual(melodyLibrary.etudes.flatMap(work => work.phrases), pathSequences.etudes);
 });
 
 test('notation keeps two measures per row and uses pulse-relative durations', () => {
-  const [ode] = pathSequences.classicalMelodies;
+  const ode = pathSequences.classicalMelodies.find(phrase => phrase.id === 'odeToJoy')!;
   assert.deepEqual(measureRows(ode.notes, '4/4').map(row => row.map(bar => bar.length)), [[4, 4], [4, 3]]);
   const [scale] = pathSequences.scales;
   const scaleBars = measureRows(scale.notes, '4/4').flat();

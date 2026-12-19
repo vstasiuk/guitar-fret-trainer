@@ -25,8 +25,7 @@ import { translations } from './translations';
 import { useGuitarPractice } from './useGuitarPractice';
 import { useMetronomePlayback } from './useMetronomePlayback';
 import { PathButton } from './LearningPathButton';
-import { isSequenceStep, pathSequences } from './pathSequences';
-import { PathSequencePractice } from './PathSequencePractice';
+import type { SequenceStep } from './pathSequences';
 
 type Props = { settings: Settings; onProgress: (count: number) => void; onSolved: () => void; play: (pitch: number) => void };
 
@@ -318,15 +317,13 @@ function FingerPathPractice({ settings, onProgress, onSolved }: Props) {
 }
 
 export function LearningPathPractice({ step, playReference, stopReference, ...props }: Props & {
-  step: LearningStep; onRestartOnMistakeChange: (enabled: boolean) => void; reset: () => void; playReference?: (pitch: number) => Promise<void>;
+  step: Exclude<LearningStep, SequenceStep>; playReference?: (pitch: number) => Promise<void>;
   stopReference: () => Promise<void> | undefined;
 }) {
   if (step === 'notes') return <NoteMatchGame settings={props.settings} onProgress={props.onProgress} onSolved={props.onSolved} playReference={playReference} />;
   if (step === 'rhythm') return <PulsePractice {...props} />;
   if (step === 'chords') return <ChordPractice {...props} stopReference={stopReference} />;
   if (step === 'fingers') return <FingerPathPractice {...props} />;
-  if (isSequenceStep(step)) return <PathSequencePractice {...props} phrases={pathSequences[step]}
-    playReference={playReference} stopReference={stopReference} />;
   return <BoardPractice {...props} step={step} />;
 }
 

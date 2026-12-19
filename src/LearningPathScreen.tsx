@@ -7,6 +7,11 @@ import { LearningPathPractice } from './LearningPathPractice';
 import { PathButton } from './LearningPathButton';
 import { learningPathText } from './learningPathTranslations';
 import type { Settings } from './music';
+import { PathSequencePractice } from './PathSequencePractice';
+import { isSequenceStep, sequenceWorks } from './pathSequences';
+import type { SequenceWork } from './pathSequences';
+import { pathSequenceText } from './pathSequenceTranslations';
+import { SettingsRow, useSettingsStyles } from './settingsUI';
 import { themedStyles } from './theme';
 
 const stepIcons: Record<LearningStep, string> = {
@@ -145,18 +150,44 @@ function LearningLesson({ settings, step, play, playReference, stopReference, on
 }) {
   const [solved, setSolved] = useState(false);
   const [completed, setCompleted] = useState(0);
-  const total = learningActivitySize[step];
+  const [selected, setSelected] = useState<SequenceWork>();
   const t = learningPathText[settings.language];
+  const sequenceText = pathSequenceText[settings.language];
   const styles = useStyles();
-  return <View style={styles.lesson}>
-    <PathProgress completed={completed} total={total} label={t.lessonProgress(completed, total)} />
+  const ui = useSettingsStyles();
+  const sequence = isSequenceStep(step);
+  const works = sequence ? sequenceWorks(step) : [];
+  const work = step === 'melody' ? works[0] : selected;
+  const total = work?.phrases.length ?? learningActivitySize[step];
+
+  function choose(work?: SequenceWork) {
+    setSelected(work);
+    setCompleted(0);
+    setSolved(false);
+  }
+
+  if (sequence && !work) return <View style={styles.lesson}>
     <Text style={styles.body}>{t.steps[step][1]}</Text>
-    <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference} stopReference={stopReference}
-      onRestartOnMistakeChange={onRestartOnMistakeChange}
-      onProgress={setCompleted} onSolved={() => setSolved(true)} reset={() => {
-        setCompleted(0);
-        setSolved(false);
-      }} />
+    {works.map(item => <View key={item.id} style={ui.card}>
+      <SettingsRow icon="♪" label={sequenceText.pieces[item.id][0]}
+        value={`${sequenceText.difficulty[item.level - 1]} · ${sequenceText.phraseCount(item.phrases.length)}`}
+        onPress={() => choose(item)} />
+    </View>)}
+  </View>;
+
+  return <View style={styles.lesson}>
+    <PathProgress completed={completed} total={total}
+      label={work ? sequenceText.phrasesDone(completed, total) : t.lessonProgress(completed, total)} />
+    {work ? <>
+      {step !== 'melody' && <PathButton secondary onPress={() => choose()}>{sequenceText.choose}</PathButton>}
+      <PathSequencePractice key={work.id} phrases={work.phrases} settings={settings} play={play}
+        playReference={playReference} stopReference={stopReference} onRestartOnMistakeChange={onRestartOnMistakeChange}
+        onProgress={setCompleted} onSolved={() => setSolved(true)} reset={() => setSolved(false)} />
+    </> : !sequence && <>
+      <Text style={styles.body}>{t.steps[step][1]}</Text>
+      <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference} stopReference={stopReference}
+        onProgress={setCompleted} onSolved={() => setSolved(true)} />
+    </>}
     {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
     {solved && <PathButton disabled={saving} onPress={finish}>{t.check}</PathButton>}
   </View>;

@@ -24,7 +24,7 @@ export function finishLearningStep(progress: LearningProgress, step: LearningSte
 
 export const openStringPositions = [positionAt(1, 0), positionAt(6, 0), positionAt(1, 1)];
 export const firstStringNotes = [positionAt(1, 0), positionAt(1, 1), positionAt(1, 3)];
-export const firstMelody = pathSequences.melody[0].notes.map(note => note.position);
+export const firstMelody = pathSequences.melody.flatMap(phrase => phrase.notes.map(note => note.position));
 
 export const noteGroups = [naturalNotes.slice(0, 3), naturalNotes.slice(3, 5), naturalNotes.slice(5)];
 export type NoteMatch = { note: number; reverse: boolean; options: number[] };
@@ -50,7 +50,7 @@ export const learningActivitySize: Record<LearningStep, number> = {
   staff: firstStringNotes.length,
   fingers: fingerQuestions.length,
   chords: chordChangeGoal,
-  melody: firstMelody.length,
+  melody: sequenceTaskCount('melody'),
   scales: sequenceTaskCount('scales'),
   classicalMelodies: sequenceTaskCount('classicalMelodies'),
   etudes: sequenceTaskCount('etudes'),

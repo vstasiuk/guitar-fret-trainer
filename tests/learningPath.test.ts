@@ -56,8 +56,8 @@ test('backup import combines different completed lessons and never removes local
 
 test('every progress bar counts the tasks used by its lesson', () => {
   assert.deepEqual(learningActivitySize, {
-    notes: 18, strings: 3, rhythm: 4, frets: 3, staff: 3, fingers: 4, chords: 4, melody: 8,
-    scales: 30, classicalMelodies: 39, etudes: 22,
+    notes: 18, strings: 3, rhythm: 4, frets: 3, staff: 3, fingers: 4, chords: 4, melody: 2,
+    scales: 4, classicalMelodies: 11, etudes: 12,
   });
 });
 

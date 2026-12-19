@@ -4,7 +4,7 @@ import type { Meter } from './metronome.ts';
 
 export const sequenceSteps = ['melody', 'scales', 'classicalMelodies', 'etudes'] as const;
 export type SequenceStep = typeof sequenceSteps[number];
-export type SequenceId = 'firstMelody' | 'cMajor' | 'aMinor' | 'odeToJoy' | 'nightMusic' | 'sor60' | 'openArpeggio';
+export type SequenceId = 'firstMelody' | 'cMajor' | 'aMinor' | 'gMajor' | 'eMinor' | 'frereJacques' | 'twinkle' | 'odeToJoy' | 'alternatingStudy' | 'openArpeggio' | 'sixEightStudy';
 type FrettingFinger = 0 | 1 | 2 | 3 | 4;
 type PluckingFinger = 'p' | 'i' | 'm' | 'a';
 type TabNote = readonly [string: StringNumber, fret: number, finger: FrettingFinger, beats?: number, pluck?: PluckingFinger];
@@ -44,41 +44,96 @@ function withBeats([string, fret, finger]: TabNote, beats: number): TabNote {
   return [string, fret, finger, beats];
 }
 
-// First-position teaching arrangements. Durations are in metronome pulses.
+const lowC: TabNote = [5, 3, 3];
+const lowE: TabNote = [4, 2, 2];
+const a: TabNote = [3, 2, 2];
+const bassE: TabNote = [6, 0, 0];
+const bassA: TabNote = [5, 0, 0];
+const bassC: TabNote = [5, 3, 3];
+const bassG: TabNote = [6, 3, 3];
+
+const odeOpening = [e, e, f, g, g, f, e, d, c, c, d, e];
+const odeClosing = [...odeOpening, withBeats(d, 1.5), withBeats(c, 0.5), withBeats(c, 2)];
+const lowF: TabNote = [4, 3, 3];
+const bells = [lowG, a, lowG, lowF].map(note => withBeats(note, 0.5)).concat([lowE, lowC]);
+const starOpening = [lowC, lowC, lowG, lowG, a, a, withBeats(lowG, 2), lowF,
+  lowF, lowE, lowE, lowD, lowD, withBeats(lowC, 2)];
+const starMiddle = [lowG, lowG, lowF, lowF, lowE, lowE, withBeats(lowD, 2)];
+
+function arpeggioBar(bass: TabNote, middle: TabNote, second: TabNote, top: TabNote): TabNote[] {
+  return [bass, middle, second, top].map(([string, fret, finger], index) =>
+    [string, fret, finger, 1, (['p', 'i', 'm', 'a'] as const)[index]]);
+}
+
+function compoundBar(bass: TabNote, middle: TabNote, second: TabNote, top: TabNote): TabNote[] {
+  return [bass, middle, second, top, second, middle].map(([string, fret, finger], index) =>
+    [string, fret, finger, 1 / 3, (['p', 'i', 'm', 'a', 'm', 'i'] as const)[index]]);
+}
+
+// In the training arrangements, durations are in metronome pulses.
 export const pathSequences: Record<SequenceStep, SequencePhrase[]> = {
-  melody: makePhrases('firstMelody', 60, [[e, f, g, f, e, e, f, e]]),
+  melody: makePhrases('firstMelody', 60, [[e, f, g, f], [e, e, f, e]]),
   scales: [
     ...makePhrases('cMajor', 60, [cMajor]),
     ...makePhrases('aMinor', 60, [aMinor]),
+    ...makePhrases('gMajor', 64, [upAndDown([bassG, bassA, [5, 2, 2], bassC, lowD, lowE, [4, 4, 4], lowG])]),
+    ...makePhrases('eMinor', 64, [upAndDown([bassE, [6, 2, 2], bassG, bassA, [5, 2, 2], bassC, lowD, lowE])]),
   ],
   classicalMelodies: [
-    // Beethoven, Symphony No. 9, movement IV: opening of the main theme, in C.
-    ...makePhrases('odeToJoy', 64, [
-      [e, e, f, g, g, f, e, d, c, c, d, e, withBeats(e, 1.5), withBeats(d, 0.5), withBeats(d, 2)],
-      [e, e, f, g, g, f, e, d, c, c, d, e, withBeats(d, 1.5), withBeats(c, 0.5), withBeats(c, 2)],
+    ...makePhrases('frereJacques', 60, [
+      [lowC, lowD, lowE, lowC, lowC, lowD, lowE, lowC],
+      [lowE, lowF, withBeats(lowG, 2), lowE, lowF, withBeats(lowG, 2)],
+      [...bells, ...bells],
+      [lowC, bassG, withBeats(lowC, 2), lowC, bassG, withBeats(lowC, 2)],
     ]),
-    // Mozart, K. 525, movement I: the opening motif simplified for one guitar line.
-    ...makePhrases('nightMusic', 66, [[
-      withBeats(lowG, 1.5), withBeats(lowD, 0.5), withBeats(lowG, 1.5), withBeats(lowD, 0.5),
-      withBeats(lowG, 0.5), lowD, withBeats(lowG, 0.5), withBeats(b, 0.5), withBeats(d, 1.5),
-    ]]),
+    // Traditional French tune, in C. A–B–A, with both repetitions of B.
+    ...makePhrases('twinkle', 62, [starOpening, [...starMiddle, ...starMiddle], starOpening]),
+    // Beethoven's complete 16-bar song theme, as a single-line teaching arrangement in C.
+    ...makePhrases('odeToJoy', 66, [
+      [...odeOpening, withBeats(e, 1.5), withBeats(d, 0.5), withBeats(d, 2)],
+      odeClosing,
+      [d, d, e, c, d, withBeats(e, 0.5), withBeats(f, 0.5), e, c,
+        d, withBeats(e, 0.5), withBeats(f, 0.5), e, d, c, d, withBeats(lowG, 2)],
+      odeClosing,
+    ]),
   ],
   etudes: [
-    // Sor, Op. 60 No. 1: bars 1–4, with first-position fingering for this app.
-    ...makePhrases('sor60', 60, [
-      [withBeats(c, 2), b, lowG, withBeats(c, 2), b, lowG],
-      [c, d, e, g, f, e, d, lowG],
+    // Original study in four phrases, with a return to the opening motif and a closing tonic.
+    ...makePhrases('alternatingStudy', 60, [
+      [e, f, g, f, e, d, c, d], [e, d, c, b, c, d, e, d],
+      [e, f, g, f, e, d, c, d], [c, d, e, d, c, b, withBeats(c, 2)],
     ]),
-    // Original exercise: the thumb changes bass string while i–m–a stay on strings 3–2–1.
-    ...makePhrases('openArpeggio', 56, [[
-      [6, 0, 0, 1, 'p'], [3, 0, 0, 1, 'i'], [2, 0, 0, 1, 'm'], [1, 0, 0, 1, 'a'],
-      [5, 0, 0, 1, 'p'], [3, 2, 3, 1, 'i'], [2, 1, 1, 1, 'm'], [1, 0, 0, 1, 'a'],
-    ]]),
+    ...makePhrases('openArpeggio', 60, [
+      [...arpeggioBar(bassE, lowG, b, e), ...arpeggioBar(bassA, [3, 2, 3], c, e)],
+      [...arpeggioBar(bassC, lowG, c, e), ...arpeggioBar(bassG, lowG, b, g)],
+      [...arpeggioBar(bassA, [3, 2, 3], c, e), ...arpeggioBar(bassC, lowG, c, e)],
+      [...arpeggioBar(bassG, lowG, b, g), ...arpeggioBar(bassE, lowG, b, e)],
+    ]),
+    ...makePhrases('sixEightStudy', 54, [
+      [...compoundBar(bassE, lowG, b, e), ...compoundBar(bassA, [3, 2, 3], c, e)],
+      [...compoundBar(bassC, lowG, c, g), ...compoundBar(bassG, lowG, b, g)],
+      [...compoundBar(bassA, [3, 2, 3], c, e), ...compoundBar(lowD, [3, 2, 2], d, f)],
+      [...compoundBar(bassG, lowG, b, g), ...compoundBar(bassE, lowG, b, e)],
+    ], '6/8'),
   ],
 };
 
+export type SequenceWork = { id: SequenceId; level: 1 | 2 | 3; phrases: readonly SequencePhrase[] };
+
+const difficulty: Record<SequenceId, SequenceWork['level']> = {
+  firstMelody: 1, cMajor: 1, aMinor: 1, gMajor: 2, eMinor: 2,
+  frereJacques: 1, twinkle: 2, odeToJoy: 3, alternatingStudy: 1, openArpeggio: 2, sixEightStudy: 3,
+};
+
+export function sequenceWorks(step: SequenceStep): SequenceWork[] {
+  const phrases = pathSequences[step];
+  return [...new Set(phrases.map(phrase => phrase.id))].map(id => ({
+    id, level: difficulty[id], phrases: phrases.filter(phrase => phrase.id === id),
+  }));
+}
+
 export function sequenceTaskCount(step: SequenceStep) {
-  return pathSequences[step].reduce((total, phrase) => total + phrase.notes.length, 0);
+  return pathSequences[step].length;
 }
 
 export function isSequenceStep(step: string): step is SequenceStep {
