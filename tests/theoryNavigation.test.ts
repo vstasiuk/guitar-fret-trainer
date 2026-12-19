@@ -4,7 +4,7 @@ import { adjacentTheoryTopic, restoreTheoryTopic, theoryLessons, theoryTopics } 
 import { gradeTheoryAnswer, theoryQuestions } from '../src/theoryPractice.ts';
 import { positionAt, soundingNoteLabel } from '../src/music.ts';
 import { staffPlacement } from '../src/staff.ts';
-import { fingerNotationText, fingerQuestions, frettingFingers, pickingFingers } from '../src/fingerNotationContent.ts';
+import { fingerNotationText, fingerQuestions, frettingFingers, littleFingerMarks, pickingFingers, pickingFingerSpanish } from '../src/fingerNotationContent.ts';
 import { getCatalog } from '../src/chords.ts';
 
 test('theory restores valid topics and falls back to the first for missing or invalid values', () => {
@@ -73,8 +73,12 @@ test('notation lessons use playable examples of staff lines, ledger lines and wr
 test('finger notation teaches and quizzes all four numbers in every language', () => {
   assert.deepEqual([...fingerQuestions.map(question => question.finger)].sort(), [...frettingFingers]);
   assert.deepEqual(pickingFingers, ['p', 'i', 'm', 'a']);
+  assert.deepEqual(pickingFingerSpanish, ['pulgar', 'índice', 'medio', 'anular']);
+  assert.deepEqual(littleFingerMarks, ['c', 'e', 'x', 's / q']);
   for (const text of Object.values(fingerNotationText)) {
     assert.equal(new Set(text.names).size, frettingFingers.length);
+    assert.equal(text.pickingStrings.length, pickingFingers.length);
+    assert.equal(text.littleFingerVariants.length, littleFingerMarks.length);
     assert.ok(text.whichFinger(4).includes('4'));
     assert.ok(text.whichNumber(text.names[3]).toLowerCase().includes(text.names[3].toLowerCase()));
   }

@@ -4,7 +4,7 @@ import { ChordDiagram } from './ChordDiagram';
 import { chordTranslations } from './chordTranslations';
 import { getCatalog } from './chords';
 import { radius, space, type } from './design';
-import { fingerNotationText, fingerQuestions, frettingFingers, pickingFingers } from './fingerNotationContent';
+import { fingerNotationText, fingerQuestions, frettingFingers, littleFingerMarks, pickingFingers, pickingFingerSpanish } from './fingerNotationContent';
 import type { Language } from './music';
 import { learningPathText } from './learningPathTranslations';
 import { themedStyles } from './theme';
@@ -25,17 +25,30 @@ export function FingerNotationGuide({ language }: { language: Language }) {
       <ChordDiagram shape={example} fretLabel={chordTranslations[language].fret} />
     </View>}
     <Text accessibilityRole="header" style={styles.heading}>{t.picking}</Text>
-    <View style={styles.legend}>{pickingFingers.map((letter, index) =>
-      <FingerLabel key={letter} symbol={letter} name={pickingNames[index]} />
+    <View style={styles.details}>{pickingFingers.map((letter, index) =>
+      <FingerLabel key={letter} symbol={letter.toUpperCase()} name={pickingNames[index]}
+        spanish={pickingFingerSpanish[index]} detail={t.pickingStrings[index]} />
     )}</View>
+    <Text style={styles.detail}>{t.pickingTip}</Text>
+    <Text accessibilityRole="header" style={styles.heading}>{t.littleFinger}</Text>
+    <Text style={styles.text}>{t.littleFingerIntro}</Text>
+    <View style={styles.details}>{littleFingerMarks.map((mark, index) =>
+      <FingerLabel key={mark} symbol={mark} detail={t.littleFingerVariants[index]} />
+    )}</View>
+    <Text style={styles.detail}>{t.littleFingerTip}</Text>
   </View>;
 }
 
-function FingerLabel({ symbol, name }: { symbol: string | number; name: string }) {
+function FingerLabel({ symbol, name, spanish, detail }: {
+  symbol: string | number; name?: string; spanish?: string; detail?: string;
+}) {
   const styles = useStyles();
-  return <View style={styles.entry}>
+  return <View style={[styles.entry, detail && styles.detailEntry]}>
     <Text style={styles.symbol}>{symbol}</Text>
-    <Text style={styles.text}>{name}</Text>
+    <View style={styles.label}>
+      {name && <Text style={styles.text}>{name}{spanish && <> · <Text style={styles.spanish}>{spanish}</Text></>}</Text>}
+      {detail && <Text style={name ? styles.detail : styles.text}>{detail}</Text>}
+    </View>
   </View>;
 }
 
@@ -83,8 +96,13 @@ const useStyles = themedStyles(p => StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   entry: { flexGrow: 1, flexBasis: '46%', flexDirection: 'row', alignItems: 'center', gap: space.sm,
     padding: space.sm, borderRadius: radius.md, backgroundColor: p.tint },
+  details: { gap: space.sm },
+  detailEntry: { flexGrow: 0, flexBasis: 'auto' },
+  label: { flex: 1, gap: space.xs },
+  detail: { ...type.caption, color: p.secondary },
+  spanish: { fontStyle: 'italic' },
   symbol: { minWidth: 34, minHeight: 34, lineHeight: 34, borderRadius: radius.pill,
-    backgroundColor: p.accent, color: p.onAccent, textAlign: 'center', fontSize: 18, fontWeight: '700' },
+    paddingHorizontal: space.xs, backgroundColor: p.accent, color: p.onAccent, textAlign: 'center', fontSize: 18, fontWeight: '700' },
   example: { alignItems: 'center', padding: space.sm, backgroundColor: p.surface, borderRadius: radius.lg,
     borderWidth: 1, borderColor: p.border },
   option: { flexGrow: 1, flexBasis: '46%', minHeight: 48, justifyContent: 'center', alignItems: 'center',
