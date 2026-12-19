@@ -49,13 +49,10 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, li
     { page: 'map', icon: '▦', label: t.map, disabled: !ready },
   ];
   return <>
-    <View style={styles.headerText}>
-      <Text onPress={tapTitle} style={styles.brand}>Guitar Note Quest</Text>
-      <Text accessibilityRole="header" style={styles.title}>{learning.title}</Text>
-    </View>
+    <Text onPress={tapTitle} accessibilityRole="header" style={styles.title}>Guitar Note Quest</Text>
     <Pressable accessibilityRole="button" onPress={() => open('learning-path')}
       style={({ pressed }) => [styles.pathCard, pressed && styles.dim]}>
-      <Text style={styles.pathTitle}>{learning.chapter}</Text>
+      <Text style={styles.pathTitle}>{learning.title}</Text>
       <Text style={styles.pathText}>{nextStep && path?.started ? learning.steps[nextStep][0] : path?.started ? learning.finished : learning.goal}</Text>
       {!!path?.started && <Text style={styles.pathText}>{learning.progress(path.completed.length, learningSteps.length)}</Text>}
       <Text style={styles.pathAction}>{path?.started ? nextStep ? learning.resume : learning.review : learning.begin} ›</Text>
@@ -122,8 +119,6 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
 }
 
 const useStyles = themedStyles(palette => StyleSheet.create({
-  headerText: { gap: 3 },
-  brand: { ...type.caption, color: palette.secondary, fontWeight: '600' },
   title: { ...type.title, color: palette.ink },
   pathCard: { backgroundColor: palette.brand, borderRadius: radius.xl, padding: space.lg, gap: space.sm },
   pathTitle: { ...type.heading, color: palette.onBrand },
