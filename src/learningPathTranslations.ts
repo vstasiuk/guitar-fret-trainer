@@ -12,7 +12,6 @@ type PathText = {
   listen: string; previewError: string;
   pulse: string; pulseReset: string; beat: string; chordSwitch: string; rhythmCheck: string;
   melodyCue: string; staffHint: string; theoryGuide: string; practiceGuides: [string, string, string]; chordGoal: string;
-  syllables: string[];
   steps: Record<LearningStep, [title: string, lesson: string]>;
 };
 
@@ -29,7 +28,6 @@ export const learningPathText: Record<Language, PathText> = {
     melodyCue: 'Грай зліва направо, по одній ноті на удар.', staffHint: 'Показати назву ноти', theoryGuide: 'Уроки про ноти, гриф і нотний стан.',
     practiceGuides: ['Назви ноту, позначену на грифі.', 'Знайди задану ноту на вказаній струні.', 'Знайди всі позиції заданої ноти в обраному діапазоні.'],
     chordGoal: 'Спробуй чотири переходи поспіль без зупинки. Після кожного переходу перевір на слух, чи чисто звучать струни.',
-    syllables: ['до', 'ре', 'мі', 'фа', 'соль', 'ля', 'сі'],
     steps: {
       notes: ['Познайомся з нотами', 'У нот є звичні назви й літери. Торкнися кожної пари, щоб почути звук. Потім потренуйся впізнавати назву за літерою та літеру за назвою.'],
       strings: ['Струни й лади', 'Струна 1 найтонша, а 6 найтовстіша. Лад 0 означає відкриту струну. Знайди обидві відкриті струни й натисни перший лад найтоншої.'],
@@ -52,7 +50,6 @@ export const learningPathText: Record<Language, PathText> = {
     chordSwitch: 'Choose the next chord', rhythmCheck: 'Start the pulse', melodyCue: 'Play left to right, one note per beat.', staffHint: 'Show the note name', theoryGuide: 'Lessons on notes, the fretboard and reading music.',
     practiceGuides: ['Name the note shown on the fretboard.', 'Find the given note on the indicated string.', 'Find all positions of the given note in the selected range.'],
     chordGoal: 'Try four changes without stopping. Listen for a clear sound from each string after you switch.',
-    syllables: ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti'],
     steps: {
       notes: ['Meet the notes', 'Notes have letter names and solfège syllables. Tap each pair to hear its sound, then practise matching letters and syllables both ways.'],
       strings: ['Strings and frets', 'String 1 is the thinnest and string 6 is the thickest. Fret 0 is an open string. Find both open strings, then tap the first fret on the thinnest string.'],
@@ -75,7 +72,6 @@ export const learningPathText: Record<Language, PathText> = {
     chordSwitch: 'Wähle den nächsten Akkord', rhythmCheck: 'Puls starten', melodyCue: 'Spiele von links nach rechts, eine Note pro Schlag.', staffHint: 'Notennamen anzeigen', theoryGuide: 'Lektionen über Noten, Griffbrett und Notenlesen.',
     practiceGuides: ['Benenne die Note auf dem Griffbrett.', 'Finde die Note auf der angegebenen Saite.', 'Finde alle Positionen der Note im gewählten Bundbereich.'],
     chordGoal: 'Wechsle viermal ohne Pause. Prüfe nach jedem Wechsel, ob die Saiten sauber klingen.',
-    syllables: ['do', 're', 'mi', 'fa', 'sol', 'la', 'si'],
     steps: {
       notes: ['Lerne die Noten kennen', 'Noten haben Buchstaben und Solmisationssilben. Tippe auf die Paare, um sie zu hören. Ordne dann Buchstaben und Silben in beide Richtungen zu.'],
       strings: ['Saiten und Bünde', 'Saite 1 ist am dünnsten, Saite 6 am dicksten. Bund 0 bedeutet Leersaite. Finde beide Leersaiten und dann Bund 1 auf der dünnsten Saite.'],
@@ -98,7 +94,6 @@ export const learningPathText: Record<Language, PathText> = {
     chordSwitch: 'Choisis l’accord suivant', rhythmCheck: 'Lancer la pulsation', melodyCue: 'Joue de gauche à droite, une note par temps.', staffHint: 'Afficher le nom de la note', theoryGuide: 'Des leçons sur les notes, le manche et la lecture musicale.',
     practiceGuides: ['Nomme la note affichée sur le manche.', 'Trouve la note sur la corde indiquée.', 'Trouve toutes les positions de cette note dans la zone choisie.'],
     chordGoal: 'Essaie quatre changements sans t’arrêter. Vérifie à l’oreille que les cordes sonnent clairement.',
-    syllables: ['do', 'ré', 'mi', 'fa', 'sol', 'la', 'si'],
     steps: {
       notes: ['Découvre les notes', 'Les notes ont un nom et une lettre. Touche chaque paire pour écouter, puis associe les lettres et les noms dans les deux sens.'],
       strings: ['Cordes et cases', 'La corde 1 est la plus fine et la 6 la plus grosse. La case 0 correspond à la corde à vide. Trouve les deux cordes à vide, puis la première case de la corde la plus fine.'],
@@ -121,7 +116,6 @@ export const learningPathText: Record<Language, PathText> = {
     chordSwitch: 'Elige el siguiente acorde', rhythmCheck: 'Iniciar pulso', melodyCue: 'Toca de izquierda a derecha, una nota por pulso.', staffHint: 'Mostrar el nombre de la nota', theoryGuide: 'Lecciones sobre notas, diapasón y lectura musical.',
     practiceGuides: ['Nombra la nota señalada en el diapasón.', 'Encuentra la nota en la cuerda indicada.', 'Encuentra todas las posiciones de la nota en el rango elegido.'],
     chordGoal: 'Intenta cuatro cambios sin parar. Tras cada cambio, escucha si las cuerdas suenan limpias.',
-    syllables: ['do', 're', 'mi', 'fa', 'sol', 'la', 'si'],
     steps: {
       notes: ['Conoce las notas', 'Las notas tienen nombre y letra. Toca cada pareja para escucharla y después relaciona nombres y letras en ambos sentidos.'],
       strings: ['Cuerdas y trastes', 'La cuerda 1 es la más fina y la 6 la más gruesa. El traste 0 significa cuerda al aire. Encuentra ambas cuerdas al aire y luego el traste 1 en la más fina.'],

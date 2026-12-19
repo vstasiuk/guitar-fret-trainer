@@ -24,13 +24,14 @@ type Props = {
   reference?: Position;
   tapped?: Position;
   solution?: Position;
+  showSolutionLabel?: boolean;
   found?: readonly Position[];
   knowledge?: ReadonlyMap<string, PositionKnowledge>;
   focusFret?: number;
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, wide, hideInactiveStrings, example, target, reference, tapped, solution, found, knowledge, focusFret, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, hideInactiveStrings, example, target, reference, tapped, solution, showSolutionLabel = true, found, knowledge, focusFret, onSelect }: Props) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
@@ -84,7 +85,7 @@ export function Fretboard({ settings, map, wide, hideInactiveStrings, example, t
                 ))
               );
               const exampleNote = example?.some((item) => samePosition(item, position));
-              const showNote = exampleNote || correct || referenceNote || (map && noteAllowed);
+              const showNote = exampleNote || (correct && showSolutionLabel) || referenceNote || (map && noteAllowed);
               const label = noteLabel(position.note, notation);
               const color = showNote && settings.noteColors ? noteColor(position.note) : undefined;
               const wrong = selected && !example && !map && !correct;
@@ -97,7 +98,7 @@ export function Fretboard({ settings, map, wide, hideInactiveStrings, example, t
                       <Text style={[styles.note, knowledgeStatus === 'known' && styles.correctNote,
                         knowledgeStatus === 'review' && styles.knowledgeReviewNote]}>{knowledgeSymbols[knowledgeStatus]}</Text>
                     </View>
-                  ) : (highlighted || selected || showNote) && (
+                  ) : (highlighted || selected || correct || showNote) && (
                     <View style={[
                       styles.dot,
                       (highlighted || referenceNote) && styles.target,
@@ -108,7 +109,7 @@ export function Fretboard({ settings, map, wide, hideInactiveStrings, example, t
                     ]}>
                       <Text style={[styles.note, (highlighted || referenceNote) && !settings.noteColors && styles.targetNote,
                         wrong && styles.wrongNote, correct && styles.correctNote, color && styles.coloredNote]}>
-                        {showNote ? label : highlighted ? '?' : '×'}
+                        {showNote ? label : correct ? '✓' : highlighted ? '?' : '×'}
                       </Text>
                     </View>
                   )}

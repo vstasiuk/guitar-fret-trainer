@@ -13,7 +13,7 @@ import {
 } from './learningPath';
 import type { LearningStep, NoteMatch } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
-import { naturalNotes, noteLabel, samePosition, showNoteNames } from './music';
+import { naturalNotes, noteLabel, noteSyllables, samePosition, showNoteNames } from './music';
 import type { Position, Settings } from './music';
 import { staffPlacement } from './staff';
 import { StaffNote } from './StaffNote';
@@ -60,7 +60,7 @@ function NoteMatchGame({ settings, onProgress, onSolved, playReference }: Omit<P
   ) : undefined;
   const question = queue[0];
   const letter = (note: number) => noteLabel(note, 'sharp');
-  const syllable = (note: number) => t.syllables[naturalNotes.indexOf(note)];
+  const syllable = (note: number) => noteSyllables[language][naturalNotes.indexOf(note)];
   const pair = (note: number) => `${letter(note)} (${syllable(note)})`;
   if (finished) return null;
 

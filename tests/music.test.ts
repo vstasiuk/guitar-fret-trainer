@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  availablePositions, chromaticNotes, defaults, makeQuestions, matchesFindPosition, naturalNotes, noteColor,
+  availablePositions, chromaticNotes, defaults, exerciseAnswerDisplay, formattedNote, getFindPromptDisplay, getNameAnswerFormat,
+  isFindStaffVisible, makeQuestions, matchesFindPosition, naturalNotes, noteColor,
   noteLabel, positionAt, preferredLanguage, readSettings, sameStringAndNote, selectNotePosition, soundingNoteLabel,
 } from '../src/music.ts';
 import { staffPlacement } from '../src/staff.ts';
@@ -187,8 +188,7 @@ test('guitar prompts label the sounding octave while notation uses guitar treble
   assert.equal(soundingNoteLabel(positionAt(6, 2).pitch, 'both'), 'F♯2 / G♭2');
 });
 
-test('find-note prompt formats preserve older settings and keep staff-only visible for both inputs', async () => {
-  const { exerciseAnswerDisplay, findPromptNote, getFindPromptDisplay, isFindStaffVisible } = await import('../src/music.ts');
+test('find-note prompt formats preserve older settings and keep staff-only visible for both inputs', () => {
   const ukrainian = { ...defaults, language: 'uk' as const };
   assert.equal(getFindPromptDisplay(ukrainian), 'both');
   assert.equal(getFindPromptDisplay(defaults), 'letter');
@@ -206,8 +206,32 @@ test('find-note prompt formats preserve older settings and keep staff-only visib
   assert.equal(isFindStaffVisible(staff, false), true);
   assert.equal(isFindStaffVisible(staff, true), true);
 
-  assert.equal(findPromptNote('A♯ / B♭', 'uk', 'both', []), 'A♯ (ля-дієз) / B♭ (сі-бемоль)');
-  assert.equal(findPromptNote('A♯', 'uk', 'letter', []), 'A♯');
-  assert.equal(findPromptNote('E4', 'uk', 'staff', []), undefined);
-  assert.equal(findPromptNote('E', 'en', 'both', ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti']), 'E (mi)');
+  assert.equal(formattedNote('A♯ / B♭', 'uk', 'both'), 'A♯ (ля-дієз) / B♭ (сі-бемоль)');
+  assert.equal(formattedNote('A♯', 'uk', 'letter'), 'A♯');
+  assert.equal(formattedNote('E4', 'uk', 'staff'), undefined);
+});
+
+test('name-note answer formats and staff hints persist independently of find-note settings', () => {
+  assert.equal(getNameAnswerFormat(readSettings('{"language":"uk"}')), 'both');
+  assert.equal(getNameAnswerFormat(defaults), 'letter');
+  assert.equal(getNameAnswerFormat(readSettings('{"noteDisplay":"staff"}')), 'staff');
+  assert.equal(getNameAnswerFormat(readSettings('{"nameAnswerFormat":"invalid"}')), 'letter');
+
+  const hints = readSettings('{"nameAnswerFormat":"both","nameStaff":true,"touchFindStaff":false}');
+  assert.equal(getNameAnswerFormat(hints), 'both');
+  assert.equal(hints.nameStaff, true);
+  assert.equal(exerciseAnswerDisplay(hints, 'name'), 'letters');
+  assert.equal(isFindStaffVisible(hints, false), false);
+
+  const staff = readSettings('{"nameAnswerFormat":"staff","nameStaff":false,"findPromptDisplay":"letter"}');
+  assert.equal(exerciseAnswerDisplay(staff, 'name'), 'staff');
+  assert.equal(exerciseAnswerDisplay(staff, 'find'), 'letters');
+  assert.equal(staff.nameStaff, false);
+});
+
+test('combined note labels use the app’s syllables for each language', () => {
+  const languages = ['uk', 'en', 'de', 'fr', 'es'] as const;
+  assert.deepEqual(languages.map(language => formattedNote('D / B', language, 'both')), [
+    'D (ре) / B (сі)', 'D (re) / B (ti)', 'D (re) / B (si)', 'D (ré) / B (si)', 'D (re) / B (si)',
+  ]);
 });

@@ -25,9 +25,21 @@ const naturalNoteColors: Partial<Record<number, string>> = {
 
 export type Notation = 'sharp' | 'flat' | 'both';
 export type NoteDisplay = 'letters' | 'staff';
-export const findPromptDisplays = ['both', 'letter', 'staff'] as const;
-export type FindPromptDisplay = typeof findPromptDisplays[number];
+export const noteFormats = ['both', 'letter', 'staff'] as const;
+export type NoteFormat = typeof noteFormats[number];
+
+function isNoteFormat(value: unknown): value is NoteFormat {
+  return value === 'both' || value === 'letter' || value === 'staff';
+}
 export type Language = 'uk' | 'en' | 'de' | 'fr' | 'es';
+
+export const noteSyllables = {
+  uk: ['до', 'ре', 'мі', 'фа', 'соль', 'ля', 'сі'],
+  en: ['do', 're', 'mi', 'fa', 'sol', 'la', 'ti'],
+  de: ['do', 're', 'mi', 'fa', 'sol', 'la', 'si'],
+  fr: ['do', 'ré', 'mi', 'fa', 'sol', 'la', 'si'],
+  es: ['do', 're', 'mi', 'fa', 'sol', 'la', 'si'],
+} as const satisfies Record<Language, readonly string[]>;
 
 function isLanguage(code: unknown): code is Language {
   return code === 'uk' || code === 'en' || code === 'de' || code === 'fr' || code === 'es';
@@ -42,7 +54,9 @@ export type Settings = {
   mode: CourseMode;
   notation: Notation;
   noteDisplay: NoteDisplay;
-  findPromptDisplay?: FindPromptDisplay;
+  findPromptDisplay?: NoteFormat;
+  nameAnswerFormat?: NoteFormat;
+  nameStaff?: boolean;
   guitarStaff: boolean;
   guitarAutoAdvance: boolean;
   touchFindStaff?: boolean;
@@ -71,12 +85,21 @@ export const defaults: Settings = {
   last: 5,
 };
 
-export function getFindPromptDisplay(settings: Settings): FindPromptDisplay {
-  return settings.findPromptDisplay ?? (settings.noteDisplay === 'staff' ? 'staff' : settings.language === 'uk' ? 'both' : 'letter');
+function defaultNoteFormat(settings: Settings): NoteFormat {
+  return settings.noteDisplay === 'staff' ? 'staff' : settings.language === 'uk' ? 'both' : 'letter';
+}
+
+export function getFindPromptDisplay(settings: Settings): NoteFormat {
+  return settings.findPromptDisplay ?? defaultNoteFormat(settings);
+}
+
+export function getNameAnswerFormat(settings: Settings): NoteFormat {
+  return settings.nameAnswerFormat ?? defaultNoteFormat(settings);
 }
 
 export function exerciseAnswerDisplay(settings: Settings, exercise: Exercise): NoteDisplay {
-  return exercise === 'name' ? settings.noteDisplay : getFindPromptDisplay(settings) === 'staff' ? 'staff' : 'letters';
+  const format = exercise === 'name' ? getNameAnswerFormat(settings) : getFindPromptDisplay(settings);
+  return format === 'staff' ? 'staff' : 'letters';
 }
 
 export function isFindStaffVisible(settings: Settings, guitar: boolean) {
@@ -84,14 +107,19 @@ export function isFindStaffVisible(settings: Settings, guitar: boolean) {
   return guitar ? settings.guitarStaff : settings.touchFindStaff ?? (settings.noteDisplay === 'staff');
 }
 
-export function findPromptNote(name: string, language: Language, display: FindPromptDisplay, syllables: readonly string[]) {
+export function localizedNoteName(note: string, language: Language) {
+  if (language === 'uk') return ukrainianNoteName(note);
+  const syllable = noteSyllables[language]['CDEFGAB'.indexOf(note[0])];
+  const accidental = note.includes('♯') ? '♯' : note.includes('♭') ? '♭' : '';
+  return syllable ? syllable + accidental : undefined;
+}
+
+export function formattedNote(name: string, language: Language, display: NoteFormat) {
   if (display === 'staff') return undefined;
   if (display === 'letter') return name;
-  if (language === 'uk') return showNoteNames(name, language);
   return name.split(' / ').map(part => {
-    const syllable = syllables['CDEFGAB'.indexOf(part[0])];
-    const accidental = part.includes('♯') ? '♯' : part.includes('♭') ? '♭' : '';
-    return syllable ? `${part} (${syllable}${accidental})` : part;
+    const syllable = localizedNoteName(part, language);
+    return syllable ? `${part} (${syllable})` : part;
   }).join(' / ');
 }
 
@@ -109,12 +137,8 @@ export function soundingNoteLabel(pitch: number, notation: Notation) {
   return noteLabel(pitch % 12, notation).split(' / ').map(name => name + octave).join(' / ');
 }
 
-const ukrainianNoteNames: Partial<Record<string, string>> = {
-  C: 'до', D: 'ре', E: 'мі', F: 'фа', G: 'соль', A: 'ля', B: 'сі',
-};
-
 export function ukrainianNoteName(name: string) {
-  const ukrainian = ukrainianNoteNames[name[0]];
+  const ukrainian = noteSyllables.uk['CDEFGAB'.indexOf(name[0])];
   const accidental = name.includes('♯') ? '-дієз' : name.includes('♭') ? '-бемоль' : '';
   return ukrainian ? ukrainian + accidental : undefined;
 }
@@ -232,8 +256,9 @@ export function readSettings(raw: string | null, fallbackLanguage = defaults.lan
     mode: value.mode === 'advanced' ? 'advanced' : 'basic',
     notation: value.notation === 'flat' || value.notation === 'both' ? value.notation : 'sharp',
     noteDisplay: value.noteDisplay === 'staff' ? 'staff' : defaults.noteDisplay,
-    ...(value.findPromptDisplay === 'both' || value.findPromptDisplay === 'letter' || value.findPromptDisplay === 'staff'
-      ? { findPromptDisplay: value.findPromptDisplay } : {}),
+    ...(isNoteFormat(value.findPromptDisplay) ? { findPromptDisplay: value.findPromptDisplay } : {}),
+    ...(isNoteFormat(value.nameAnswerFormat) ? { nameAnswerFormat: value.nameAnswerFormat } : {}),
+    ...(typeof value.nameStaff === 'boolean' ? { nameStaff: value.nameStaff } : {}),
     guitarStaff: typeof value.guitarStaff === 'boolean' ? value.guitarStaff : defaults.guitarStaff,
     guitarAutoAdvance: typeof value.guitarAutoAdvance === 'boolean' ? value.guitarAutoAdvance : defaults.guitarAutoAdvance,
     ...(typeof value.touchFindStaff === 'boolean' ? { touchFindStaff: value.touchFindStaff } : {}),
