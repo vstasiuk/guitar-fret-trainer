@@ -1224,7 +1224,10 @@ function Trainer() {
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={page !== 'metronome' || !metronomeDialActive} ref={pageScroll} key={page} contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
           <View style={[styles.content, page === 'home' && styles.homeContent, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
-            {page === 'map' || page === 'theory' ? <View style={styles.quizHeader}>
+            {page === 'metronome' ? <View style={styles.metronomeHeader}>
+              {homeButton}
+              <Text accessibilityRole="header" numberOfLines={1} style={styles.metronomeTitle}>{title}</Text>
+            </View> : page === 'map' || page === 'theory' ? <View style={styles.quizHeader}>
               {compactHomeButton}
               <Text accessibilityRole="header" style={[styles.widePrompt, !wide && styles.mapTitle]}>{title}</Text>
               {orientationButton}
@@ -1384,6 +1387,8 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   settingsContent: { gap: space.sm },
   content: { width: '100%', maxWidth: 690, alignSelf: 'center', gap: space.md },
   title: { color: palette.ink, ...type.title },
+  metronomeHeader: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  metronomeTitle: { flex: 1, minWidth: 0, color: palette.ink, ...type.heading },
   back: { alignSelf: 'flex-start', paddingVertical: 8 },
   backText: { color: palette.accent, fontSize: 16, fontWeight: '700' },
   summary: { backgroundColor: palette.brand, borderRadius: 20, padding: 22, gap: 8, marginBottom: 8 },
