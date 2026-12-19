@@ -55,6 +55,12 @@
           "enableRemoteNotifications": false
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ccc38cbd-4caf-4239-b9b6-cb97071932bd"
+      }
+    },
+    "owner": "vstasiuk"
   }
 }
