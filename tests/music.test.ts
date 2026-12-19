@@ -191,7 +191,7 @@ test('guitar prompts label the sounding octave while notation uses guitar treble
 test('find-note prompt formats preserve older settings and keep staff-only visible for both inputs', () => {
   const ukrainian = { ...defaults, language: 'uk' as const };
   assert.equal(getFindPromptDisplay(ukrainian), 'both');
-  assert.equal(getFindPromptDisplay(defaults), 'letter');
+  assert.equal(getFindPromptDisplay(defaults), 'both');
   assert.equal(getFindPromptDisplay(readSettings('{"noteDisplay":"staff"}')), 'staff');
 
   const letters = { ...ukrainian, noteDisplay: 'staff' as const, findPromptDisplay: 'letter' as const,
@@ -213,9 +213,9 @@ test('find-note prompt formats preserve older settings and keep staff-only visib
 
 test('name-note answer formats and staff hints persist independently of find-note settings', () => {
   assert.equal(getNameAnswerFormat(readSettings('{"language":"uk"}')), 'both');
-  assert.equal(getNameAnswerFormat(defaults), 'letter');
+  assert.equal(getNameAnswerFormat(defaults), 'both');
   assert.equal(getNameAnswerFormat(readSettings('{"noteDisplay":"staff"}')), 'staff');
-  assert.equal(getNameAnswerFormat(readSettings('{"nameAnswerFormat":"invalid"}')), 'letter');
+  assert.equal(getNameAnswerFormat(readSettings('{"nameAnswerFormat":"invalid"}')), 'both');
 
   const hints = readSettings('{"nameAnswerFormat":"both","nameStaff":true,"touchFindStaff":false}');
   assert.equal(getNameAnswerFormat(hints), 'both');

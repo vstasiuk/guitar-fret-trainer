@@ -86,7 +86,7 @@ export const defaults: Settings = {
 };
 
 function defaultNoteFormat(settings: Settings): NoteFormat {
-  return settings.noteDisplay === 'staff' ? 'staff' : settings.language === 'uk' ? 'both' : 'letter';
+  return settings.noteDisplay === 'staff' ? 'staff' : 'both';
 }
 
 export function getFindPromptDisplay(settings: Settings): NoteFormat {
