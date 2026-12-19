@@ -140,9 +140,9 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
     onResponderTerminate={() => finish(false)}
   >
     <Animated.View pointerEvents="none" style={[styles.outerRing, { transform: [{ rotate: ringTransform }] }]}>
-      {ticks.map(({ degrees, major }, index) => (
+      {ticks.map(({ degrees, major }) => (
         <View key={degrees} style={[styles.notch, dialPosition(degrees, 47.25),
-          { transform: [{ rotate: `${degrees}deg` }] }, major && styles.majorNotch, index === 0 && styles.gripMark]} />
+          { transform: [{ rotate: `${degrees}deg` }] }, major && styles.majorNotch]} />
       ))}
     </Animated.View>
     <View pointerEvents="none" style={styles.face}>
@@ -188,7 +188,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   tick: { position: 'absolute', width: 2, height: 6, marginLeft: -1, marginTop: -3, borderRadius: 1, backgroundColor: palette.secondary },
   majorTick: { height: 10, marginTop: -5 },
   filledTick: { backgroundColor: palette.warning, width: 4, marginLeft: -2, borderRadius: 2 },
-  gripMark: { backgroundColor: palette.gold, width: 4, marginLeft: -2, borderRadius: 2 },
   marker: { position: 'absolute', width: 10, height: 10, marginLeft: -5, marginTop: -5, borderRadius: 5, backgroundColor: palette.accent },
   adjustableRing: { position: 'absolute', top: 0, left: 0, right: 0, height: faceInset + diameter * 0.22 },
 }));
