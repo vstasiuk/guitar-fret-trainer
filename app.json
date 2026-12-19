@@ -39,6 +39,7 @@
     },
     "icon": "./assets/app-icon.png",
     "plugins": [
+      "./plugins/with-async-storage-ios-resource-target.cjs",
       [
         "expo-splash-screen",
         {
