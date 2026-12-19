@@ -1,9 +1,10 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { themedStyles, useTheme } from './theme';
-import { staffPlacement } from './staff';
+import { measureRows, staffPlacement, writtenDuration } from './staff';
+import type { Meter } from './metronome';
 import { showNoteNames } from './music';
-import type { Language } from './music';
+import type { Language, Position } from './music';
 
 const staffLines = [0, 2, 4, 6, 8];
 const halfStep = 4;
@@ -11,7 +12,7 @@ const trebleClef = require('../assets/treble-clef.png');
 const staffWidth = 84;
 const noteCenter = 58;
 const compactScale = 0.72;
-const scaleStaffGap = 7;
+const measureStaffGap = 7;
 
 type Props = {
   placement: ReturnType<typeof staffPlacement>;
@@ -57,37 +58,62 @@ export function StaffNote({ placement, label, color, compact, range }: Props) {
   );
 }
 
-export function StaffScale({ pitches, activeIndex, language }: {
-  pitches: readonly number[]; activeIndex: number; language: Language;
+export function StaffMeasures({ notes, meter, activeIndex, language }: {
+  notes: readonly { position: Position; beats: number }[]; meter: Meter; activeIndex?: number; language: Language;
 }) {
   const styles = useStyles();
   const { mode, palette } = useTheme();
-  const placements = pitches.map(pitch => staffPlacement(pitch, 'sharp'));
+  const placements = notes.map(note => ({
+    ...staffPlacement(note.position.pitch, 'sharp'),
+    beats: note.beats,
+  }));
   const lowest = Math.min(0, ...placements.map(note => note.step));
   const highest = Math.max(8, ...placements.map(note => note.step));
-  const top = Math.max(14, (highest - 8) * scaleStaffGap / 2 + 8);
-  const height = top + 4 * scaleStaffGap + Math.max(24, -lowest * scaleStaffGap / 2 + 10);
-  const stepTop = (step: number) => top + (8 - step) * scaleStaffGap / 2;
+  const top = Math.max(20, (highest - 8) * measureStaffGap / 2 + 20);
+  const height = top + 4 * measureStaffGap + Math.max(30, -lowest * measureStaffGap / 2 + 12);
+  const stepTop = (step: number) => top + (8 - step) * measureStaffGap / 2;
   const noteInk = mode === 'dark' ? '#FFFFFF' : palette.ink;
+  const [meterTop, meterBottom] = meter.split('/');
 
-  return <View style={[styles.scaleSheet, { height }]} accessibilityRole="image" accessible
-    accessibilityLabel={placements.map(note => showNoteNames(note.label, language)).join(', ')}>
-    {staffLines.map(step => <View key={step} style={[styles.scaleLine, { top: stepTop(step) }]} />)}
-    <Image accessible={false} source={trebleClef} style={[styles.scaleClef, { top: top - 8 }]} />
-    <Text accessible={false} importantForAccessibility="no" allowFontScaling={false}
-      style={[styles.scaleOctave, { top: top + 40 }]}>8</Text>
-    <View style={styles.scaleColumns} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {placements.map((note, index) => {
-        const y = stepTop(note.step);
-        return <View key={index} style={styles.scaleColumn}>
-          {index === activeIndex && <View style={[styles.scaleActive, { top: y - 10 }]} />}
-          {note.ledgerLines.map(step => <View key={step} style={[styles.scaleLedger, { top: stepTop(step) }]} />)}
-          <View style={[styles.scaleHead, { top: y - 3, backgroundColor: noteInk }]} />
-          <View style={[styles.scaleStem, note.step >= 4 && styles.scaleStemDown,
-            { top: y - (note.step >= 4 ? 0 : 16), backgroundColor: noteInk }]} />
-        </View>;
-      })}
-    </View>
+  return <View style={styles.systems}>
+    {measureRows(placements, meter).map((row, rowIndex) => (
+      <View key={rowIndex} style={[styles.measureSheet, { height }]} accessibilityRole="image" accessible
+        accessibilityLabel={row.map(measure => measure.map(({ note }) => showNoteNames(note.label, language)).join(', ')).join(' | ')}>
+        {staffLines.map(step => <View key={step} style={[styles.measureLine, { top: stepTop(step) }]} />)}
+        <Image accessible={false} source={trebleClef} style={[styles.measureClef, { top: top - 8 }]} />
+        <Text accessible={false} importantForAccessibility="no" allowFontScaling={false}
+          style={[styles.measureOctave, { top: top + 39 }]}>8</Text>
+        {rowIndex === 0 && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={[styles.meterMark, { top }]}>
+          <Text allowFontScaling={false} style={styles.meterNumber}>{meterTop}</Text>
+          <Text allowFontScaling={false} style={styles.meterNumber}>{meterBottom}</Text>
+        </View>}
+        <View style={[styles.measureColumns, { left: rowIndex === 0 ? 49 : 34 }]}
+          accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {row.map(measure => (
+            <View key={measure[0].index} style={styles.measure}>
+              {measure.map(({ note, index }) => {
+                const y = stepTop(note.step);
+                const down = note.step >= 4;
+                const duration = writtenDuration(note.beats, meter);
+                return <View key={index} style={styles.measureColumn}>
+                  {index === activeIndex && <View style={[styles.measureActive, { top: y - 10 }]} />}
+                  {note.ledgerLines.map(step => <View key={step} style={[styles.measureLedger, { top: stepTop(step) }]} />)}
+                  {note.accidental && <Text allowFontScaling={false} style={[styles.measureAccidental, { top: y - 8, color: noteInk }]}>{note.accidental}</Text>}
+                  <View style={[styles.measureHead, { top: y - 3, borderColor: noteInk, backgroundColor: duration.hollow ? palette.surface : noteInk }]} />
+                  {duration.stem && <View style={[styles.measureStem, down && styles.measureStemDown,
+                    { top: y - (down ? 0 : 16), backgroundColor: noteInk }]} />}
+                  {duration.flagged && <View style={[styles.measureFlag, down && styles.measureFlagDown,
+                    { top: y + (down ? 8 : -16), borderColor: noteInk }]} />}
+                  {duration.dotted && <View style={[styles.measureDot, { top: y - 1, backgroundColor: noteInk }]} />}
+                </View>;
+              })}
+              <View style={[styles.barLine, { top, height: 4 * measureStaffGap }]} />
+            </View>
+          ))}
+        </View>
+      </View>
+    ))}
   </View>;
 }
 
@@ -109,15 +135,25 @@ const useStyles = themedStyles(palette => StyleSheet.create({
     position: 'absolute', left: noteCenter - 7, width: 14, height: 9,
     backgroundColor: palette.surface, borderRadius: 8, borderWidth: 2,
   },
-  scaleSheet: { backgroundColor: palette.surface, borderRadius: 6, position: 'relative' },
-  scaleLine: { position: 'absolute', height: 1, left: 5, right: 5, backgroundColor: palette.secondary },
-  scaleClef: { position: 'absolute', left: 7, width: 21, height: 46, tintColor: palette.ink },
-  scaleOctave: { position: 'absolute', left: 7, width: 21, textAlign: 'center', color: palette.ink, fontSize: 10 },
-  scaleColumns: { position: 'absolute', left: 33, right: 6, top: 0, bottom: 0, flexDirection: 'row' },
-  scaleColumn: { flex: 1, alignItems: 'center' },
-  scaleActive: { position: 'absolute', width: 17, height: 20, borderRadius: 9, backgroundColor: palette.tint, borderWidth: 1, borderColor: palette.accent },
-  scaleLedger: { position: 'absolute', width: 13, height: 1, backgroundColor: palette.secondary },
-  scaleHead: { position: 'absolute', width: 9, height: 6, borderRadius: 4, transform: [{ rotate: '-20deg' }] },
-  scaleStem: { position: 'absolute', width: 1, height: 17, transform: [{ translateX: 4 }] },
-  scaleStemDown: { transform: [{ translateX: -4 }] },
+  systems: { gap: 6 },
+  measureSheet: { backgroundColor: palette.surface, borderRadius: 6, position: 'relative' },
+  measureLine: { position: 'absolute', height: 1, left: 5, right: 5, backgroundColor: palette.secondary },
+  measureClef: { position: 'absolute', left: 7, width: 21, height: 46, tintColor: palette.ink },
+  measureOctave: { position: 'absolute', left: 7, width: 21, textAlign: 'center', color: palette.ink, fontSize: 10 },
+  meterMark: { position: 'absolute', left: 27, width: 14 },
+  meterNumber: { textAlign: 'center', fontSize: 14, lineHeight: measureStaffGap * 2, fontWeight: '700', color: palette.ink },
+  measureColumns: { position: 'absolute', right: 5, top: 0, bottom: 0, flexDirection: 'row' },
+  measure: { flex: 1, flexDirection: 'row', position: 'relative', paddingHorizontal: 3 },
+  barLine: { position: 'absolute', right: 0, width: 1, backgroundColor: palette.secondary },
+  measureColumn: { flex: 1, alignItems: 'center' },
+  measureActive: { position: 'absolute', width: 17, height: 20, borderRadius: 9, backgroundColor: palette.tint, borderWidth: 1, borderColor: palette.accent },
+  measureLedger: { position: 'absolute', width: 13, height: 1, backgroundColor: palette.secondary },
+  measureHead: { position: 'absolute', width: 9, height: 6, borderWidth: 1, borderRadius: 4, transform: [{ rotate: '-20deg' }] },
+  measureStem: { position: 'absolute', width: 1, height: 17, transform: [{ translateX: 4 }] },
+  measureStemDown: { transform: [{ translateX: -4 }] },
+  measureFlag: { position: 'absolute', width: 6, height: 8, borderBottomWidth: 1, borderRightWidth: 1,
+    borderBottomRightRadius: 4, transform: [{ translateX: 6 }, { rotate: '-30deg' }] },
+  measureFlagDown: { transform: [{ translateX: -2 }, { rotate: '135deg' }] },
+  measureDot: { position: 'absolute', width: 2, height: 2, borderRadius: 1, transform: [{ translateX: 7 }] },
+  measureAccidental: { position: 'absolute', fontSize: 12, lineHeight: 16, transform: [{ translateX: -9 }] },
 }));

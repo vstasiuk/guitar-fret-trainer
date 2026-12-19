@@ -15,8 +15,7 @@ import type { LearningStep, NoteMatch } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
 import { naturalNotes, noteLabel, noteSyllables, samePosition, showNoteNames } from './music';
 import type { Position, Settings } from './music';
-import { staffPlacement } from './staff';
-import { StaffNote } from './StaffNote';
+import { StaffMeasures } from './StaffNote';
 import { themedStyles } from './theme';
 import { translations } from './translations';
 import { useMetronomePlayback } from './useMetronomePlayback';
@@ -171,8 +170,8 @@ function BoardPractice({ settings, onProgress, onSolved, play, reset, step }: Pr
   const boardSettings: Settings = { ...settings, strings: step === 'strings' ? [1, 6] : [1],
     first: 0, last: step === 'strings' ? 1 : 3, mode: 'basic', noteDisplay: 'letters' };
   if (showStaffExample) return <>
+    <StaffMeasures notes={firstStringNotes.map(position => ({ position, beats: 1 }))} language={language} meter="3/4" />
     <View style={styles.row}>{firstStringNotes.map(position => <View key={position.fret} style={styles.example}>
-      <StaffNote placement={staffPlacement(position.pitch, 'sharp')} label={name(position)} />
       <Text style={styles.muted}>{name(position)} · {ui.fret} {position.fret}</Text>
     </View>)}</View>
     <PathButton onPress={() => setShowStaffExample(false)}>{t.practice}</PathButton>
@@ -186,16 +185,13 @@ function BoardPractice({ settings, onProgress, onSolved, play, reset, step }: Pr
       setFeedback(undefined);
     }}>{t.review}</PathButton>}
   </>;
-  const staff = step === 'staff' ? staffPlacement(target.pitch, 'sharp') : undefined;
+  const staff = step === 'staff';
 
   return <>
     {step === 'melody' && <>
       <Pulse language={language} />
       <Text style={styles.muted}>{t.melodyCue}</Text>
-      <View style={styles.row}>{sequence.map((position, item) =>
-        <Text key={item} style={[styles.sequenceNote, item < index && styles.good, item === index && styles.sequenceActive]}>
-          {name(position)}
-        </Text>)}</View>
+      <StaffMeasures notes={sequence.map(position => ({ position, beats: 1 }))} activeIndex={index} language={language} meter="4/4" />
     </>}
     <Text style={styles.muted}>{ui.question(index + 1, sequence.length)}</Text>
     <Text accessibilityRole="header" style={styles.prompt}>
@@ -203,7 +199,7 @@ function BoardPractice({ settings, onProgress, onSolved, play, reset, step }: Pr
         : step === 'strings' ? ui.fretPosition(target.string, target.fret) : ui.findPrompt(name(target), target.string)}
     </Text>
     {staff && <View style={styles.group}>
-      <StaffNote placement={staff} label={showNoteNames(staff.label, language)} />
+      <StaffMeasures notes={sequence.map(position => ({ position, beats: 1 }))} activeIndex={index} language={language} meter="3/4" />
       {hint && <Text style={styles.body}>{name(target)}</Text>}
       {!hint && <PathButton secondary onPress={() => setHint(true)}>{t.staffHint}</PathButton>}
     </View>}
@@ -281,7 +277,7 @@ export function LearningPathPractice({ step, playReference, stopReference, ...pr
   if (step === 'rhythm') return <PulsePractice {...props} />;
   if (step === 'chords') return <ChordPractice {...props} />;
   if (step === 'fingers') return <FingerPathPractice {...props} />;
-  if (isSequenceStep(step)) return <PathSequencePractice {...props} phrases={pathSequences[step]} showWholeScale={step === 'scales'}
+  if (isSequenceStep(step)) return <PathSequencePractice {...props} phrases={pathSequences[step]}
     playReference={playReference} stopReference={stopReference} />;
   return <BoardPractice {...props} step={step} />;
 }
@@ -298,6 +294,4 @@ const useStyles = themedStyles(p => StyleSheet.create({
   beats: { flexDirection: 'row', gap: space.sm, justifyContent: 'center' },
   beat: { color: p.ink, backgroundColor: p.tint, borderRadius: radius.pill, minWidth: 28, padding: 5, textAlign: 'center' },
   activeBeat: { backgroundColor: p.accent, color: p.onAccent },
-  sequenceNote: { ...type.caption, color: p.secondary, padding: 5, borderRadius: radius.sm },
-  sequenceActive: { backgroundColor: p.accent, color: p.onAccent },
 }));

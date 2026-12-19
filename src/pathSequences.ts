@@ -21,7 +21,7 @@ export function makePhrases(id: SequenceId, bpm: number, phrases: readonly (read
 }
 
 function upAndDown(notes: readonly TabNote[]) {
-  return [...notes, ...notes.slice(0, -1).reverse()];
+  return [...notes, ...notes.slice(1, -1).reverse(), withBeats(notes[0], 2)];
 }
 
 const cMajor = upAndDown([
@@ -44,7 +44,7 @@ function withBeats([string, fret, finger]: TabNote, beats: number): TabNote {
   return [string, fret, finger, beats];
 }
 
-// First-position teaching arrangements. Durations are in quarter-note beats.
+// First-position teaching arrangements. Durations are in metronome pulses.
 export const pathSequences: Record<SequenceStep, SequencePhrase[]> = {
   scales: [
     ...makePhrases('cMajor', 60, [cMajor]),

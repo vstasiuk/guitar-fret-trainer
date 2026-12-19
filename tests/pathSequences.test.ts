@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { melodyLibrary } from '../src/melodyLibrary.ts';
 import { positionAt } from '../src/music.ts';
 import { matchesSequenceNote, pathSequences, sequenceTaskCount } from '../src/pathSequences.ts';
+import { measureRows, writtenDuration } from '../src/staff.ts';
 
 test('the two exercises climb a full major and natural minor octave and return', () => {
   const [major, minor] = pathSequences.scales;
@@ -65,4 +66,18 @@ test('the melody library starts with Metallica and opens the six-note guitar exc
   assert.ok(phrase.notes.every(note => note.position.fret === 0 && matchesSequenceNote(note, note.position.pitch)));
   assert.ok(Math.abs(phrase.notes.reduce((total, note) => total + note.beats, 0) - 2) < 1e-9);
   assert.deepEqual([...beethoven.sections[0].phrases!, ...mozart.sections[0].phrases!], pathSequences.classicalMelodies);
+});
+
+test('notation keeps two measures per row and uses pulse-relative durations', () => {
+  const [ode] = pathSequences.classicalMelodies;
+  assert.deepEqual(measureRows(ode.notes, '4/4').map(row => row.map(bar => bar.length)), [[4, 4], [4, 3]]);
+  const [scale] = pathSequences.scales;
+  const scaleBars = measureRows(scale.notes, '4/4').flat();
+  assert.deepEqual(scaleBars.map(bar => bar.reduce((total, { note }) => total + note.beats, 0)), [4, 4, 4, 4]);
+  const [intro] = melodyLibrary[0].sections[0].phrases!;
+  assert.deepEqual(measureRows(intro.notes, '6/8').map(row => row.map(bar => bar.length)), [[6]]);
+  assert.equal(writtenDuration(1 / 3, '6/8').flagged, true);
+  assert.equal(writtenDuration(0.5, '4/4').flagged, true);
+  assert.equal(writtenDuration(1.5, '4/4').dotted, true);
+  assert.equal(writtenDuration(2, '4/4').hollow, true);
 });

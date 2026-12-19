@@ -7,6 +7,7 @@ import { guitarPracticeTranslations } from './guitarPracticeTranslations';
 import { PathButton } from './LearningPathButton';
 import { learningPathText } from './learningPathTranslations';
 import { beatsInBar, initialMetronome, tempo } from './metronome';
+import type { Meter } from './metronome';
 import { metronomeTranslations } from './metronomeTranslations';
 import { noteLabel, showNoteNames } from './music';
 import type { Language, Position, Settings } from './music';
@@ -14,8 +15,8 @@ import { matchesSequenceNote } from './pathSequences';
 import type { SequenceNote, SequencePhrase } from './pathSequences';
 import { pathSequenceText } from './pathSequenceTranslations';
 import { SettingsSegments } from './settingsUI';
-import { staffPlacement } from './staff';
-import { StaffNote, StaffScale } from './StaffNote';
+import { measureRows } from './staff';
+import { StaffMeasures } from './StaffNote';
 import { themedStyles } from './theme';
 import { translations } from './translations';
 import { useGuitarPractice } from './useGuitarPractice';
@@ -23,10 +24,9 @@ import { useMetronomePlayback } from './useMetronomePlayback';
 
 type DemoRun = { timer?: ReturnType<typeof setTimeout> };
 
-export function PathSequencePractice({ settings, phrases, showWholeScale, play, playReference, stopReference, onProgress, onSolved, reset }: {
+export function PathSequencePractice({ settings, phrases, play, playReference, stopReference, onProgress, onSolved, reset }: {
   settings: Settings;
   phrases: readonly SequencePhrase[];
-  showWholeScale?: boolean;
   play: (pitch: number) => void;
   playReference?: (pitch: number) => Promise<void>;
   stopReference: () => Promise<void> | undefined;
@@ -68,7 +68,6 @@ export function PathSequencePractice({ settings, phrases, showWholeScale, play, 
   const runningPulse = guitar ? visualPulse : metronome.playing;
   const activeBeat = guitar ? visualBeat : metronome.beat.beat;
   const source = playingDemo ? phrase.notes[demoNote] : target;
-  const scaleVisible = showWholeScale && notation === 'staff';
   const boardSettings: Settings = {
     ...settings, first: 0,
     last: Math.max(3, ...phrase.notes.map(note => note.position.fret)),
@@ -193,15 +192,12 @@ export function PathSequencePractice({ settings, phrases, showWholeScale, play, 
       <SettingsSegments options={[{ value: 'tab', label: t.tablature }, { value: 'staff', label: t.staff }]}
         value={notation} onChange={setNotation} />
     </>}
-    {scaleVisible && <StaffScale pitches={phrase.notes.map(note => note.position.pitch)} activeIndex={demoNote ?? index} language={language} />}
+    {notation === 'tab' ? <TabMeasures language={language} notes={phrase.notes} index={demoNote ?? index} meter={meter} />
+      : <StaffMeasures notes={phrase.notes} activeIndex={demoNote ?? index} language={language} meter={meter} />}
     {source && <>
-      {notation === 'tab' ? <TabWindow language={language} notes={phrase.notes} index={demoNote ?? index} windowSize={meter === '6/8' ? 6 : 4} />
-        : scaleVisible ? <Text style={styles.body} accessibilityLiveRegion="polite">{showNoteNames(noteLabel(source.position.note, 'sharp'), language)}</Text>
-        : <View style={styles.group}>
-          <StaffNote placement={staffPlacement(source.position.pitch, 'sharp')}
-            label={showNoteNames(noteLabel(source.position.note, 'sharp'), language)} />
-          <Text style={styles.body}>{showNoteNames(noteLabel(source.position.note, 'sharp'), language)}</Text>
-        </View>}
+      {notation === 'staff' && <Text style={styles.body} accessibilityLiveRegion="polite">
+        {showNoteNames(noteLabel(source.position.note, 'sharp'), language)}
+      </Text>}
       <Text style={styles.body}>{t.fretFinger} · {source.finger || t.open}    {t.pluckFinger} · {source.pluck}</Text>
     </>}
     {target && <>
@@ -244,24 +240,29 @@ export function PathSequencePractice({ settings, phrases, showWholeScale, play, 
   </View>;
 }
 
-function TabWindow({ language, notes, index, windowSize }: { language: Language; notes: SequenceNote[]; index: number; windowSize: number }) {
+function TabMeasures({ language, notes, index, meter }: { language: Language; notes: SequenceNote[]; index: number; meter: Meter }) {
   const styles = useStyles();
   const ui = translations[language];
-  const position = notes[index].position;
-  const start = Math.floor(index / windowSize) * windowSize;
-  const window = notes.slice(start, start + windowSize);
-  return <View accessible accessibilityLabel={ui.fretPosition(position.string, position.fret)} style={styles.tab}>
-    {[1, 2, 3, 4, 5, 6].map(string => <View key={string} style={styles.tabRow}>
-      <Text style={styles.tabString}>{string}</Text>
-      {window.map((note, column) => {
-        const active = start + column === index;
-        return <View key={column} style={[styles.tabCell, active && styles.activeTabCell]}>
-          <View style={styles.tabLine} />
-          {note.position.string === string &&
-            <Text style={[styles.tabNumber, active && styles.activeTabNumber]}>{note.position.fret}</Text>}
-        </View>;
-      })}
-    </View>)}
+  return <View style={styles.group}>
+    {measureRows(notes, meter).map((row, rowIndex) => {
+      const position = row.flat().find(item => item.index === index)?.note.position;
+      return <View key={rowIndex} accessible={!!position}
+        accessibilityLabel={position ? ui.fretPosition(position.string, position.fret) : undefined} style={styles.tab}>
+        {[1, 2, 3, 4, 5, 6].map(string => <View key={string} style={styles.tabRow}>
+          <Text style={styles.tabString}>{string}</Text>
+          {row.map(measure => <View key={measure[0].index} style={styles.tabMeasure}>
+            {measure.map(({ note, index: noteIndex }) => {
+              const active = noteIndex === index;
+              return <View key={noteIndex} style={[styles.tabCell, active && styles.activeTabCell]}>
+                <View style={styles.tabLine} />
+                {note.position.string === string &&
+                  <Text style={[styles.tabNumber, active && styles.activeTabNumber]}>{note.position.fret}</Text>}
+              </View>;
+            })}
+          </View>)}
+        </View>)}
+      </View>;
+    })}
   </View>;
 }
 
@@ -275,6 +276,7 @@ const useStyles = themedStyles(p => StyleSheet.create({
   tab: { padding: space.sm, backgroundColor: p.surface, borderRadius: radius.md },
   tabRow: { flexDirection: 'row', alignItems: 'center' },
   tabString: { ...type.caption, color: p.secondary, width: 28, textAlign: 'center' },
+  tabMeasure: { flex: 1, flexDirection: 'row', borderRightWidth: 1, borderColor: p.secondary },
   tabCell: { flex: 1, minHeight: 24, justifyContent: 'center', alignItems: 'center' },
   activeTabCell: { backgroundColor: p.tint },
   tabLine: { position: 'absolute', width: '100%', height: 1, backgroundColor: p.border },
