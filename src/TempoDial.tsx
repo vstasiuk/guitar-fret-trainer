@@ -173,9 +173,9 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
 const useStyles = themedStyles(palette => StyleSheet.create({
   dial: { width: touchSize, height: touchSize, alignSelf: 'center' },
   outerRing: { position: 'absolute', width: outerDiameter, height: outerDiameter, top: touchPadding, left: touchPadding,
-    borderRadius: outerDiameter / 2, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.track },
+    borderRadius: outerDiameter / 2, borderWidth: 1, borderColor: palette.dialNotch, backgroundColor: palette.dialRing },
   notch: { position: 'absolute', width: 2, height: 4, marginLeft: -1, marginTop: -2,
-    borderRadius: 1, backgroundColor: palette.secondary },
+    borderRadius: 1, backgroundColor: palette.dialNotch },
   majorNotch: { height: 6, marginTop: -3 },
   face: { position: 'absolute', width: diameter, height: diameter, top: faceInset, left: faceInset,
     borderWidth: 1, borderColor: palette.border, borderRadius: diameter / 2, backgroundColor: palette.tint },
