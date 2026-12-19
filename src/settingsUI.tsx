@@ -12,9 +12,10 @@ export function SettingsGroup({ title, children }: { title: string; children: Re
   const ui = useSettingsStyles();
   return <View style={ui.group}><Text accessibilityRole="header" style={ui.sectionTitle}>{title}</Text><View style={ui.card}>{children}</View></View>;
 }
-export function CollapsibleSettingsGroup({ title, icon, initiallyExpanded = true, children }: {
+export function CollapsibleSettingsGroup({ title, icon, summary, initiallyExpanded = true, children }: {
   title: string;
   icon: string;
+  summary?: string;
   initiallyExpanded?: boolean;
   children: ReactNode;
 }) {
@@ -22,7 +23,7 @@ export function CollapsibleSettingsGroup({ title, icon, initiallyExpanded = true
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const animateSection = useAnimateSection();
   return <View style={ui.card}>
-    <SettingsRow label={title} icon={icon} expanded={expanded} onPress={() => {
+    <SettingsRow label={title} icon={icon} value={expanded ? undefined : summary} expanded={expanded} onPress={() => {
       animateSection();
       setExpanded(value => !value);
     }} />

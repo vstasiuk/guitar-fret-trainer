@@ -249,6 +249,7 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
   const styles = useStyles();
   const text = translations[settings.language];
   const guitar = guitarPracticeTranslations[settings.language];
+  const useGuitarInput = settings.findMode === 'string' && settings.findInput === 'guitar';
   return <>
     <CollapsibleSettingsGroup title={text.settingsLearning} icon="♫">
       <SettingsLabel icon="◇" label={text.mode} />
@@ -259,19 +260,16 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
         <SettingsSegments options={notationChoices.map(value => ({ value, label: text.notation[value] }))} value={settings.notation} onChange={notation => update({ ...settings, notation })} />
       </>}
       <SettingsDivider />
-      <SettingsLabel icon="◎" label={text.exercises.name} />
-      <NameNoteSettings settings={settings} update={update} />
-      <SettingsDivider />
       <SettingsSwitch icon="◉" label={text.noteColors} value={settings.noteColors} onChange={noteColors => update({ ...settings, noteColors })} />
       <SettingsDivider />
       <NoteSoundSettings settings={settings} update={update} />
-      <SettingsDivider />
-      <SettingsLabel icon="◎" label={text.findSettings} />
-      <FindPromptSettings settings={settings} onChange={findPromptDisplay => update({ ...settings, findPromptDisplay })}
-        guitar={settings.findMode === 'string' && settings.findInput === 'guitar'}
-        onStaffChange={visible => update(settings.findMode === 'string' && settings.findInput === 'guitar'
-          ? { ...settings, guitarStaff: visible } : { ...settings, touchFindStaff: visible })} />
-      <SettingsDivider />
+    </CollapsibleSettingsGroup>
+    <CollapsibleSettingsGroup title={text.exercises.name} icon="♪" initiallyExpanded={false}
+      summary={text.noteFormats[getNameAnswerFormat(settings)]}>
+      <NameNoteSettings settings={settings} update={update} />
+    </CollapsibleSettingsGroup>
+    <CollapsibleSettingsGroup title={text.exercises.find} icon="◎" initiallyExpanded={false}
+      summary={settings.findMode === 'string' ? text.findOnString : text.findAll}>
       <SettingsSegments options={[{ value: 'string', label: text.findOnString }, { value: 'all', label: text.findAll }]} value={settings.findMode} onChange={findMode => update({ ...settings, findMode })} />
       {settings.findMode === 'string' && <>
         <SettingsDivider />
@@ -279,6 +277,11 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
         <SettingsSegments options={[{ value: 'touch', label: guitar.touch }, { value: 'guitar', label: guitar.guitar }]}
           value={settings.findInput} onChange={findInput => update({ ...settings, findInput })} />
       </>}
+      <SettingsDivider />
+      <FindPromptSettings settings={settings} onChange={findPromptDisplay => update({ ...settings, findPromptDisplay })}
+        guitar={useGuitarInput}
+        onStaffChange={visible => update(useGuitarInput
+          ? { ...settings, guitarStaff: visible } : { ...settings, touchFindStaff: visible })} />
       <SettingsDivider />
       <SettingsSwitch icon="→" label={guitar.autoAdvance} value={settings.guitarAutoAdvance}
         onChange={guitarAutoAdvance => update({ ...settings, guitarAutoAdvance })} />
