@@ -11,6 +11,7 @@ type PathText = {
   practice: string; check: string; retry: string; loading: string; storageError: string; match: string; matchBack: string; matchHint: string;
   listen: string; previewError: string;
   pulse: string; pulseReset: string; beat: string; chordSwitch: string; rhythmCheck: string;
+  playChord: (chord: string) => string; chordString: (number: number) => string;
   staffHint: string; theoryGuide: string; practiceGuides: [string, string, string]; chordGoal: string;
   steps: Record<LearningStep, [title: string, lesson: string]>;
 };
@@ -27,6 +28,7 @@ export const learningPathText: Record<Language, PathText> = {
     beat: 'Удар', chordSwitch: 'Обери наступний акорд', rhythmCheck: 'Увімкнути пульс',
     staffHint: 'Показати назву ноти', theoryGuide: 'Уроки про ноти, гриф і нотний стан.',
     practiceGuides: ['Назви ноту, позначену на грифі.', 'Знайди задану ноту на вказаній струні.', 'Знайди всі позиції заданої ноти в обраному діапазоні.'],
+    playChord: chord => `Зіграй ${chord}`, chordString: number => `Зіграй струну ${number}`,
     chordGoal: 'Спробуй чотири переходи поспіль без зупинки. Після кожного переходу перевір на слух, чи чисто звучать струни.',
     steps: {
       notes: ['Познайомся з нотами', 'У нот є звичні назви й літери. Торкнися кожної пари, щоб почути звук. Потім потренуйся впізнавати назву за літерою та літеру за назвою.'],
@@ -49,6 +51,7 @@ export const learningPathText: Record<Language, PathText> = {
     pulse: 'Tap the beat', pulseReset: 'Count again. Leave about one second between taps.', beat: 'Beat',
     chordSwitch: 'Choose the next chord', rhythmCheck: 'Start the pulse', staffHint: 'Show the note name', theoryGuide: 'Lessons on notes, the fretboard and reading music.',
     practiceGuides: ['Name the note shown on the fretboard.', 'Find the given note on the indicated string.', 'Find all positions of the given note in the selected range.'],
+    playChord: chord => `Play ${chord}`, chordString: number => `Pluck string ${number}`,
     chordGoal: 'Try four changes without stopping. Listen for a clear sound from each string after you switch.',
     steps: {
       notes: ['Meet the notes', 'Notes have letter names and solfège syllables. Tap each pair to hear its sound, then practise matching letters and syllables both ways.'],
@@ -71,6 +74,7 @@ export const learningPathText: Record<Language, PathText> = {
     pulse: 'Tippe den Puls', pulseReset: 'Beginne erneut und lass etwa eine Sekunde zwischen den Schlägen.', beat: 'Schlag',
     chordSwitch: 'Wähle den nächsten Akkord', rhythmCheck: 'Puls starten', staffHint: 'Notennamen anzeigen', theoryGuide: 'Lektionen über Noten, Griffbrett und Notenlesen.',
     practiceGuides: ['Benenne die Note auf dem Griffbrett.', 'Finde die Note auf der angegebenen Saite.', 'Finde alle Positionen der Note im gewählten Bundbereich.'],
+    playChord: chord => `Spiele ${chord}`, chordString: number => `Schlage Saite ${number} an`,
     chordGoal: 'Wechsle viermal ohne Pause. Prüfe nach jedem Wechsel, ob die Saiten sauber klingen.',
     steps: {
       notes: ['Lerne die Noten kennen', 'Noten haben Buchstaben und Solmisationssilben. Tippe auf die Paare, um sie zu hören. Ordne dann Buchstaben und Silben in beide Richtungen zu.'],
@@ -93,6 +97,7 @@ export const learningPathText: Record<Language, PathText> = {
     pulse: 'Tape la pulsation', pulseReset: 'Recommence en laissant environ une seconde entre les frappes.', beat: 'Temps',
     chordSwitch: 'Choisis l’accord suivant', rhythmCheck: 'Lancer la pulsation', staffHint: 'Afficher le nom de la note', theoryGuide: 'Des leçons sur les notes, le manche et la lecture musicale.',
     practiceGuides: ['Nomme la note affichée sur le manche.', 'Trouve la note sur la corde indiquée.', 'Trouve toutes les positions de cette note dans la zone choisie.'],
+    playChord: chord => `Joue ${chord}`, chordString: number => `Pince la corde ${number}`,
     chordGoal: 'Essaie quatre changements sans t’arrêter. Vérifie à l’oreille que les cordes sonnent clairement.',
     steps: {
       notes: ['Découvre les notes', 'Les notes ont un nom et une lettre. Touche chaque paire pour écouter, puis associe les lettres et les noms dans les deux sens.'],
@@ -115,6 +120,7 @@ export const learningPathText: Record<Language, PathText> = {
     pulse: 'Marca el pulso', pulseReset: 'Empieza de nuevo dejando cerca de un segundo entre toques.', beat: 'Pulso',
     chordSwitch: 'Elige el siguiente acorde', rhythmCheck: 'Iniciar pulso', staffHint: 'Mostrar el nombre de la nota', theoryGuide: 'Lecciones sobre notas, diapasón y lectura musical.',
     practiceGuides: ['Nombra la nota señalada en el diapasón.', 'Encuentra la nota en la cuerda indicada.', 'Encuentra todas las posiciones de la nota en el rango elegido.'],
+    playChord: chord => `Toca ${chord}`, chordString: number => `Pulsa la cuerda ${number}`,
     chordGoal: 'Intenta cuatro cambios sin parar. Tras cada cambio, escucha si las cuerdas suenan limpias.',
     steps: {
       notes: ['Conoce las notas', 'Las notas tienen nombre y letra. Toca cada pareja para escucharla y después relaciona nombres y letras en ambos sentidos.'],

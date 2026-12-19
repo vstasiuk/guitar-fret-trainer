@@ -1,5 +1,7 @@
 import { getCatalog } from './chords.ts';
+import type { Shape } from './chords.ts';
 import { tempo } from './metronome.ts';
+import { positionAt, strings } from './music.ts';
 
 export const minPracticeChords = 2;
 export const maxPracticeChords = 8;
@@ -32,4 +34,11 @@ export function chordPracticeTurn<T>(chords: readonly T[], bar: number) {
   if (chords.length < minPracticeChords) return undefined;
   const index = bar % chords.length;
   return { current: chords[index], next: chords[(index + 1) % chords.length] };
+}
+
+export function chordShapePositions(shape: Shape) {
+  return [...strings].reverse().flatMap(({ number }, index) => {
+    const fret = shape.frets[index];
+    return fret >= 0 ? [positionAt(number, fret)] : [];
+  });
 }

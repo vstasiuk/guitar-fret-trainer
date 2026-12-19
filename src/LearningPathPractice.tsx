@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ChordDiagram } from './ChordDiagram';
+import { chordPracticeTurn, chordShapePositions } from './chordPractice';
 import { chordTranslations } from './chordTranslations';
 import { getCatalog } from './chords';
 import { space, radius, type } from './design';
 import { Fretboard } from './Fretboard';
 import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
+import { GuitarPracticeScreenAwake } from './GuitarPracticeScreenAwake';
+import { guitarPracticeTranslations } from './guitarPracticeTranslations';
 import { initialMetronome } from './metronome';
 import { metronomeTranslations } from './metronomeTranslations';
 import {
@@ -15,9 +18,11 @@ import type { LearningStep, NoteMatch } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
 import { naturalNotes, noteLabel, noteSyllables, samePosition, showNoteNames } from './music';
 import type { Position, Settings } from './music';
+import { SettingsSegments } from './settingsUI';
 import { StaffMeasures } from './StaffNote';
 import { themedStyles } from './theme';
 import { translations } from './translations';
+import { useGuitarPractice } from './useGuitarPractice';
 import { useMetronomePlayback } from './useMetronomePlayback';
 import { PathButton } from './LearningPathButton';
 import { isSequenceStep, pathSequences } from './pathSequences';
@@ -213,37 +218,92 @@ function BoardPractice({ settings, onProgress, onSolved, play, step }: Props & {
   </>;
 }
 
-function ChordPractice({ settings, onProgress, onSolved }: Props) {
+const beginnerChords = ['Em', 'Am'] as const;
+
+type ChordLessonProgress = { turn: number; checkedStrings: number; guitarStarted: boolean };
+
+function ChordPractice({ settings, onProgress, onSolved, stopReference }: Props & {
+  stopReference: () => Promise<void> | undefined;
+}) {
   const { language } = settings;
   const t = learningPathText[language];
+  const guitarText = guitarPracticeTranslations[language];
   const styles = useStyles();
-  const [turn, setTurn] = useState(0);
+  const [input, setInput] = useState<'touch' | 'guitar'>('touch');
+  const [progress, setProgress] = useState<ChordLessonProgress>({ turn: 0, checkedStrings: 0, guitarStarted: false });
+  const progressRef = useRef(progress);
   const [wrong, setWrong] = useState(false);
-  const turnRef = useRef(0);
-  const chord = turn % 2 === 0 ? 'Em' : 'Am';
-  const next = chord === 'Em' ? 'Am' : 'Em';
+  const guitar = input === 'guitar';
+  const complete = progress.turn >= chordChangeGoal;
+  const turn = chordPracticeTurn(beginnerChords, progress.turn)!;
+  const chord = guitar && progress.guitarStarted && !complete ? turn.next : turn.current;
   const shape = getCatalog().find(item => item.id === chord)?.shapes[0];
+  const positions = guitar && shape ? chordShapePositions(shape) : [];
+  const target = positions[progress.checkedStrings];
+  const microphone = useGuitarPractice(guitar && !complete && !!target, stopReference, submitPitch);
+
+  function updateProgress(next: ChordLessonProgress) {
+    const previous = progressRef.current;
+    progressRef.current = next;
+    setProgress(next);
+    setWrong(false);
+    if (next.turn !== previous.turn) {
+      onProgress(next.turn);
+      if (next.turn === chordChangeGoal) onSolved();
+    }
+  }
+
+  function submitPitch(pitch: number) {
+    if (!guitar || complete || !target || progressRef.current !== progress) return;
+    if (pitch !== target.pitch) {
+      setWrong(true);
+      return;
+    }
+    if (progress.checkedStrings + 1 < positions.length) {
+      updateProgress({ ...progress, checkedStrings: progress.checkedStrings + 1 });
+      return;
+    }
+    updateProgress({
+      turn: progress.turn + Number(progress.guitarStarted),
+      checkedStrings: 0,
+      guitarStarted: true,
+    });
+  }
+
   return <>
-    <Text accessibilityRole="header" style={styles.prompt}>{chord}</Text>
-    {shape && <ChordDiagram shape={shape} fretLabel={chordTranslations[language].fret} />}
-    <Text style={styles.body}>{t.chordGoal}</Text>
-    {turn < chordChangeGoal && <>
-      <Pulse language={language} />
-      <Text style={styles.muted}>{t.chordSwitch} · {turn}/{chordChangeGoal}</Text>
-      <ChoiceRow items={[{ value: 0, label: 'Em' }, { value: 1, label: 'Am' }]} pick={index => {
-        if (turnRef.current !== turn) return;
-        if ((index === 0 ? 'Em' : 'Am') !== next) {
-          setWrong(true);
-          return;
-        }
-        turnRef.current += 1;
-        setWrong(false);
-        setTurn(turn + 1);
-        onProgress(turn + 1);
-        if (turn + 1 === chordChangeGoal) onSolved();
-      }} />
-      {wrong && <Text accessibilityLiveRegion="polite" style={styles.body}>{translations[language].tryAgain}</Text>}
-    </>}
+    {!complete && <SettingsSegments options={[{ value: 'touch', label: guitarText.touch }, { value: 'guitar', label: guitarText.guitar }]}
+      value={input} onChange={value => {
+        if (value === input) return;
+        setInput(value);
+        updateProgress({ ...progressRef.current, checkedStrings: 0, guitarStarted: false });
+      }} />}
+    {guitar && !complete && <GuitarPracticeScreenAwake />}
+    <Text accessibilityRole="header" style={styles.prompt}>{guitar && !complete ? t.playChord(chord) : chord}</Text>
+    {shape && <ChordDiagram shape={shape} fretLabel={chordTranslations[language].fret} activeString={complete ? undefined : target?.string} />}
+    {!guitar && <Text style={styles.body}>{t.chordGoal}</Text>}
+    {complete ? <Text accessibilityLiveRegion="polite" style={styles.good}>✓ {t.completed}</Text>
+      : guitar ? <>
+        <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[microphone.status]}</Text>
+        {target && <Text accessibilityLiveRegion="polite" style={styles.body}>
+          {t.chordString(target.string)} · {progress.checkedStrings + 1}/{positions.length}
+        </Text>}
+        {(microphone.status === 'error' || microphone.status === 'denied') &&
+          <PathButton secondary onPress={microphone.retry}>{guitarText.retry}</PathButton>}
+      </> : <>
+        <Pulse language={language} />
+        <Text style={styles.muted}>{t.chordSwitch} · {progress.turn}/{chordChangeGoal}</Text>
+        <ChoiceRow items={beginnerChords.map((label, value) => ({ label, value }))} pick={index => {
+          if (progressRef.current !== progress) return;
+          if (beginnerChords[index] !== turn.next) {
+            setWrong(true);
+            return;
+          }
+          updateProgress({ ...progress, turn: progress.turn + 1 });
+        }} />
+      </>}
+    {wrong && <Text accessibilityLiveRegion="polite" style={styles.body}>
+      {guitar ? guitarText.wrong : translations[language].tryAgain}
+    </Text>}
   </>;
 }
 
@@ -263,7 +323,7 @@ export function LearningPathPractice({ step, playReference, stopReference, ...pr
 }) {
   if (step === 'notes') return <NoteMatchGame settings={props.settings} onProgress={props.onProgress} onSolved={props.onSolved} playReference={playReference} />;
   if (step === 'rhythm') return <PulsePractice {...props} />;
-  if (step === 'chords') return <ChordPractice {...props} />;
+  if (step === 'chords') return <ChordPractice {...props} stopReference={stopReference} />;
   if (step === 'fingers') return <FingerPathPractice {...props} />;
   if (isSequenceStep(step)) return <PathSequencePractice {...props} phrases={pathSequences[step]}
     playReference={playReference} stopReference={stopReference} />;

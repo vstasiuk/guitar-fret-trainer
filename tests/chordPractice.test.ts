@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chordPracticeTurn, initialChordPractice, maxPracticeChords, movePracticeChord, normalizeChordPractice } from '../src/chordPractice.ts';
+import { chordPracticeTurn, chordShapePositions, initialChordPractice, maxPracticeChords, movePracticeChord, normalizeChordPractice } from '../src/chordPractice.ts';
+import { getCatalog } from '../src/chords.ts';
 
 test('a chord advances with each metronome bar and repeats the sequence in order', () => {
   const ids = ['Am', 'Dm', 'Am', 'E'];
@@ -18,6 +19,14 @@ test('saved practice restores the draft, keeps intentional repeats, and rejects 
     { chordIds: ['Am', 'Am', 'E'], bpm: 500 });
   assert.deepEqual(normalizeChordPractice({ chordIds: [], bpm: 45 }), { chordIds: [], bpm: 45 });
   assert.equal(normalizeChordPractice({ chordIds: Array(20).fill('Am') }).chordIds.length, maxPracticeChords);
+});
+
+test('the beginner chord microphone prompts use the diagram pitches and skip muted bass strings', () => {
+  const em = getCatalog().find(chord => chord.id === 'Em')!.shapes[0];
+  const am = getCatalog().find(chord => chord.id === 'Am')!.shapes[0];
+  const asPairs = (shape: typeof em) => chordShapePositions(shape).map(({ string, pitch }) => [string, pitch]);
+  assert.deepEqual(asPairs(em), [[6, 40], [5, 47], [4, 52], [3, 55], [2, 59], [1, 64]]);
+  assert.deepEqual(asPairs(am), [[5, 45], [4, 52], [3, 57], [2, 60], [1, 64]]);
 });
 
 test('reordering moves only the chosen occurrence and leaves the original sequence intact', () => {
