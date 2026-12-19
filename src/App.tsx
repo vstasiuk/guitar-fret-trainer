@@ -237,6 +237,14 @@ function FindPromptSettings({ settings, guitar, onChange, onStaffChange }: {
     onChange={onChange} onStaffChange={onStaffChange} />;
 }
 
+function NoteSoundSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
+  const text = translations[settings.language];
+  return <SettingsSwitch icon="♪" label={text.noteSound} value={settings.noteSound} onChange={noteSound => {
+    update({ ...settings, noteSound });
+    if (!noteSound) void stopNotePlayback()?.catch(error => console.warn('Could not stop guitar audio', error));
+  }} />;
+}
+
 function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
   const styles = useStyles();
   const text = translations[settings.language];
@@ -256,7 +264,7 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
       <SettingsDivider />
       <SettingsSwitch icon="◉" label={text.noteColors} value={settings.noteColors} onChange={noteColors => update({ ...settings, noteColors })} />
       <SettingsDivider />
-      <SettingsSwitch icon="♪" label={text.noteSound} value={settings.noteSound} onChange={noteSound => update({ ...settings, noteSound })} />
+      <NoteSoundSettings settings={settings} update={update} />
       <SettingsDivider />
       <SettingsLabel icon="◎" label={text.findSettings} />
       <FindPromptSettings settings={settings} onChange={findPromptDisplay => update({ ...settings, findPromptDisplay })}
@@ -1351,6 +1359,7 @@ function Trainer() {
                       updateSettings(next);
                     }} />
                 )}
+                <NoteSoundSettings settings={settings} update={updateSettings} />
                 {findingOnString && <SettingsSwitch icon="→" label={guitarText.autoAdvance} value={settings.guitarAutoAdvance}
                   onChange={guitarAutoAdvance => updateSettings({ ...settings, guitarAutoAdvance })} />}
                 <Button onPress={() => setExerciseSettingsOpen(false)}>{text.practiceSettingsDone}</Button>
