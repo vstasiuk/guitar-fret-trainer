@@ -130,6 +130,24 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
           <View pointerEvents="none" style={playing ? styles.stopIcon : styles.playIcon} />
         </Pressable>
       } />
+    <MetronomePresets language={language} settings={settings} canSave={ready && !busy && !adjusting}
+      canPlay={available && ready && !busy && !adjusting} canSetTempo={!locked}
+      onSetTempo={bpm => change({ bpm })} onPlay={next => {
+        if (pending.current || adjusting) return;
+        setPractice(false);
+        setExercise(undefined);
+        setSettings(next);
+        void start(next, active.current);
+      }} />
+    {!available && <Text style={styles.muted}>{t.unavailable}</Text>}
+    {error && <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.error}</Text>}
+    <Text style={styles.label}>{t.meter}</Text>
+    <View style={styles.row}>{meters.map(meter=><Button key={meter} label={meter} selected={settings.meter===meter} disabled={locked} onPress={()=>change({meter,subdivision:meter==='6/8'?3:settings.subdivision})}/>)}</View>
+    <Text style={styles.muted}>{t.meters[meters.indexOf(settings.meter)]}</Text>
+    <Text style={styles.label}>{t.division}</Text>
+    <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
+    <Text style={styles.muted}>{t.divisions[settings.subdivision-1]}</Text>
+    <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><ThemedSwitch accessibilityLabel={t.accent} value={settings.accent} disabled={locked} onValueChange={accent=>change({accent})}/></View>
     <View style={styles.tempoActions}>
       <Button label="−1" accessibilityLabel={`${t.speed} −1 BPM`}
         disabled={tempoLocked || adjusting || settings.bpm <= minTempo} onPress={() => commitTempo(settings.bpm - 1)} />
@@ -141,24 +159,6 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
       <Button label="+1" accessibilityLabel={`${t.speed} +1 BPM`}
         disabled={tempoLocked || adjusting || settings.bpm >= maxTempo} onPress={() => commitTempo(settings.bpm + 1)} />
     </View>
-    {!available && <Text style={styles.muted}>{t.unavailable}</Text>}
-    {error && <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.error}</Text>}
-    <Text style={styles.label}>{t.meter}</Text>
-    <View style={styles.row}>{meters.map(meter=><Button key={meter} label={meter} selected={settings.meter===meter} disabled={locked} onPress={()=>change({meter,subdivision:meter==='6/8'?3:settings.subdivision})}/>)}</View>
-    <Text style={styles.muted}>{t.meters[meters.indexOf(settings.meter)]}</Text>
-    <Text style={styles.label}>{t.division}</Text>
-    <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
-    <Text style={styles.muted}>{t.divisions[settings.subdivision-1]}</Text>
-    <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><ThemedSwitch accessibilityLabel={t.accent} value={settings.accent} disabled={locked} onValueChange={accent=>change({accent})}/></View>
-    <MetronomePresets language={language} settings={settings} canSave={ready && !busy && !adjusting}
-      canPlay={available && ready && !busy && !adjusting} canSetTempo={!locked}
-      onSetTempo={bpm => change({ bpm })} onPlay={next => {
-        if (pending.current || adjusting) return;
-        setPractice(false);
-        setExercise(undefined);
-        setSettings(next);
-        void start(next, active.current);
-      }} />
     {practice && <>
       <Text style={styles.label}>{t.choose}</Text>
       {rhythmPresets.map((item,i)=><View key={item.id} style={styles.exercise}>

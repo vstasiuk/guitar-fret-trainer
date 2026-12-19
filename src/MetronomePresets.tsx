@@ -53,7 +53,7 @@ export function MetronomePresets({ language, settings, canSave, canPlay, canSetT
   const [loadVersion, setLoadVersion] = useState(0);
   const [writing, setWriting] = useState(false);
   const writeInProgress = useRef(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const animateSection = useAnimateSection();
   const [editor, setEditor] = useState<{ preset: Preset; isNew: boolean }>();
 
