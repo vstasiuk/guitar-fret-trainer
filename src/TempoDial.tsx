@@ -2,14 +2,17 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { maxTempo, minTempo, tempo } from './metronome';
-import { tempoAfterRotation, tempoDialAngle } from './tempoDialMath';
+import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle } from './tempoDialMath';
 import { themedStyles } from './theme';
 
-const tickCount = 25;
-const sweep = 280;
+const diameter = 164;
+const touchPadding = 6;
+const touchSize = diameter + 2 * touchPadding;
+const tickCount = 32;
+const tickSpacing = 360 / tickCount;
 const ticks = Array.from({ length: tickCount }, (_, index) => {
-  const degrees = sweep * (index / (tickCount - 1) - 0.5);
-  return { degrees, ...dialPosition(degrees, 42), major: index % 6 === 0 };
+  const degrees = index * tickSpacing;
+  return { degrees, ...dialPosition(degrees, 42), major: index % 4 === 0 };
 });
 
 function dialPosition(degrees: number, radiusPercent: number) {
@@ -23,7 +26,6 @@ function dialPosition(degrees: number, radiusPercent: number) {
 type Gesture = {
   offsetX: number;
   offsetY: number;
-  size: number;
   angle: number | undefined;
   time: number;
   bpm: number;
@@ -41,7 +43,6 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
   transport: ReactNode;
 }) {
   const styles = useStyles();
-  const size = useRef(0);
   const gesture = useRef<Gesture | undefined>(undefined);
   const displayedBpm = preview ?? bpm;
 
@@ -68,18 +69,14 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
   }
 
   const amount = (displayedBpm - minTempo) / (maxTempo - minTempo);
-  return <View style={styles.dial} onLayout={event => {
-    const width = event.nativeEvent.layout.width;
-    if (width !== size.current) finish(false);
-    size.current = width;
-  }}>
+  return <View style={styles.dial}>
     <View pointerEvents="none" style={styles.face}>
       <View style={styles.rim} />
       {ticks.map(({ degrees, left, top, major }, index) => (
         <View key={degrees} style={[styles.tick, { left, top, transform: [{ rotate: `${degrees}deg` }] },
           major && styles.majorTick, index / (tickCount - 1) <= amount && styles.filledTick]} />
       ))}
-      <View style={[styles.marker, dialPosition(sweep * (amount - 0.5), 34)]} />
+      <View style={[styles.marker, dialPosition((360 - tickSpacing) * amount, 34)]} />
     </View>
     <View
       collapsable={false}
@@ -96,22 +93,22 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
         if (action === 'increment' || action === 'decrement') onCommit(tempo(bpm + (action === 'increment' ? 1 : -1)));
       }}
       onStartShouldSetResponder={({ nativeEvent: touch }) => !disabled
-        && touch.touches.length === 1
-        && Math.hypot(touch.locationX - size.current / 2, touch.locationY - size.current / 2) <= size.current / 2
-        && tempoDialAngle(touch.locationX, touch.locationY, size.current) !== undefined}
+        && touch.touches.length === 1 && isTempoDialTouch(touch.locationX, touch.locationY, touchSize)}
       onResponderGrant={({ nativeEvent: touch }) => {
         // Keep one coordinate system when the finger moves beyond the ring.
         gesture.current = {
           offsetX: touch.locationX - touch.pageX,
           offsetY: touch.locationY - touch.pageY,
-          size: size.current,
-          angle: tempoDialAngle(touch.locationX, touch.locationY, size.current),
+          angle: tempoDialAngle(touch.locationX, touch.locationY, touchSize),
           time: touch.timestamp,
           bpm,
         };
         onPreview(bpm);
         onAdjustingChange(true);
+        // Tell React Native to block native parents from intercepting this touch.
+        return true;
       }}
+      onResponderReject={() => finish(false)}
       onTouchStart={({ nativeEvent: touch }) => { if (touch.touches.length > 1) finish(false); }}
       onResponderMove={({ nativeEvent: touch }) => {
         const current = gesture.current;
@@ -120,7 +117,7 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
           finish(false);
           return;
         }
-        const angle = tempoDialAngle(touch.pageX + current.offsetX, touch.pageY + current.offsetY, current.size);
+        const angle = tempoDialAngle(touch.pageX + current.offsetX, touch.pageY + current.offsetY, touchSize);
         if (angle !== undefined && current.angle !== undefined) {
           const next = tempoAfterRotation(current.bpm, current.angle, angle, touch.timestamp - current.time);
           if (tempo(next) !== tempo(current.bpm)) onPreview(tempo(next));
@@ -139,8 +136,9 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
 }
 
 const useStyles = themedStyles(palette => StyleSheet.create({
-  dial: { width: '100%', maxWidth: 188, aspectRatio: 1, alignSelf: 'center' },
-  face: { ...StyleSheet.absoluteFill, borderWidth: 1, borderColor: palette.border, borderRadius: 999, backgroundColor: palette.tint },
+  dial: { width: touchSize, height: touchSize, alignSelf: 'center' },
+  face: { position: 'absolute', width: diameter, height: diameter, top: touchPadding, left: touchPadding,
+    borderWidth: 1, borderColor: palette.border, borderRadius: diameter / 2, backgroundColor: palette.tint },
   rim: { position: 'absolute', top: '19%', right: '19%', bottom: '19%', left: '19%', borderRadius: 999,
     borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   tick: { position: 'absolute', width: 2, height: 6, marginLeft: -1, marginTop: -3, borderRadius: 1, backgroundColor: palette.secondary },

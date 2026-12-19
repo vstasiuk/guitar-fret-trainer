@@ -1,9 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tempoAfterRotation, tempoDialAngle } from '../src/tempoDialMath.ts';
+import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle } from '../src/tempoDialMath.ts';
 
-const size = 188;
+const size = 176;
 const center = size / 2;
+
+test('only touches on the ring claim the scroll gesture', () => {
+  assert.ok(isTempoDialTouch(center, 3, size));
+  assert.ok(isTempoDialTouch(size - 3, center, size));
+  assert.equal(isTempoDialTouch(center, center, size), false);
+  assert.equal(isTempoDialTouch(0, 0, size), false);
+});
 
 test('dial geometry follows clockwise movement and ignores the center', () => {
   const top = tempoDialAngle(center, 10, size)!;
@@ -43,4 +50,23 @@ test('the dial discards overshoot so a reversal moves away from either limit', (
   assert.equal(lower, 10);
   assert.ok(tempoAfterRotation(upper, 0, -0.1, 25) < 500);
   assert.ok(tempoAfterRotation(lower, 0, 0.1, 25) > 10);
+});
+
+test('one continuous drag can go through several turns and travel across the whole tempo range', () => {
+  const increments = 48;
+  for (const direction of [1, -1]) {
+    let bpm = direction > 0 ? 10 : 500;
+    let previous = 0;
+    const firstTurnLimit = direction > 0 ? 500 : 10;
+    for (let step = 1; step <= 3 * increments; step++) {
+      const angle = direction * step / increments * 2 * Math.PI;
+      const point = tempoDialAngle(center + 77 * Math.sin(angle), center - 77 * Math.cos(angle), size)!;
+      const next = tempoAfterRotation(bpm, previous, point, 12);
+      assert.ok(direction * (next - bpm) >= 0);
+      if (step === increments) assert.notEqual(next, firstTurnLimit);
+      bpm = next;
+      previous = point;
+    }
+    assert.equal(bpm, firstTurnLimit);
+  }
 });

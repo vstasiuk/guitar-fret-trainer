@@ -736,6 +736,11 @@ function Trainer() {
   const theoryTopicWrites = useRef(Promise.resolve());
   const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [metronomeDialActive, setMetronomeDialActive] = useState(false);
+  const lockMetronomeScroll = useCallback((adjusting: boolean) => {
+    // Apply before the next move event, without waiting for the page to re-render.
+    pageScroll.current?.getNativeScrollRef()?.setNativeProps({ scrollEnabled: !adjusting });
+    setMetronomeDialActive(adjusting);
+  }, []);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem('theory-topic.v1').then(value => {
@@ -1276,7 +1281,7 @@ function Trainer() {
             )}
             {page === 'chords' && <ChordsScreen settings={settings} showDetails={offset => pageScroll.current?.scrollTo({ y: offset + space.xl, animated: true })} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} />}
-            {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={setMetronomeDialActive} />}
+            {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={lockMetronomeScroll} />}
             {page === 'guitar-setup' && <>
               <Text style={styles.muted}>{guitarText.setupHint}</Text>
               <Button onPress={() => setPage('guitar-tuning')}>{guitarText.tune}</Button>

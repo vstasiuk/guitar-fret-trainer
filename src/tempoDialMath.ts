@@ -2,10 +2,15 @@ import { maxTempo, minTempo } from './metronome.ts';
 
 const fullTurn = 2 * Math.PI;
 
+export function isTempoDialTouch(x: number, y: number, size: number): boolean {
+  const radius = Math.hypot(x - size / 2, y - size / 2);
+  return size > 0 && radius >= size * 0.26 && radius <= size / 2;
+}
+
 export function tempoDialAngle(x: number, y: number, size: number): number | undefined {
   const offsetX = x - size / 2;
   const offsetY = y - size / 2;
-  if (size <= 0 || Math.hypot(offsetX, offsetY) < size * 0.26) return undefined;
+  if (size <= 0 || Math.hypot(offsetX, offsetY) < size * 0.19) return undefined;
   return Math.atan2(offsetX, -offsetY);
 }
 

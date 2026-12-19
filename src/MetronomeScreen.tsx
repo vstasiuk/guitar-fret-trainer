@@ -190,7 +190,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   panel:{backgroundColor:palette.surface,borderColor:palette.border,borderWidth:StyleSheet.hairlineWidth,borderRadius:20,padding:16,gap:12},
   row:{flexDirection:'row',gap:6,alignItems:'stretch'},
   button:{flexGrow:1,flexBasis:0,minWidth:44,minHeight:46,padding:6,borderRadius:10,backgroundColor:palette.tint,justifyContent:'center',alignItems:'center'},
-  transport:{width:78,height:78,borderRadius:39,justifyContent:'center',alignItems:'center'},
+  transport:{width:64,height:64,borderRadius:32,justifyContent:'center',alignItems:'center'},
   transportPressed:{opacity:0.8},
   stopButton:{backgroundColor:palette.error},
   playIcon:{width:0,height:0,marginLeft:4,borderTopWidth:13,borderBottomWidth:13,borderLeftWidth:21,borderTopColor:'transparent',borderBottomColor:'transparent',borderLeftColor:palette.onAccent},
