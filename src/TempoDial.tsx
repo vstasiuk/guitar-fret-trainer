@@ -1,19 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AppState, Platform, StyleSheet, View } from 'react-native';
-import { AndroidHaptics, performAndroidHapticsAsync, selectionAsync } from 'expo-haptics';
+import { Animated, AppState, Platform, StyleSheet, View } from 'react-native';
+import { AndroidHaptics, impactAsync, ImpactFeedbackStyle, performAndroidHapticsAsync } from 'expo-haptics';
 import { maxTempo, minTempo, tempo } from './metronome';
-import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle } from './tempoDialMath';
+import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle,
+  tempoDialDelta, tempoDialDetent, tempoDialDetents } from './tempoDialMath';
 import { themedStyles } from './theme';
 
 const diameter = 164;
+const outerDiameter = 184;
 const touchPadding = 6;
-const touchSize = diameter + 2 * touchPadding;
-const tickCount = 32;
+const touchSize = outerDiameter + 2 * touchPadding;
+const faceInset = (touchSize - diameter) / 2;
 const minHapticInterval = 48;
-const androidDialTick = Number(Platform.Version) >= 34 ? AndroidHaptics.Segment_Frequent_Tick : AndroidHaptics.Clock_Tick;
-const tickSpacing = 360 / tickCount;
-const ticks = Array.from({ length: tickCount }, (_, index) => {
+const tickSpacing = 360 / tempoDialDetents;
+const ticks = Array.from({ length: tempoDialDetents }, (_, index) => {
   const degrees = index * tickSpacing;
   return { degrees, ...dialPosition(degrees, 42), major: index % 4 === 0 };
 });
@@ -33,6 +34,7 @@ type Gesture = {
   time: number;
   lastHapticTime: number;
   bpm: number;
+  startRotation: number;
 };
 
 export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCommit, onAdjustingChange, transport }: {
@@ -48,12 +50,17 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
 }) {
   const styles = useStyles();
   const gesture = useRef<Gesture | undefined>(undefined);
-  const hapticsAvailable = useRef(Platform.OS === 'ios' || Platform.OS === 'android');
+  const ringRotation = useRef(0);
+  const [ringAnimation] = useState(() => new Animated.Value(0));
+  const ringTransform = useMemo(() =>
+    ringAnimation.interpolate({ inputRange: [0, 1], outputRange: ['0rad', '1rad'] }), [ringAnimation]);
   const displayedBpm = preview ?? bpm;
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active' || !gesture.current) return;
+      ringRotation.current = gesture.current.startRotation;
+      ringAnimation.setValue(ringRotation.current);
       gesture.current = undefined;
       onPreview(undefined);
       onAdjustingChange(false);
@@ -62,7 +69,7 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
       subscription.remove();
       if (gesture.current) onAdjustingChange(false);
     };
-  }, [onAdjustingChange, onPreview]);
+  }, [onAdjustingChange, onPreview, ringAnimation]);
 
   function finish(commit: boolean) {
     const previous = gesture.current;
@@ -71,15 +78,25 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
     onAdjustingChange(false);
     onPreview(undefined);
     if (commit && !disabled) onCommit(tempo(previous.bpm));
+    else {
+      ringRotation.current = previous.startRotation;
+      ringAnimation.setValue(ringRotation.current);
+    }
   }
 
   const amount = (displayedBpm - minTempo) / (maxTempo - minTempo);
   return <View style={styles.dial}>
+    <Animated.View pointerEvents="none" style={[styles.outerRing, { transform: [{ rotate: ringTransform }] }]}>
+      {ticks.map(({ degrees, major }, index) => (
+        <View key={degrees} style={[styles.notch, dialPosition(degrees, 47.25),
+          { transform: [{ rotate: `${degrees}deg` }] }, major && styles.majorNotch, index === 0 && styles.gripMark]} />
+      ))}
+    </Animated.View>
     <View pointerEvents="none" style={styles.face}>
       <View style={styles.rim} />
       {ticks.map(({ degrees, left, top, major }, index) => (
         <View key={degrees} style={[styles.tick, { left, top, transform: [{ rotate: `${degrees}deg` }] },
-          major && styles.majorTick, index / (tickCount - 1) <= amount && styles.filledTick]} />
+          major && styles.majorTick, index / (tempoDialDetents - 1) <= amount && styles.filledTick]} />
       ))}
       <View style={[styles.marker, dialPosition((360 - tickSpacing) * amount, 34)]} />
     </View>
@@ -108,6 +125,7 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
           time: touch.timestamp,
           lastHapticTime: -Infinity,
           bpm,
+          startRotation: ringRotation.current,
         };
         onPreview(bpm);
         onAdjustingChange(true);
@@ -125,16 +143,19 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
         }
         const angle = tempoDialAngle(touch.pageX + current.offsetX, touch.pageY + current.offsetY, touchSize);
         if (angle !== undefined && current.angle !== undefined) {
+          const previousRotation = ringRotation.current;
+          const rotation = previousRotation + tempoDialDelta(current.angle, angle);
+          ringRotation.current = rotation;
+          ringAnimation.setValue(rotation);
+          if (tempoDialDetent(rotation) !== tempoDialDetent(previousRotation) &&
+            touch.timestamp - current.lastHapticTime >= minHapticInterval) {
+            current.lastHapticTime = touch.timestamp;
+            if (Platform.OS === 'android') void performAndroidHapticsAsync(AndroidHaptics.Clock_Tick).catch(() => {});
+            if (Platform.OS === 'ios') void impactAsync(ImpactFeedbackStyle.Light).catch(() => {});
+          }
           const next = tempoAfterRotation(current.bpm, current.angle, angle, touch.timestamp - current.time);
           const nextBpm = tempo(next);
-          if (nextBpm !== tempo(current.bpm)) {
-            onPreview(nextBpm);
-            if (hapticsAvailable.current && touch.timestamp - current.lastHapticTime >= minHapticInterval) {
-              current.lastHapticTime = touch.timestamp;
-              const feedback = Platform.OS === 'android' ? performAndroidHapticsAsync(androidDialTick) : selectionAsync();
-              void feedback.catch(() => { hapticsAvailable.current = false; });
-            }
-          }
+          if (nextBpm !== tempo(current.bpm)) onPreview(nextBpm);
           current.bpm = next;
         }
         current.angle = angle;
@@ -151,13 +172,19 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
 
 const useStyles = themedStyles(palette => StyleSheet.create({
   dial: { width: touchSize, height: touchSize, alignSelf: 'center' },
-  face: { position: 'absolute', width: diameter, height: diameter, top: touchPadding, left: touchPadding,
+  outerRing: { position: 'absolute', width: outerDiameter, height: outerDiameter, top: touchPadding, left: touchPadding,
+    borderRadius: outerDiameter / 2, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.track },
+  notch: { position: 'absolute', width: 2, height: 4, marginLeft: -1, marginTop: -2,
+    borderRadius: 1, backgroundColor: palette.secondary },
+  majorNotch: { height: 6, marginTop: -3 },
+  face: { position: 'absolute', width: diameter, height: diameter, top: faceInset, left: faceInset,
     borderWidth: 1, borderColor: palette.border, borderRadius: diameter / 2, backgroundColor: palette.tint },
   rim: { position: 'absolute', top: '19%', right: '19%', bottom: '19%', left: '19%', borderRadius: 999,
     borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   tick: { position: 'absolute', width: 2, height: 6, marginLeft: -1, marginTop: -3, borderRadius: 1, backgroundColor: palette.secondary },
   majorTick: { height: 10, marginTop: -5 },
   filledTick: { backgroundColor: palette.accent, width: 4, marginLeft: -2, borderRadius: 2 },
+  gripMark: { backgroundColor: palette.gold, width: 4, marginLeft: -2, borderRadius: 2 },
   marker: { position: 'absolute', width: 10, height: 10, marginLeft: -5, marginTop: -5, borderRadius: 5, backgroundColor: palette.accent },
   transport: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 }));

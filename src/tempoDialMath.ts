@@ -1,6 +1,15 @@
 import { maxTempo, minTempo } from './metronome.ts';
 
 const fullTurn = 2 * Math.PI;
+export const tempoDialDetents = 32;
+
+export function tempoDialDetent(angle: number) {
+  return Math.round(angle / fullTurn * tempoDialDetents);
+}
+
+export function tempoDialDelta(previous: number, current: number) {
+  return ((current - previous + 3 * Math.PI) % fullTurn) - Math.PI;
+}
 const fineRotationSpeed = 0.35;
 const fullRotationSpeed = 1.5;
 const fineBpmPerTurn = 24;
@@ -19,7 +28,7 @@ export function tempoDialAngle(x: number, y: number, size: number): number | und
 }
 
 export function tempoAfterRotation(bpm: number, previous: number, current: number, elapsedMs: number): number {
-  const angle = ((current - previous + 3 * Math.PI) % fullTurn) - Math.PI;
+  const angle = tempoDialDelta(previous, current);
   const turns = angle / fullTurn;
   const turnsPerSecond = Math.abs(turns) * 1000 / Math.max(8, elapsedMs);
   const acceleration = Math.max(0, Math.min(1,

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tempo } from '../src/metronome.ts';
-import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle } from '../src/tempoDialMath.ts';
+import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle, tempoDialDelta, tempoDialDetent } from '../src/tempoDialMath.ts';
 
 const size = 176;
 const center = size / 2;
@@ -87,4 +87,14 @@ test('slow rotation reaches each BPM in order and never skips a number after a d
   }
   assert.deepEqual(visited, Array.from({ length: 36 }, (_, index) => 121 + index));
   assert.equal(tempo(tempoAfterRotation(120, 0, -Math.PI / 2, 800)), 119);
+});
+
+test('the physical ring passes its angular detent even when BPM is at the maximum', () => {
+  const start = Math.PI - 0.08;
+  const end = -Math.PI + 0.08;
+  const rotation = tempoDialDelta(start, end);
+  assert.ok(Math.abs(rotation - 0.16) < 0.001);
+  assert.equal(tempoDialDetent(rotation), 1);
+  assert.equal(tempoDialDetent(-rotation), -1);
+  assert.equal(tempoAfterRotation(500, start, end, 120), 500);
 });
