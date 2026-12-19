@@ -4,14 +4,14 @@ import type { Meter } from './metronome.ts';
 
 export const sequenceSteps = ['scales', 'classicalMelodies', 'etudes'] as const;
 export type SequenceStep = typeof sequenceSteps[number];
-export type SequenceId = 'cMajor' | 'aMinor' | 'odeToJoy' | 'nightMusic' | 'sor60' | 'openArpeggio' | 'nothingElseMatters';
+export type SequenceId = 'cMajor' | 'aMinor' | 'odeToJoy' | 'nightMusic' | 'sor60' | 'openArpeggio';
 type FrettingFinger = 0 | 1 | 2 | 3 | 4;
 type PluckingFinger = 'p' | 'i' | 'm' | 'a';
 type TabNote = readonly [string: StringNumber, fret: number, finger: FrettingFinger, beats?: number, pluck?: PluckingFinger];
 export type SequenceNote = { position: Position; finger: FrettingFinger; beats: number; pluck: PluckingFinger };
 export type SequencePhrase = { id: SequenceId; number: number; phraseCount: number; bpm: number; meter?: Meter; notes: SequenceNote[] };
 
-export function makePhrases(id: SequenceId, bpm: number, phrases: readonly (readonly TabNote[])[], meter?: Meter): SequencePhrase[] {
+function makePhrases(id: SequenceId, bpm: number, phrases: readonly (readonly TabNote[])[], meter?: Meter): SequencePhrase[] {
   return phrases.map((notes, index) => ({
     id, number: index + 1, phraseCount: phrases.length, bpm, meter,
     notes: notes.map(([string, fret, finger, beats = 1, pluck], noteIndex) => ({

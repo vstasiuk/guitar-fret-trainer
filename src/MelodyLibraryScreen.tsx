@@ -13,22 +13,15 @@ import { themedStyles } from './theme';
 
 type LibraryText = {
   title: string;
-  firstBar: string;
-  unavailable: string;
   sections: Record<MelodySectionId, string>;
 };
 
 export const melodyLibraryText: Record<Language, LibraryText> = {
-  uk: { title: 'Бібліотека мелодій', firstBar: 'Перший такт', unavailable: 'Ноти й таби ще не додано',
-    sections: { intro: 'Вступ', verse: 'Куплет', chorus: 'Приспів', solo: 'Соло', outro: 'Кінцівка', theme: 'Основна тема' } },
-  en: { title: 'Melody library', firstBar: 'First bar', unavailable: 'Sheet music and tabs are pending',
-    sections: { intro: 'Intro', verse: 'Verse', chorus: 'Chorus', solo: 'Solo', outro: 'Outro', theme: 'Main theme' } },
-  de: { title: 'Melodiebibliothek', firstBar: 'Erster Takt', unavailable: 'Noten und Tabs folgen',
-    sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', solo: 'Solo', outro: 'Outro', theme: 'Hauptthema' } },
-  fr: { title: 'Bibliothèque de mélodies', firstBar: 'Première mesure', unavailable: 'Partition et tablature à venir',
-    sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', solo: 'Solo', outro: 'Outro', theme: 'Thème principal' } },
-  es: { title: 'Biblioteca de melodías', firstBar: 'Primer compás', unavailable: 'Partitura y tablatura pendientes',
-    sections: { intro: 'Intro', verse: 'Estrofa', chorus: 'Estribillo', solo: 'Solo', outro: 'Final', theme: 'Tema principal' } },
+  uk: { title: 'Бібліотека мелодій', sections: { theme: 'Основна тема' } },
+  en: { title: 'Melody library', sections: { theme: 'Main theme' } },
+  de: { title: 'Melodiebibliothek', sections: { theme: 'Hauptthema' } },
+  fr: { title: 'Bibliothèque de mélodies', sections: { theme: 'Thème principal' } },
+  es: { title: 'Biblioteca de melodías', sections: { theme: 'Tema principal' } },
 };
 
 type Playback = {
@@ -46,20 +39,16 @@ export function MelodyLibraryScreen({ selection, open, ...playback }: Playback &
   const t = melodyLibraryText[language];
   const pieces = pathSequenceText[language].pieces;
 
-  if (selection?.section?.phrases?.length) {
+  if (selection?.section) {
     const { melody, section } = selection;
-    return <MelodyPractice key={`${melody.id}:${section.id}`} phrases={selection.section.phrases} {...playback} />;
+    return <MelodyPractice key={`${melody.id}:${section.id}`} phrases={section.phrases} {...playback} />;
   }
   if (selection) return <>
-    {selection.melody.sections.map(section => {
-      const available = !!section.phrases?.length;
-      return <LibraryRow key={section.id} title={t.sections[section.id]}
-        detail={available ? (section.id === 'intro' ? t.firstBar : undefined) : t.unavailable}
-        onPress={available ? () => open({ melody: selection.melody, section }) : undefined} />;
-    })}
+    {selection.melody.sections.map(section => <LibraryRow key={section.id} title={t.sections[section.id]}
+      onPress={() => open({ melody: selection.melody, section })} />)}
   </>;
   return <>
-    {melodyLibrary.map(melody => <LibraryRow key={melody.id} title={pieces[melody.id][0]} detail={melody.artist}
+    {melodyLibrary.map(melody => <LibraryRow key={melody.id} title={pieces[melody.id][0]}
       onPress={() => open({ melody })} />)}
   </>;
 }
@@ -74,16 +63,11 @@ function MelodyPractice({ phrases, ...playback }: Playback & { phrases: readonly
   </>;
 }
 
-function LibraryRow({ title, detail, onPress }: { title: string; detail?: string; onPress?: () => void }) {
+function LibraryRow({ title, onPress }: { title: string; onPress: () => void }) {
   const styles = useStyles();
-  const labels = <View style={styles.labels}>
-    <Text style={styles.title}>{title}</Text>
-    {detail && <Text style={styles.detail}>{detail}</Text>}
-  </View>;
-  if (!onPress) return <View style={styles.card}>{labels}</View>;
   return <Pressable accessibilityRole="button" onPress={onPress}
     style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-    {labels}
+    <Text style={styles.title}>{title}</Text>
     <Text accessible={false} style={styles.arrow}>›</Text>
   </Pressable>;
 }
@@ -91,9 +75,7 @@ function LibraryRow({ title, detail, onPress }: { title: string; detail?: string
 const useStyles = themedStyles(p => StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, minHeight: 52,
     backgroundColor: p.surface, borderWidth: 1, borderColor: p.border, borderRadius: radius.md },
-  labels: { flex: 1, gap: space.xs },
-  title: { ...type.body, color: p.ink, fontWeight: '700' },
-  detail: { ...type.caption, color: p.secondary },
+  title: { flex: 1, ...type.body, color: p.ink, fontWeight: '700' },
   arrow: { fontSize: 24, color: p.accent },
   pressed: { opacity: 0.72 },
 }));

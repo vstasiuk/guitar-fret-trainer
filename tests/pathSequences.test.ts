@@ -54,18 +54,10 @@ test('the arpeggio separates the bass thumb from the three plucking fingers', ()
   assert.deepEqual(phrase.notes.map(note => note.position.pitch), [40, 55, 59, 64, 45, 57, 60, 64]);
 });
 
-test('the melody library starts with Metallica and opens the six-note guitar excerpt on the correct strings', () => {
-  const [metallica, beethoven, mozart] = melodyLibrary;
-  assert.equal(metallica.id, 'nothingElseMatters');
-  assert.deepEqual(metallica.sections.map(section => section.id), ['intro', 'verse', 'chorus', 'solo', 'outro']);
-  const [intro, ...pending] = metallica.sections;
-  const [phrase] = intro.phrases!;
-  assert.ok(pending.every(section => section.phrases === undefined));
-  assert.equal(phrase.meter, '6/8');
-  assert.deepEqual(phrase.notes.map(note => note.position.string), [6, 3, 2, 1, 2, 3]);
-  assert.ok(phrase.notes.every(note => note.position.fret === 0 && matchesSequenceNote(note, note.position.pitch)));
-  assert.ok(Math.abs(phrase.notes.reduce((total, note) => total + note.beats, 0) - 2) < 1e-9);
-  assert.deepEqual([...beethoven.sections[0].phrases!, ...mozart.sections[0].phrases!], pathSequences.classicalMelodies);
+test('the melody library reuses the two classical guitar excerpts', () => {
+  assert.deepEqual(melodyLibrary.map(melody => melody.id), ['odeToJoy', 'nightMusic']);
+  assert.deepEqual(melodyLibrary.flatMap(melody => melody.sections.flatMap(section => section.phrases)),
+    pathSequences.classicalMelodies);
 });
 
 test('notation keeps two measures per row and uses pulse-relative durations', () => {
@@ -74,8 +66,8 @@ test('notation keeps two measures per row and uses pulse-relative durations', ()
   const [scale] = pathSequences.scales;
   const scaleBars = measureRows(scale.notes, '4/4').flat();
   assert.deepEqual(scaleBars.map(bar => bar.reduce((total, { note }) => total + note.beats, 0)), [4, 4, 4, 4]);
-  const [intro] = melodyLibrary[0].sections[0].phrases!;
-  assert.deepEqual(measureRows(intro.notes, '6/8').map(row => row.map(bar => bar.length)), [[6]]);
+  const sixEighthNotes = Array.from({ length: 6 }, () => ({ beats: 1 / 3 }));
+  assert.deepEqual(measureRows(sixEighthNotes, '6/8').map(row => row.map(bar => bar.length)), [[6]]);
   assert.equal(writtenDuration(1 / 3, '6/8').flagged, true);
   assert.equal(writtenDuration(0.5, '4/4').flagged, true);
   assert.equal(writtenDuration(1.5, '4/4').dotted, true);
