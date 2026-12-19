@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { tempo } from '../src/metronome.ts';
 import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle } from '../src/tempoDialMath.ts';
 
 const size = 176;
@@ -69,4 +70,21 @@ test('one continuous drag can go through several turns and travel across the who
     }
     assert.equal(bpm, firstTurnLimit);
   }
+});
+
+test('slow rotation reaches each BPM in order and never skips a number after a delayed sample', () => {
+  let bpm = 120;
+  let angle = 0;
+  const visited = [];
+  for (let sample = 0; sample < 36; sample++) {
+    const nextAngle = angle + Math.PI / 12;
+    const next = tempoAfterRotation(bpm, angle, tempoDialAngle(
+      center + 77 * Math.sin(nextAngle), center - 77 * Math.cos(nextAngle), size,
+    )!, 140);
+    if (tempo(next) !== tempo(bpm)) visited.push(tempo(next));
+    angle = Math.atan2(Math.sin(nextAngle), Math.cos(nextAngle));
+    bpm = next;
+  }
+  assert.deepEqual(visited, Array.from({ length: 36 }, (_, index) => 121 + index));
+  assert.equal(tempo(tempoAfterRotation(120, 0, -Math.PI / 2, 800)), 119);
 });

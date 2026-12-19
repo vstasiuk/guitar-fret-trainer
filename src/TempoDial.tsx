@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { AndroidHaptics, performAndroidHapticsAsync, selectionAsync } from 'expo-haptics';
 import { maxTempo, minTempo, tempo } from './metronome';
 import { isTempoDialTouch, tempoAfterRotation, tempoDialAngle } from './tempoDialMath';
 import { themedStyles } from './theme';
@@ -9,6 +10,8 @@ const diameter = 164;
 const touchPadding = 6;
 const touchSize = diameter + 2 * touchPadding;
 const tickCount = 32;
+const minHapticInterval = 48;
+const androidDialTick = Number(Platform.Version) >= 34 ? AndroidHaptics.Segment_Frequent_Tick : AndroidHaptics.Clock_Tick;
 const tickSpacing = 360 / tickCount;
 const ticks = Array.from({ length: tickCount }, (_, index) => {
   const degrees = index * tickSpacing;
@@ -28,6 +31,7 @@ type Gesture = {
   offsetY: number;
   angle: number | undefined;
   time: number;
+  lastHapticTime: number;
   bpm: number;
 };
 
@@ -44,6 +48,7 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
 }) {
   const styles = useStyles();
   const gesture = useRef<Gesture | undefined>(undefined);
+  const hapticsAvailable = useRef(Platform.OS === 'ios' || Platform.OS === 'android');
   const displayedBpm = preview ?? bpm;
 
   useEffect(() => {
@@ -101,6 +106,7 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
           offsetY: touch.locationY - touch.pageY,
           angle: tempoDialAngle(touch.locationX, touch.locationY, touchSize),
           time: touch.timestamp,
+          lastHapticTime: -Infinity,
           bpm,
         };
         onPreview(bpm);
@@ -120,7 +126,15 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
         const angle = tempoDialAngle(touch.pageX + current.offsetX, touch.pageY + current.offsetY, touchSize);
         if (angle !== undefined && current.angle !== undefined) {
           const next = tempoAfterRotation(current.bpm, current.angle, angle, touch.timestamp - current.time);
-          if (tempo(next) !== tempo(current.bpm)) onPreview(tempo(next));
+          const nextBpm = tempo(next);
+          if (nextBpm !== tempo(current.bpm)) {
+            onPreview(nextBpm);
+            if (hapticsAvailable.current && touch.timestamp - current.lastHapticTime >= minHapticInterval) {
+              current.lastHapticTime = touch.timestamp;
+              const feedback = Platform.OS === 'android' ? performAndroidHapticsAsync(androidDialTick) : selectionAsync();
+              void feedback.catch(() => { hapticsAvailable.current = false; });
+            }
+          }
           current.bpm = next;
         }
         current.angle = angle;

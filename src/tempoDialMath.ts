@@ -1,6 +1,10 @@
 import { maxTempo, minTempo } from './metronome.ts';
 
 const fullTurn = 2 * Math.PI;
+const fineRotationSpeed = 0.35;
+const fullRotationSpeed = 1.5;
+const fineBpmPerTurn = 24;
+const fastBpmPerTurn = 216;
 
 export function isTempoDialTouch(x: number, y: number, size: number): boolean {
   const radius = Math.hypot(x - size / 2, y - size / 2);
@@ -18,7 +22,11 @@ export function tempoAfterRotation(bpm: number, previous: number, current: numbe
   const angle = ((current - previous + 3 * Math.PI) % fullTurn) - Math.PI;
   const turns = angle / fullTurn;
   const turnsPerSecond = Math.abs(turns) * 1000 / Math.max(8, elapsedMs);
-  const bpmPerTurn = 36 + 180 * Math.min(turnsPerSecond / 1.5, 1);
-  // Keep fractional movement between events and discard overshoot at the limits.
-  return Math.max(minTempo, Math.min(maxTempo, bpm + turns * bpmPerTurn));
+  const acceleration = Math.max(0, Math.min(1,
+    (turnsPerSecond - fineRotationSpeed) / (fullRotationSpeed - fineRotationSpeed)));
+  const bpmPerTurn = fineBpmPerTurn + (fastBpmPerTurn - fineBpmPerTurn) * acceleration ** 2;
+  const change = turns * bpmPerTurn;
+  // A slow gesture can only advance one displayed BPM per sample, even after a delayed event.
+  const step = acceleration === 0 ? Math.max(-1, Math.min(1, change)) : change;
+  return Math.max(minTempo, Math.min(maxTempo, bpm + step));
 }
