@@ -72,6 +72,14 @@ function stopNotePlayback() {
   return guitarAudio?.stop();
 }
 
+const playLearningReference = guitarAudio
+  ? (pitch: number) => guitarAudio.playReference?.(pitch) ?? guitarAudio.play(pitch)
+  : undefined;
+
+function playLearningNote(pitch: number) {
+  void playLearningReference?.(pitch).catch(error => console.warn('Could not play learning note', error));
+}
+
 function playNote(pitch: number, enabled: boolean) {
   if (enabled) {
     void guitarAudio?.play(pitch).catch((error) => console.warn('Could not play guitar audio', error));
@@ -1417,13 +1425,13 @@ function Trainer() {
             {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
               progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
               openLibrary={() => { setMelodySelection(undefined); setPage('melody-library'); }} libraryLabel={melodyText.title}
-              open={openLearningStep} scrollTo={scrollPath} play={pitch => playNote(pitch, settings.noteSound)}
-              playReference={guitarAudio ? pitch => guitarAudio.playReference?.(pitch) ?? guitarAudio.play(pitch) : undefined}
+              open={openLearningStep} scrollTo={scrollPath} play={playLearningNote}
+              playReference={playLearningReference}
               stopReference={stopNotePlayback} />}
             {page === 'melody-library' && <MelodyLibraryScreen settings={settings} selection={melodySelection}
               open={selection => { setMelodySelection(selection); scrollPath(0, false); }}
-              play={pitch => playNote(pitch, settings.noteSound)}
-              playReference={guitarAudio ? pitch => guitarAudio.playReference?.(pitch) ?? guitarAudio.play(pitch) : undefined}
+              play={playLearningNote}
+              playReference={playLearningReference}
               stopReference={stopNotePlayback} />}
             {page === 'practice-settings' && <>
               <PracticeSettings settings={settings} update={updateSettings} />

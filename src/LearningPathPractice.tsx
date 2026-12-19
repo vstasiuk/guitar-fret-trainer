@@ -281,7 +281,7 @@ export function LearningPathPractice({ step, playReference, stopReference, ...pr
   if (step === 'rhythm') return <PulsePractice {...props} />;
   if (step === 'chords') return <ChordPractice {...props} />;
   if (step === 'fingers') return <FingerPathPractice {...props} />;
-  if (isSequenceStep(step)) return <PathSequencePractice {...props} phrases={pathSequences[step]}
+  if (isSequenceStep(step)) return <PathSequencePractice {...props} phrases={pathSequences[step]} showWholeScale={step === 'scales'}
     playReference={playReference} stopReference={stopReference} />;
   return <BoardPractice {...props} step={step} />;
 }

@@ -15,7 +15,7 @@ import type { SequenceNote, SequencePhrase } from './pathSequences';
 import { pathSequenceText } from './pathSequenceTranslations';
 import { SettingsSegments } from './settingsUI';
 import { staffPlacement } from './staff';
-import { StaffNote } from './StaffNote';
+import { StaffNote, StaffScale } from './StaffNote';
 import { themedStyles } from './theme';
 import { translations } from './translations';
 import { useGuitarPractice } from './useGuitarPractice';
@@ -23,9 +23,10 @@ import { useMetronomePlayback } from './useMetronomePlayback';
 
 type DemoRun = { timer?: ReturnType<typeof setTimeout> };
 
-export function PathSequencePractice({ settings, phrases, play, playReference, stopReference, onProgress, onSolved, reset }: {
+export function PathSequencePractice({ settings, phrases, showWholeScale, play, playReference, stopReference, onProgress, onSolved, reset }: {
   settings: Settings;
   phrases: readonly SequencePhrase[];
+  showWholeScale?: boolean;
   play: (pitch: number) => void;
   playReference?: (pitch: number) => Promise<void>;
   stopReference: () => Promise<void> | undefined;
@@ -67,6 +68,7 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
   const runningPulse = guitar ? visualPulse : metronome.playing;
   const activeBeat = guitar ? visualBeat : metronome.beat.beat;
   const source = playingDemo ? phrase.notes[demoNote] : target;
+  const scaleVisible = showWholeScale && notation === 'staff';
   const boardSettings: Settings = {
     ...settings, first: 0,
     last: Math.max(3, ...phrase.notes.map(note => note.position.fret)),
@@ -191,8 +193,10 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
       <SettingsSegments options={[{ value: 'tab', label: t.tablature }, { value: 'staff', label: t.staff }]}
         value={notation} onChange={setNotation} />
     </>}
+    {scaleVisible && <StaffScale pitches={phrase.notes.map(note => note.position.pitch)} activeIndex={demoNote ?? index} language={language} />}
     {source && <>
       {notation === 'tab' ? <TabWindow language={language} notes={phrase.notes} index={demoNote ?? index} windowSize={meter === '6/8' ? 6 : 4} />
+        : scaleVisible ? <Text style={styles.body} accessibilityLiveRegion="polite">{showNoteNames(noteLabel(source.position.note, 'sharp'), language)}</Text>
         : <View style={styles.group}>
           <StaffNote placement={staffPlacement(source.position.pitch, 'sharp')}
             label={showNoteNames(noteLabel(source.position.note, 'sharp'), language)} />
@@ -207,6 +211,7 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
           <PathButton secondary onPress={microphone.retry}>{guitarText.retry}</PathButton>}
       </> : <Fretboard settings={boardSettings} hideInactiveStrings reference={source?.position}
         onSelect={playingDemo ? undefined : position => { play(position.pitch); submit(position); }} />}
+      {!guitar && !playReference && <Text style={styles.muted}>{metroText.unavailable}</Text>}
       {wrong && <Text accessibilityLiveRegion="polite" style={styles.body}>{guitar ? guitarText.wrong : ui.tryAgain}</Text>}
       <View style={styles.controls}>
         <PathButton secondary disabled={runningPulse || playingDemo || metronome.busy} onPress={() => setBpm(tempo(bpm - 5))}>−5</PathButton>
