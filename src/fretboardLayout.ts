@@ -24,3 +24,8 @@ export function shouldSuggestLandscape(first: number, last: number) {
 export function compactNoteRow(width: number, fontScale: number) {
   return width >= 7 * 40 + 6 * 4 && fontScale <= 1.2;
 }
+
+export function localizedNoteColumns(width: number, fontScale: number, gap: number) {
+  const minWidth = Math.ceil(88 * Math.max(1, fontScale));
+  return Math.max(1, Math.min(3, Math.floor((width + gap) / (minWidth + gap))));
+}

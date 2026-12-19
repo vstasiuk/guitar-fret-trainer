@@ -28,14 +28,14 @@ import type { LearningStep } from './learningPath';
 import { useLearningProgress } from './useLearningProgress';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
 import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayout';
-import { compactNoteRow, shouldSuggestLandscape } from './fretboardLayout';
+import { compactNoteRow, localizedNoteColumns, shouldSuggestLandscape } from './fretboardLayout';
 import { adjacentTheoryTopic, examples, restoreTheoryTopic, theoryLessons, theoryTopics } from './theory';
 import type { TheoryTopic } from './theory';
 import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theoryPractice';
 import { StaffNote } from './StaffNote';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
-  naturalNotes, noteColor, noteLabel, positionKey, preferredLanguage, readSettings, samePosition, selectNotePosition, showNoteNames, soundingNoteLabel, strings,
+  naturalNotes, noteColor, noteLabel, positionKey, preferredLanguage, readSettings, samePosition, selectNotePosition, showNoteNames, soundingNoteLabel, strings, ukrainianNoteName,
 } from './music';
 import type { Exercise, Position, Settings } from './music';
 import { staffPlacement } from './staff';
@@ -106,34 +106,49 @@ function Button({ children, onPress, secondary, disabled, selected }: {
   );
 }
 
-function AnswerChoices({ wide, compact, children }: { wide: boolean; compact: boolean; children: ReactNode }) {
+function AnswerChoices({ wide, compact, columns, children }: {
+  wide: boolean; compact: boolean; columns?: number; children: ReactNode[];
+}) {
   const styles = useStyles();
   return wide ? (
     <ScrollView horizontal style={styles.wideChoicesScroll} contentContainerStyle={[styles.choices, styles.wideChoices]}>
+  if (!wide && columns) return <View style={styles.noteChoiceGrid}>
+    {Array.from({ length: Math.ceil(children.length / columns) }, (_, row) => (
+      <View key={row} style={styles.noteChoiceRow}>{children.slice(row * columns, (row + 1) * columns)}</View>
+    ))}
+  </View>;
       {children}
     </ScrollView>
   ) : <View style={[styles.choices, compact && styles.compactChoices]}>{children}</View>;
 }
 
-function Choice({ label, selected, onPress, large, color, compact, gridWidth }: {
+function Choice({ label, selected, onPress, large, color, compact, gridWidth, noteTile }: {
   label: string; selected: boolean; onPress: () => void; large?: boolean; color?: string; compact?: boolean; gridWidth?: number;
 }) {
   const styles = useStyles();
+  noteTile?: { caption: string; accessibilityLabel: string; minHeight: number; width?: number };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [
+      accessibilityLabel={noteTile?.accessibilityLabel}
         styles.choice, large && styles.largeChoice, selected && styles.choiceSelected,
-        color && { backgroundColor: color, borderColor: color }, compact && styles.compactChoice, gridWidth !== undefined && [styles.settingsGridChoice, { width: gridWidth }], pressed && styles.pressed,
+        color && { backgroundColor: color, borderColor: color }, compact && styles.compactChoice,
+        gridWidth !== undefined && [styles.settingsGridChoice, { width: gridWidth }],
+        noteTile && [styles.noteChoiceTile, { minHeight: noteTile.minHeight, width: noteTile.width, flex: noteTile.width ? undefined : 1 }],
+        pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.choiceText, large && styles.largeChoiceText, gridWidth !== undefined && styles.settingsGridChoiceText, selected && styles.choiceTextLight, color && styles.noteColorText]}>
+      <Text style={[styles.choiceText, large && styles.largeChoiceText, noteTile && styles.noteChoiceLabel, gridWidth !== undefined && styles.settingsGridChoiceText, selected && styles.choiceTextLight, color && styles.noteColorText]}>
         {label}
       </Text>
     </Pressable>
   );
+      {noteTile && <Text style={[styles.choiceText, styles.noteChoiceCaption, color && styles.noteColorText]}>
+        {noteTile.caption}
+      </Text>}
 }
 
 function LanguageSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
@@ -730,7 +745,8 @@ function Trainer() {
   const [orientationReady, setOrientationReady] = useState(false);
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const compactAnswers = compactNoteRow(Math.min(690, width - insets.left - insets.right - 2 * space.lg), fontScale);
+  const quizWidth = Math.min(690, width - insets.left - insets.right - 2 * space.lg);
+  const compactAnswers = compactNoteRow(quizWidth, fontScale);
   const [theoryTopic, setTheoryTopic] = useState<TheoryTopic>('notes');
   const theoryTopicChanged = useRef(false);
   const theoryTopicWrites = useRef(Promise.resolve());
@@ -1074,6 +1090,7 @@ function Trainer() {
       : undefined;
     const foundPositions = guitarMatches ?? (findingAll ? search.found : undefined);
     const shownNote = usingStaff ? (findingAll || findStaffEnabled ? undefined : touchLabel) : expected;
+    const localizedGrid = settings.language === 'uk' && settings.mode === 'advanced' && !usingStaff;
     const prompt = guitar ? `${guitarText.prompt} · ${guitarLabel}`
       : findingAll ? text.findAllPrompt(shownNote, settings.first, settings.last)
         : naming ? text.namePrompt : text.findPrompt(shownNote, target.string);
@@ -1170,7 +1187,7 @@ function Trainer() {
               {feedback && touchStaffTarget && naming && <StaffNote placement={touchStaffTarget} />}
             </View>
             {naming && !feedback && (
-              <AnswerChoices wide={wide} compact={compact}>
+              <AnswerChoices wide={wide} compact={compact} columns={localizedGrid ? localizedNoteColumns(quizWidth, fontScale, space.sm) : undefined}>
                 {(settings.mode === 'basic' ? naturalNotes : chromaticNotes).map((note) => {
                   const color = settings.noteColors ? noteColor(note) : undefined;
                   const pitch = target.pitch - target.note + note;
@@ -1184,8 +1201,16 @@ function Trainer() {
                       </Pressable>
                     );
                   }
-                  return <Choice key={note} label={label(noteLabel(note, notation))} selected={false} large={settings.language !== 'uk'} compact={compact}
-                    color={color} onPress={() => answer(note, pitch)} />;
+                  const letters = noteLabel(note, notation);
+                  return <Choice key={note} label={localizedGrid ? letters : label(letters)}
+                    selected={false} large={settings.language !== 'uk'} compact={compact} color={color}
+                    noteTile={localizedGrid ? {
+                      caption: letters.split(' / ').map(name => ukrainianNoteName(name) ?? name).join('\n'),
+                      accessibilityLabel: label(letters),
+                      minHeight: (notation === 'both' ? 70 : 54) * Math.max(1, fontScale),
+                      width: wide ? Math.ceil(100 * Math.max(1, fontScale)) : undefined,
+                    } : undefined}
+                    onPress={() => answer(note, pitch)} />;
                 })}
               </AnswerChoices>
             )}
@@ -1433,6 +1458,11 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   guitarFeedbackRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   guitarFeedbackLabel: { flexShrink: 1 },
   incorrect: { color: palette.error },
+  noteChoiceGrid: { gap: space.sm },
+  noteChoiceRow: { flexDirection: 'row', gap: space.sm },
+  noteChoiceTile: { minWidth: 0, paddingHorizontal: space.xs, paddingVertical: space.xs, gap: 2 },
+  noteChoiceLabel: { textAlign: 'center' },
+  noteChoiceCaption: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
   streakCard: { padding: space.lg, gap: space.md },
   streakHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   streakFlame: { fontSize: 46 },

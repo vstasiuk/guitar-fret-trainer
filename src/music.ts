@@ -86,12 +86,17 @@ const ukrainianNoteNames: Partial<Record<string, string>> = {
   C: 'до', D: 'ре', E: 'мі', F: 'фа', G: 'соль', A: 'ля', B: 'сі',
 };
 
+export function ukrainianNoteName(name: string) {
+  const ukrainian = ukrainianNoteNames[name[0]];
+  const accidental = name.includes('♯') ? '-дієз' : name.includes('♭') ? '-бемоль' : '';
+  return ukrainian ? ukrainian + accidental : undefined;
+}
+
 export function showNoteNames(label: string, language: Language) {
   if (language !== 'uk') return label;
   return label.split(' / ').map(name => {
-    const ukrainian = ukrainianNoteNames[name[0]];
-    const accidental = name.includes('♯') ? '-дієз' : name.includes('♭') ? '-бемоль' : '';
-    return ukrainian ? `${name} (${ukrainian}${accidental})` : name;
+    const ukrainian = ukrainianNoteName(name);
+    return ukrainian ? `${name} (${ukrainian})` : name;
   }).join(' / ');
 }
 

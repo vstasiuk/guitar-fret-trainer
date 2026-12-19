@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fretboardLayout, shouldSuggestLandscape } from '../src/fretboardLayout.ts';
+import { fretboardLayout, localizedNoteColumns, shouldSuggestLandscape } from '../src/fretboardLayout.ts';
 
 test('landscape fills available width and height with all 13 fret positions', () => {
   const layout = fretboardLayout(720, 280, 13);
@@ -43,4 +43,11 @@ test('seven note buttons use a compact row on standard phones and wrap at large 
   assert.equal(compactNoteRow(350, 1), true);
   assert.equal(compactNoteRow(280, 1), false);
   assert.equal(compactNoteRow(350, 1.4), false);
+});
+
+test('localized chromatic answers fit three columns and adapt to larger text or narrow screens', () => {
+  assert.equal(localizedNoteColumns(398, 1, 8), 3);
+  assert.equal(localizedNoteColumns(288, 1, 8), 3);
+  assert.equal(localizedNoteColumns(288, 1.4, 8), 2);
+  assert.equal(localizedNoteColumns(288, 2, 8), 1);
 });
