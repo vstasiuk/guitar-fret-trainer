@@ -85,7 +85,60 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
   }
 
   const amount = (displayedBpm - minTempo) / (maxTempo - minTempo);
-  return <View style={styles.dial}>
+  return <View
+    style={styles.dial}
+    collapsable={false}
+    onStartShouldSetResponder={({ nativeEvent: touch }) => !disabled
+      && touch.touches.length === 1 && isTempoDialTouch(touch.locationX, touch.locationY, touchSize)}
+    onResponderGrant={({ nativeEvent: touch }) => {
+      // Keep one coordinate system when the finger moves beyond the ring.
+      gesture.current = {
+        offsetX: touch.locationX - touch.pageX,
+        offsetY: touch.locationY - touch.pageY,
+        angle: tempoDialAngle(touch.locationX, touch.locationY, touchSize),
+        time: touch.timestamp,
+        lastHapticTime: -Infinity,
+        bpm,
+        startRotation: ringRotation.current,
+      };
+      onPreview(bpm);
+      onAdjustingChange(true);
+      // Tell React Native to block native parents from intercepting this touch.
+      return true;
+    }}
+    onResponderReject={() => finish(false)}
+    onTouchStart={({ nativeEvent: touch }) => { if (touch.touches.length > 1) finish(false); }}
+    onResponderMove={({ nativeEvent: touch }) => {
+      const current = gesture.current;
+      if (!current || disabled) return;
+      if (touch.touches.length > 1) {
+        finish(false);
+        return;
+      }
+      const angle = tempoDialAngle(touch.pageX + current.offsetX, touch.pageY + current.offsetY, touchSize);
+      if (angle !== undefined && current.angle !== undefined) {
+        const previousRotation = ringRotation.current;
+        const rotation = previousRotation + tempoDialDelta(current.angle, angle);
+        ringRotation.current = rotation;
+        ringAnimation.setValue(rotation);
+        if (tempoDialDetent(rotation) !== tempoDialDetent(previousRotation) &&
+          touch.timestamp - current.lastHapticTime >= minHapticInterval) {
+          current.lastHapticTime = touch.timestamp;
+          if (Platform.OS === 'android') void performAndroidHapticsAsync(AndroidHaptics.Clock_Tick).catch(() => {});
+          if (Platform.OS === 'ios') void impactAsync(ImpactFeedbackStyle.Light).catch(() => {});
+        }
+        const next = tempoAfterRotation(current.bpm, current.angle, angle, touch.timestamp - current.time);
+        const nextBpm = tempo(next);
+        if (nextBpm !== tempo(current.bpm)) onPreview(nextBpm);
+        current.bpm = next;
+      }
+      current.angle = angle;
+      current.time = touch.timestamp;
+    }}
+    onResponderRelease={() => finish(true)}
+    onResponderTerminationRequest={() => !gesture.current}
+    onResponderTerminate={() => finish(false)}
+  >
     <Animated.View pointerEvents="none" style={[styles.outerRing, { transform: [{ rotate: ringTransform }] }]}>
       {ticks.map(({ degrees, major }, index) => (
         <View key={degrees} style={[styles.notch, dialPosition(degrees, 47.25),
@@ -114,64 +167,15 @@ export function TempoDial({ bpm, preview, label, hint, disabled, onPreview, onCo
         const action = event.nativeEvent.actionName;
         if (action === 'increment' || action === 'decrement') onCommit(tempo(bpm + (action === 'increment' ? 1 : -1)));
       }}
-      onStartShouldSetResponder={({ nativeEvent: touch }) => !disabled
-        && touch.touches.length === 1 && isTempoDialTouch(touch.locationX, touch.locationY, touchSize)}
-      onResponderGrant={({ nativeEvent: touch }) => {
-        // Keep one coordinate system when the finger moves beyond the ring.
-        gesture.current = {
-          offsetX: touch.locationX - touch.pageX,
-          offsetY: touch.locationY - touch.pageY,
-          angle: tempoDialAngle(touch.locationX, touch.locationY, touchSize),
-          time: touch.timestamp,
-          lastHapticTime: -Infinity,
-          bpm,
-          startRotation: ringRotation.current,
-        };
-        onPreview(bpm);
-        onAdjustingChange(true);
-        // Tell React Native to block native parents from intercepting this touch.
-        return true;
-      }}
-      onResponderReject={() => finish(false)}
-      onTouchStart={({ nativeEvent: touch }) => { if (touch.touches.length > 1) finish(false); }}
-      onResponderMove={({ nativeEvent: touch }) => {
-        const current = gesture.current;
-        if (!current || disabled) return;
-        if (touch.touches.length > 1) {
-          finish(false);
-          return;
-        }
-        const angle = tempoDialAngle(touch.pageX + current.offsetX, touch.pageY + current.offsetY, touchSize);
-        if (angle !== undefined && current.angle !== undefined) {
-          const previousRotation = ringRotation.current;
-          const rotation = previousRotation + tempoDialDelta(current.angle, angle);
-          ringRotation.current = rotation;
-          ringAnimation.setValue(rotation);
-          if (tempoDialDetent(rotation) !== tempoDialDetent(previousRotation) &&
-            touch.timestamp - current.lastHapticTime >= minHapticInterval) {
-            current.lastHapticTime = touch.timestamp;
-            if (Platform.OS === 'android') void performAndroidHapticsAsync(AndroidHaptics.Clock_Tick).catch(() => {});
-            if (Platform.OS === 'ios') void impactAsync(ImpactFeedbackStyle.Light).catch(() => {});
-          }
-          const next = tempoAfterRotation(current.bpm, current.angle, angle, touch.timestamp - current.time);
-          const nextBpm = tempo(next);
-          if (nextBpm !== tempo(current.bpm)) onPreview(nextBpm);
-          current.bpm = next;
-        }
-        current.angle = angle;
-        current.time = touch.timestamp;
-      }}
-      onResponderRelease={() => finish(true)}
-      onResponderTerminationRequest={() => !gesture.current}
-      onResponderTerminate={() => finish(false)}
-      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+      style={styles.adjustableRing}
     />
-    <View pointerEvents="box-none" style={styles.transport}>{transport}</View>
+    {transport}
   </View>;
 }
 
 const useStyles = themedStyles(palette => StyleSheet.create({
-  dial: { width: touchSize, height: touchSize, alignSelf: 'center' },
+  dial: { width: touchSize, height: touchSize, alignSelf: 'center', justifyContent: 'center', alignItems: 'center' },
   outerRing: { position: 'absolute', width: outerDiameter, height: outerDiameter, top: touchPadding, left: touchPadding,
     borderRadius: outerDiameter / 2, borderWidth: 1, borderColor: palette.dialNotch, backgroundColor: palette.dialRing },
   notch: { position: 'absolute', width: 2, height: 4, marginLeft: -1, marginTop: -2,
@@ -186,5 +190,5 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   filledTick: { backgroundColor: palette.warning, width: 4, marginLeft: -2, borderRadius: 2 },
   gripMark: { backgroundColor: palette.gold, width: 4, marginLeft: -2, borderRadius: 2 },
   marker: { position: 'absolute', width: 10, height: 10, marginLeft: -5, marginTop: -5, borderRadius: 5, backgroundColor: palette.accent },
-  transport: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  adjustableRing: { position: 'absolute', top: 0, left: 0, right: 0, height: faceInset + diameter * 0.22 },
 }));
