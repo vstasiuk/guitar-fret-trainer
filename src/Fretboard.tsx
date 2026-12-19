@@ -3,7 +3,7 @@ import type { ComponentRef } from 'react';
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, positionKey, samePosition, strings } from './music';
+import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, positionKey, samePosition, showNoteNames, strings } from './music';
 import type { Position, Settings } from './music';
 import type { KnowledgeStatus, PositionKnowledge } from './practiceHistory';
 import { fretboardLayout, fretLabelWidth } from './fretboardLayout';
@@ -18,6 +18,7 @@ type Props = {
   settings: Settings;
   map?: boolean;
   wide?: boolean;
+  hideInactiveStrings?: boolean;
   example?: readonly Position[];
   target?: Position;
   reference?: Position;
@@ -29,7 +30,7 @@ type Props = {
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, wide, example, target, reference, tapped, solution, found, knowledge, focusFret, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, hideInactiveStrings, example, target, reference, tapped, solution, found, knowledge, focusFret, onSelect }: Props) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
@@ -44,6 +45,7 @@ export function Fretboard({ settings, map, wide, example, target, reference, tap
   const compactFooter = wide ? { height: 18 } : undefined;
   const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
   const text = translations[settings.language];
+  const visibleStrings = hideInactiveStrings ? strings.filter(string => settings.strings.includes(string.number)) : strings;
 
   useEffect(() => {
     const leadingColumns = focusFret !== undefined ? Math.max(0, focusFret - first)
@@ -56,7 +58,7 @@ export function Fretboard({ settings, map, wide, example, target, reference, tap
     <View style={[styles.board, wide && { flex: 1 }]} onLayout={({ nativeEvent: { layout } }) => setSize(old => old.width === layout.width && old.height === layout.height ? old : { width: layout.width, height: layout.height })}>
       <View style={styles.labels}>
         <Text style={[styles.index, compactIndex]}>{text.fret}</Text>
-        {strings.map((string) => (
+        {visibleStrings.map((string) => (
           <View key={string.number} style={[styles.label, rowSize]}>
             <Text style={styles.labelNumber}>{string.number}</Text>
             <Text style={styles.labelText}>{string.name}</Text>
@@ -68,7 +70,7 @@ export function Fretboard({ settings, map, wide, example, target, reference, tap
         {frets.slice(first, last + 1).map((fret) => (
           <View key={fret} style={{ width: fret === 0 ? openWidth : columnWidth }}>
             <Text style={[styles.index, compactIndex]}>{fret}</Text>
-            {strings.map((string) => {
+            {visibleStrings.map((string) => {
               const position = positionAt(string.number, fret);
               const noteAllowed = settings.mode === 'advanced' || naturalNotes.includes(position.note);
               const enabled = (map || settings.strings.includes(string.number)) && (!knowledge || noteAllowed);
@@ -115,13 +117,14 @@ export function Fretboard({ settings, map, wide, example, target, reference, tap
               const cell = [styles.cell, rowSize, fret === 0 && styles.open, !enabled && styles.inactive,
                 (map || exampleNote || knowledge) && selected && styles.mapSelected];
               const description = text.fretPosition(string.number, fret);
+              const spokenLabel = showNoteNames(label, settings.language);
               if (onSelect && enabled && (!(map || example) || showNote)) {
                 return (
                   <Pressable
                     key={string.number}
                     accessibilityRole="button"
                     accessibilityLabel={knowledgeStatus ? `${description}, ${text.knowledgeStatus[knowledgeStatus]}`
-                      : showNote ? `${description}, ${label}` : description}
+                      : showNote ? `${description}, ${spokenLabel}` : description}
                     accessibilityState={map || example || knowledge ? { selected: Boolean(selected) }
                       : found ? { selected: Boolean(correct) } : undefined}
                     style={({ pressed }) => [...cell, pressed && styles.pressed]}
@@ -137,7 +140,7 @@ export function Fretboard({ settings, map, wide, example, target, reference, tap
                   key={string.number}
                   style={cell}
                   accessible={Boolean(highlighted || showNote)}
-                  accessibilityLabel={showNote ? `${description}, ${label}` : description}
+                  accessibilityLabel={showNote ? `${description}, ${spokenLabel}` : description}
                 >
                   {content}
                 </View>

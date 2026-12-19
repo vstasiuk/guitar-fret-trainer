@@ -82,6 +82,19 @@ export function soundingNoteLabel(pitch: number, notation: Notation) {
   return noteLabel(pitch % 12, notation).split(' / ').map(name => name + octave).join(' / ');
 }
 
+const ukrainianNoteNames: Partial<Record<string, string>> = {
+  C: 'до', D: 'ре', E: 'мі', F: 'фа', G: 'соль', A: 'ля', B: 'сі',
+};
+
+export function showNoteNames(label: string, language: Language) {
+  if (language !== 'uk') return label;
+  return label.split(' / ').map(name => {
+    const ukrainian = ukrainianNoteNames[name[0]];
+    const accidental = name.includes('♯') ? '-дієз' : name.includes('♭') ? '-бемоль' : '';
+    return ukrainian ? `${name} (${ukrainian}${accidental})` : name;
+  }).join(' / ');
+}
+
 export function noteColor(note: number) {
   return naturalNoteColors[note];
 }

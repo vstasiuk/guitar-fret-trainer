@@ -1,3 +1,4 @@
+import { learningPathText } from './learningPathTranslations';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -109,6 +110,7 @@ export function ChordPracticeScreen({ settings }: { settings: Settings }) {
   return <>
     <View style={styles.card}>
       <Text style={styles.secondary}>{t.hint}</Text>
+      <Text style={styles.secondary}>{learningPathText[settings.language].chordGoal}</Text>
       <View style={styles.tempoRow}>
         <Action label="−5" accessibilityLabel={`${metronome.speed} −5 BPM`} disabled={!editing || draft.bpm <= minTempo}
           onPress={() => edit(previous => ({ ...previous, bpm: tempo(previous.bpm - 5) }))} />

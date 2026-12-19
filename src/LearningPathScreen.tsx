@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { radius, space, type } from './design';
+import { learningSteps, nextLearningStep } from './learningPath';
+import type { LearningProgress, LearningStep } from './learningPath';
+import { LearningPathPractice, PathButton } from './LearningPathPractice';
+import { learningPathText } from './learningPathTranslations';
+import type { Settings } from './music';
+import { themedStyles } from './theme';
+
+const stepIcons: Record<LearningStep, string> = {
+  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', chords: '⇄', melody: '♫',
+};
+
+export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play }: {
+  settings: Settings;
+  step?: LearningStep;
+  progress?: LearningProgress;
+  readError: boolean;
+  retry: () => void;
+  save: (step?: LearningStep) => Promise<LearningProgress>;
+  open: (step?: LearningStep) => void;
+  scrollTo: (y: number, animated: boolean) => void;
+  play: (pitch: number) => void;
+}) {
+  const t = learningPathText[settings.language];
+  const styles = useStyles();
+  const [error, setError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  const mounted = useRef(true);
+  const activeStep = useRef(step);
+  activeStep.current = step;
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  async function changeStep(action: () => Promise<void>, next?: LearningStep) {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setError(false);
+    try {
+      await action();
+      if (mounted.current && activeStep.current === step) open(next);
+    } catch {
+      if (mounted.current && activeStep.current === step) setError(true);
+    } finally {
+      busy.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  }
+
+  if (!progress) return readError ? <>
+    <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>
+    <PathButton secondary onPress={retry}>{t.retry}</PathButton>
+  </> : <Text style={styles.muted}>{t.loading}</Text>;
+
+  if (step) return <LearningLesson key={step} settings={settings} step={step} play={play}
+    saving={saving} error={error} finish={() => void changeStep(async () => { await save(step); })} />;
+
+  const current = nextLearningStep(progress);
+  return <>
+    <View style={styles.intro}>
+      <Text accessibilityRole="header" style={styles.title}>{t.chapter}</Text>
+      <Text style={styles.body}>{current ? t.goal : t.finished}</Text>
+      <View accessible accessibilityRole="progressbar" accessibilityValue={{
+        min: 0, max: learningSteps.length, now: progress.completed.length,
+        text: t.progress(progress.completed.length, learningSteps.length),
+      }} style={styles.progress}>
+        <View style={[styles.progressFill, { width: `${progress.completed.length / learningSteps.length * 100}%` }]} />
+      </View>
+      <Text style={styles.muted}>{t.progress(progress.completed.length, learningSteps.length)}</Text>
+    </View>
+    {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
+    <PathTrail key={current ?? 'finished'} settings={settings} progress={progress} current={current} saving={saving}
+      scrollTo={scrollTo} open={selected => void changeStep(async () => {
+        if (!progress.started) await save();
+      }, selected)} />
+  </>;
+}
+
+function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
+  settings: Settings; progress: LearningProgress; current?: LearningStep; saving: boolean;
+  scrollTo: (y: number, animated: boolean) => void; open: (step: LearningStep) => void;
+}) {
+  const t = learningPathText[settings.language];
+  const styles = useStyles();
+  const offset = useRef<number | undefined>(undefined);
+  const target = useRef<number | undefined>(undefined);
+  const focused = useRef(false);
+  function focusCurrent() {
+    if (focused.current || offset.current === undefined || target.current === undefined) return;
+    focused.current = true;
+    scrollTo(Math.max(0, offset.current + target.current - space.md), true);
+  }
+
+  return <View onLayout={event => {
+    offset.current = event.nativeEvent.layout.y;
+    focusCurrent();
+  }}>
+    {learningSteps.map((step, index) => {
+      const done = progress.completed.includes(step);
+      const next = step === current;
+      const locked = !done && !next;
+      const bend = index % 2 === 0;
+      return <View key={step} style={styles.stop} onLayout={event => {
+        if (!next || index === 0) return;
+        target.current = event.nativeEvent.layout.y;
+        focusCurrent();
+      }}>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.rail}>
+          {index > 0 && <View style={[styles.segment, styles.before, bend && styles.bend, (done || next) && styles.segmentDone]} />}
+          {index < learningSteps.length - 1 &&
+            <View style={[styles.segment, styles.after, !bend && styles.bend, done && styles.segmentDone]} />}
+          <View style={[styles.pin, bend && styles.shiftPin, done && styles.donePin, next && styles.nextPin]}>
+            <Text style={[styles.pinText, (done || next) && styles.onPin]}>{done ? '✓' : stepIcons[step]}</Text>
+          </View>
+        </View>
+        <View style={[styles.stopCard, next && styles.nextCard]}>
+          {next && <Text style={styles.eyebrow}>{t.nextUp}</Text>}
+          <Text accessibilityRole="header" style={styles.stopTitle}>{t.steps[step][0]}</Text>
+          <Text style={styles.muted}>{done ? t.completed : locked ? t.locked : t.steps[step][1]}</Text>
+          {!locked && <PathButton secondary={done} disabled={saving} onPress={() => open(step)}>
+            {done ? t.review : progress.started ? t.resume : t.begin}
+          </PathButton>}
+        </View>
+      </View>;
+    })}
+  </View>;
+}
+
+function LearningLesson({ settings, step, play, finish, saving, error }: {
+  settings: Settings; step: LearningStep; play: (pitch: number) => void; finish: () => void; saving: boolean; error: boolean;
+}) {
+  const [solved, setSolved] = useState(false);
+  const t = learningPathText[settings.language];
+  const styles = useStyles();
+  return <View style={styles.lesson}>
+    <Text style={styles.body}>{t.steps[step][1]}</Text>
+    <LearningPathPractice step={step} settings={settings} play={play} onSolved={() => setSolved(true)} reset={() => setSolved(false)} />
+    {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
+    {solved && <PathButton disabled={saving} onPress={finish}>{t.check}</PathButton>}
+  </View>;
+}
+
+const useStyles = themedStyles(p => StyleSheet.create({
+  intro: { gap: space.sm, backgroundColor: p.tint, borderRadius: radius.xl, padding: space.lg },
+  title: { ...type.heading, color: p.ink },
+  body: { ...type.body, color: p.ink },
+  muted: { ...type.caption, color: p.secondary },
+  progress: { height: 6, backgroundColor: p.track, borderRadius: radius.pill, overflow: 'hidden' },
+  progressFill: { height: '100%', backgroundColor: p.accent },
+  stop: { flexDirection: 'row', gap: space.sm, paddingBottom: space.md },
+  rail: { width: 54, alignItems: 'center', alignSelf: 'stretch' },
+  pin: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+    marginTop: space.md, backgroundColor: p.tint, borderWidth: 1, borderColor: p.border },
+  shiftPin: { transform: [{ translateX: -6 }] },
+  pinText: { color: p.secondary, fontSize: 15, fontWeight: '700' },
+  donePin: { backgroundColor: p.success, borderColor: p.success },
+  nextPin: { backgroundColor: p.accent, borderColor: p.accent },
+  onPin: { color: p.onAccent },
+  segment: { position: 'absolute', width: 3, left: 25, borderRadius: 2, backgroundColor: p.border },
+  before: { top: 0, height: 29 },
+  after: { top: 29, bottom: -space.md },
+  bend: { transform: [{ translateX: -6 }] },
+  segmentDone: { backgroundColor: p.accent },
+  stopCard: { flex: 1, gap: space.sm, borderWidth: 1, borderColor: p.border, borderRadius: radius.lg,
+    padding: space.md, backgroundColor: p.surface },
+  nextCard: { borderColor: p.accent, backgroundColor: p.tint },
+  eyebrow: { ...type.caption, color: p.accent, fontWeight: '700' },
+  stopTitle: { ...type.body, color: p.ink, fontWeight: '700' },
+  lesson: { gap: space.md },
+}));

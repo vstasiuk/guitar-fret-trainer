@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -22,6 +22,10 @@ import { ChordPracticeScreen } from './ChordPracticeScreen';
 import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { chordTranslations } from './chordTranslations';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
+import { LearningPathScreen } from './LearningPathScreen';
+import { learningPathText } from './learningPathTranslations';
+import type { LearningStep } from './learningPath';
+import { useLearningProgress } from './useLearningProgress';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
 import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayout';
 import { compactNoteRow, shouldSuggestLandscape } from './fretboardLayout';
@@ -31,7 +35,7 @@ import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theory
 import { StaffNote } from './StaffNote';
 import {
   availablePositions, chromaticNotes, defaults, frets, makeQuestions, matchesFindPosition,
-  naturalNotes, noteColor, noteLabel, positionKey, preferredLanguage, readSettings, samePosition, selectNotePosition, soundingNoteLabel, strings,
+  naturalNotes, noteColor, noteLabel, positionKey, preferredLanguage, readSettings, samePosition, selectNotePosition, showNoteNames, soundingNoteLabel, strings,
 } from './music';
 import type { Exercise, Position, Settings } from './music';
 import { staffPlacement } from './staff';
@@ -75,7 +79,7 @@ const languages = [
 const notationChoices = ['sharp', 'flat', 'both'] as const;
 
 type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'theory-practice'
-  | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
+  | 'learning-path' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
 
 function Button({ children, onPress, secondary, disabled, selected }: {
   children: ReactNode;
@@ -260,10 +264,12 @@ function FretboardMap({ settings, wide, learned, learnedSaving, onMarkLearned }:
       {!wide && <Text style={styles.muted}>{text.mapRange}</Text>}
       <View style={wide ? styles.wideBoardRow : undefined}>
       <Fretboard settings={settings} map wide={wide} tapped={position} onSelect={selectPosition} />
-      {placement && (
+      {position && (placement || settings.language === 'uk') && (
         <View style={[styles.mapNote, wide && styles.wideMapNote]}>
-          <StaffNote placement={placement} />
-          <Text accessibilityLiveRegion="polite" style={styles.heading}>{placement.label}</Text>
+          {placement && <StaffNote placement={placement} />}
+          <Text accessibilityLiveRegion="polite" style={styles.heading}>
+            {showNoteNames(placement?.label ?? noteLabel(position.note, settings.mode === 'basic' ? 'sharp' : settings.notation), settings.language)}
+          </Text>
         </View>
       )}
       </View>
@@ -415,8 +421,9 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   const staffPitch = !solvedBy && !hint && source ? source.pitch : target.pitch;
   const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
   const placement = staffPlacement(staffPitch, spelling);
-  const prompt = kind === 'note' ? text.findPrompt(noteLabel(target.note, notation), target.string)
-    : kind === 'written' ? practiceText.written(staffEnabled ? undefined : placement.label, target.string)
+  const namedTarget = showNoteNames(noteLabel(target.note, notation), settings.language);
+  const prompt = kind === 'note' ? text.findPrompt(namedTarget, target.string)
+    : kind === 'written' ? practiceText.written(staffEnabled ? undefined : showNoteNames(placement.label, settings.language), target.string)
     : kind === 'interval' ? practiceText.interval(target.pitch - question.source.pitch, target.string)
     : kind === 'degree' ? practiceText.degree(question.degree, target.string) : practiceText[kind](target.string);
   const fretsShown = questions.flatMap(item => 'source' in item ? [item.source.fret, item.target.fret] : [item.target.fret]);
@@ -426,7 +433,7 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   const notationCue = <>
     <ExerciseStringCue label={text.stringLabel} string={target.string} />
     {(staffEnabled || wide) && <ExerciseStaff placement={placement} visible={staffEnabled}
-      label={guitar ? soundingNoteLabel(staffPitch, notation) : placement.label} />}
+      label={showNoteNames(guitar ? soundingNoteLabel(staffPitch, notation) : placement.label, settings.language)} />}
   </>;
   function submit(answer: Position | number) {
     if (!question) return;
@@ -455,14 +462,14 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   </>;
   const visibleMistake = guitar ? mistake === true : typeof mistake === 'object';
   const feedback = solvedBy ? <>
-      {solvedBy === 'guitar' ? <GuitarAnswerFeedback label={text.correct(soundingNoteLabel(target.pitch, notation))} />
-        : <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(noteLabel(target.note, notation))}</Text>}
+      {solvedBy === 'guitar' ? <GuitarAnswerFeedback label={text.correct(showNoteNames(soundingNoteLabel(target.pitch, notation), settings.language))} />
+        : <Text accessibilityLiveRegion="polite" style={styles.feedback}>{text.correct(namedTarget)}</Text>}
       {!autoAdvance && <Button onPress={advance}>
         {index + 1 === questions.length ? text.showResults : text.next}
       </Button>}
     </> : (visibleMistake || hint) && <>
       <Text accessibilityLiveRegion="polite" style={hint ? styles.muted : styles.incorrect}>
-        {hint ? text.correctAnswer(text.answerOnString(noteLabel(target.note, notation), target.string))
+        {hint ? text.correctAnswer(text.answerOnString(namedTarget, target.string))
           : guitar ? guitarText.wrong : text.tryAgain}
       </Text>
       <View style={[styles.actionRow, wide && styles.wideFindActionRow]}>
@@ -570,10 +577,10 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHe
         }} />
       {selected && placement && (
         <View style={[styles.noteRow, wide && styles.wideMapNote]}>
-          <StaffNote placement={placement} label={placement.label} />
+          <StaffNote placement={placement} label={showNoteNames(placement.label, settings.language)} />
           <Text accessibilityLiveRegion="polite" style={wide ? styles.muted : styles.heading}>
-            {topic === 'octaveMarks' ? theoryPracticeText[settings.language].octaveExample(placement.label,
-              soundingNoteLabel(selected.pitch, spelling)) : `${placement.label} · ${text.fretPosition(selected.string, selected.fret)}`}
+            {topic === 'octaveMarks' ? theoryPracticeText[settings.language].octaveExample(showNoteNames(placement.label, settings.language),
+              showNoteNames(soundingNoteLabel(selected.pitch, spelling), settings.language)) : `${showNoteNames(placement.label, settings.language)} · ${text.fretPosition(selected.string, selected.fret)}`}
           </Text>
         </View>
       )}
@@ -773,6 +780,15 @@ function Trainer() {
   }
   const updates = useStoreUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
+  const [learningStep, setLearningStep] = useState<LearningStep>();
+  const learning = useLearningProgress(practiceRevision);
+  const scrollPath = useCallback((y: number, animated: boolean) => {
+    pageScroll.current?.scrollTo({ y, animated });
+  }, []);
+  function openLearningStep(step?: LearningStep) {
+    setLearningStep(step);
+    scrollPath(0, false);
+  }
   const reminders = usePracticeReminders(settings.language, ready, practiceRevision, () => setPage('home'));
   const [storageError, setStorageError] = useState(false);
   const [learned, setLearned] = useState<ReadonlySet<string>>();
@@ -838,19 +854,24 @@ function Trainer() {
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (page === 'home') return false;
+      if (page === 'learning-path' && learningStep) {
+        setLearningStep(undefined);
+        scrollPath(0, false);
+        return true;
+      }
       setPage(page === 'guitar-tuning' ? 'guitar-setup' : page === 'guitar-setup' ? guitarSetupSource
         : page === 'theory-practice' ? 'theory' : 'home');
       return true;
     });
     return () => listener.remove();
-  }, [guitarSetupSource, page]);
+  }, [guitarSetupSource, learningStep, page, scrollPath]);
 
   useEffect(() => {
-    if (!orientationPage) return;
+    if (!orientationPage && page !== 'learning-path') return;
     return () => {
       void guitarAudio?.stop().catch((error) => console.warn('Could not stop guitar audio', error));
     };
-  }, [orientationPage, page]);
+  }, [learningStep, orientationPage, page]);
 
   function updateSettings(next: Settings) {
     setSettings(next);
@@ -983,6 +1004,8 @@ function Trainer() {
     <Pressable accessibilityRole="button" onPress={toggleOrientation} style={styles.orientationHint}><Text style={styles.orientationHintText}>{text.landscapeHint} · {text.landscape} ›</Text></Pressable>;
   const orientationError = orientationFailed && <Text style={styles.incorrect}>{text.orientationError}</Text>;
   const title = page === 'home' ? appConfig.name
+    : page === 'learning-path' ? learningStep ? learningPathText[settings.language].steps[learningStep][0]
+      : learningPathText[settings.language].title
     : page === 'chords' ? chordTranslations[settings.language].title
     : page === 'chord-practice' ? chordPracticeTranslations[settings.language].title
     : page === 'metronome' ? metronomeTranslations[settings.language].title
@@ -1010,6 +1033,10 @@ function Trainer() {
           </View>
           {historySaveFailed && <Text style={styles.incorrect}>{text.historySaveError}</Text>}
           {wrong.length > 0 && (
+            <Text style={styles.muted}>{text.reviewWeakSpots} · {[...new Set(wrong.map(position =>
+              showNoteNames(noteLabel(position.note, notation), settings.language)))].join(', ')}</Text>
+          )}
+          {wrong.length > 0 && (
             <Button onPress={() => start(exercise, wrong, guitar)}>{text.repeatMistakes(wrong.length)}</Button>
           )}
           <Button secondary onPress={() => startNewExercise(exercise)}>{text.newExercise}</Button>
@@ -1021,7 +1048,7 @@ function Trainer() {
     const target = questions[index];
     const feedback = answers[index];
     const naming = exercise === 'name';
-    const compact = !wide && compactAnswers && !usingStaff && settings.mode === 'basic';
+    const compact = settings.language !== 'uk' && !wide && compactAnswers && !usingStaff && settings.mode === 'basic';
     const findingAll = exercise === 'find-all';
     const findingOnString = exercise === 'find';
     const spelling = notation === 'flat' || (notation === 'both' && index % 2 === 1) ? 'flat' : 'sharp';
@@ -1031,9 +1058,10 @@ function Trainer() {
     const findStaffTarget = findingOnString && (findStaffEnabled || wideFind)
       ? touchStaffTarget ?? staffPlacement(target.pitch, spelling)
       : undefined;
-    const expected = noteLabel(target.note, notation);
-    const guitarLabel = soundingNoteLabel(target.pitch, notation);
-    const touchLabel = touchStaffTarget?.label ?? expected;
+    const label = (name: string) => showNoteNames(name, settings.language);
+    const expected = label(noteLabel(target.note, notation));
+    const guitarLabel = label(soundingNoteLabel(target.pitch, notation));
+    const touchLabel = touchStaffTarget ? label(touchStaffTarget.label) : expected;
     const answerLabel = feedback?.guitar ? guitarLabel : naming ? touchLabel : text.answerOnString(touchLabel, target.string);
     const guitarMatches = feedback?.guitar
       ? playablePositions.filter(position => matchesFindPosition(target, position, 'find-all', 'staff'))
@@ -1054,7 +1082,7 @@ function Trainer() {
     const notationCue = findingOnString && <>
       {!guitar && <ExerciseStringCue label={text.stringLabel} string={target.string} />}
       {findStaffTarget && <ExerciseStaff placement={findStaffTarget}
-        label={guitar ? guitarLabel : findStaffTarget.label} visible={findStaffEnabled} />}
+        label={guitar ? guitarLabel : label(findStaffTarget.label)} visible={findStaffEnabled} />}
     </>;
     const guitarStatus = guitar && !feedback && <>
       <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[guitarPractice.status]}</Text>
@@ -1073,8 +1101,8 @@ function Trainer() {
       <>
         <Text accessibilityLiveRegion="polite" style={session.hintOpen ? styles.muted : styles.incorrect}>
           {session.hintOpen
-            ? naming || guitar ? text.nameHint(strings[target.string - 1].name, target.fret)
-              : text.searchHint(hintPosition.string, strings[hintPosition.string - 1].name)
+            ? naming || guitar ? text.nameHint(label(strings[target.string - 1].name), target.fret)
+              : text.searchHint(hintPosition.string, label(strings[hintPosition.string - 1].name))
             : guitar ? guitarText.wrong : naming ? text.tryAgain : text.wrongPosition}
         </Text>
         <View style={[styles.actionRow, wideFind && styles.wideFindActionRow]}>
@@ -1113,7 +1141,7 @@ function Trainer() {
               </View>}
               {findingAll && (
                 <View style={[styles.noteRow, wide && styles.wideMapNote]}>
-                  {touchStaffTarget && <StaffNote placement={touchStaffTarget} label={touchStaffTarget.label} />}
+                  {touchStaffTarget && <StaffNote placement={touchStaffTarget} label={label(touchStaffTarget.label)} />}
                   <Text accessibilityLiveRegion="polite" style={feedback ? styles.feedback : styles.muted}>
                     {feedback && '✓ '}{text.found(search.found.length, playablePositions.filter((position) =>
                       matchesFindPosition(target, position, 'find-all', settings.noteDisplay)).length)}
@@ -1143,14 +1171,14 @@ function Trainer() {
                   if (usingStaff) {
                     const placement = staffPlacement(pitch, spelling);
                     return (
-                      <Pressable key={note} accessibilityRole="button" accessibilityLabel={placement.label}
+                      <Pressable key={note} accessibilityRole="button" accessibilityLabel={label(placement.label)}
                         style={({ pressed }) => [styles.staffChoice, pressed && styles.pressed]}
                         onPress={() => answer(pitch, pitch)}>
                         <StaffNote placement={placement} color={color} />
                       </Pressable>
                     );
                   }
-                  return <Choice key={note} label={noteLabel(note, notation)} selected={false} large compact={compact}
+                  return <Choice key={note} label={label(noteLabel(note, notation))} selected={false} large={settings.language !== 'uk'} compact={compact}
                     color={color} onPress={() => answer(note, pitch)} />;
                 })}
               </AnswerChoices>
@@ -1204,13 +1232,18 @@ function Trainer() {
                   <Text style={styles.backText}>‹ {guitarSetupSource === 'quiz' ? guitarText.touch
                     : guitarSetupSource === 'history' ? text.progressTab : text.result}</Text>
                 </Pressable>
+              ) : page === 'learning-path' && learningStep ? (
+                <ExerciseBackButton label={learningPathText[settings.language].toMap} onPress={() => openLearningStep()} />
               ) : page !== 'history' && page !== 'settings' && homeButton}
               <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             </>}
             {(page === 'map' || page === 'theory') && <>{orientationHint}{orientationError}</>}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
-              findExercise={findExercise} start={startNewExercise} open={setPage} tapTitle={reminders.tapTitle} />}
+              findExercise={findExercise} path={learning.progress} start={startNewExercise} open={setPage} tapTitle={reminders.tapTitle} />}
+            {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
+              progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
+              open={openLearningStep} scrollTo={scrollPath} play={pitch => playNote(pitch, settings.noteSound)} />}
             {page === 'practice-settings' && <>
               <PracticeSettings settings={settings} update={updateSettings} />
               <Button onPress={() => setPage('home')}>{text.practiceSettingsDone}</Button>

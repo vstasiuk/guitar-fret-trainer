@@ -1,0 +1,51 @@
+import { naturalNotes, positionAt } from './music.ts';
+
+export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'chords', 'melody'] as const;
+export type LearningStep = typeof learningSteps[number];
+export type LearningProgress = { completed: LearningStep[]; started: boolean };
+
+export function normalizeLearningProgress(value: unknown): LearningProgress {
+  const saved = (value && typeof value === 'object' ? value : {}) as Partial<LearningProgress>;
+  const completed = Array.isArray(saved.completed) ? saved.completed : [];
+  const next = learningSteps.findIndex(step => !completed.includes(step));
+  const prefix = learningSteps.slice(0, next < 0 ? learningSteps.length : next);
+  return { completed: prefix, started: saved.started === true || prefix.length > 0 };
+}
+
+export function nextLearningStep(progress: LearningProgress): LearningStep | undefined {
+  return learningSteps[progress.completed.length];
+}
+
+export function finishLearningStep(progress: LearningProgress, step: LearningStep): LearningProgress {
+  if (nextLearningStep(progress) !== step) return progress;
+  return { completed: [...progress.completed, step], started: true };
+}
+
+export const openStringPositions = [positionAt(1, 0), positionAt(6, 0), positionAt(1, 1)];
+export const firstStringNotes = [positionAt(1, 0), positionAt(1, 1), positionAt(1, 3)];
+export const firstMelody = [0, 1, 3, 1, 0, 0, 1, 0].map(fret => positionAt(1, fret));
+
+export const noteGroups = [naturalNotes.slice(0, 3), naturalNotes.slice(3, 5), naturalNotes.slice(5)];
+export type NoteMatch = { note: number; reverse: boolean; options: number[] };
+
+export function makeNoteMatches(group: readonly number[], groupIndex: number): NoteMatch[] {
+  // Review one familiar note alongside each new pair.
+  const options = [...group, ...(groupIndex ? [noteGroups[groupIndex - 1][0]] : [])];
+  return [false, true].flatMap((reverse, round) => [...options].reverse().map((note, index) => {
+    const offset = (index + round + groupIndex) % options.length;
+    return { note, reverse, options: [...options.slice(offset), ...options.slice(0, offset)] };
+  }));
+}
+
+export function answerNoteMatch(queue: NoteMatch[], answer: number): NoteMatch[] {
+  const [current, ...rest] = queue;
+  if (!current || current.note === answer) return rest;
+  return [...rest, current];
+}
+
+export function countSteadyTaps(timestamps: readonly number[]) {
+  if (timestamps.length < 2) return timestamps.length;
+  const interval = timestamps[timestamps.length - 1] - timestamps[timestamps.length - 2];
+  // An exercise at 60 BPM, with room for a beginner to find the pulse.
+  return interval >= 700 && interval <= 1300 ? timestamps.length : 1;
+}

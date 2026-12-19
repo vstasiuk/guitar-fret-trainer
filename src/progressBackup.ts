@@ -1,3 +1,4 @@
+import { normalizeLearningProgress } from './learningPath.ts';
 import { normalizeChordPractice } from './chordPractice.ts';
 import { getCatalog } from './chords.ts';
 import { normalizeMetronome } from './metronome.ts';
@@ -89,6 +90,7 @@ function normalizeValue(key: string, value: unknown) {
   }
   if (key === progressKeys.chords) return chordHistory(value);
   if (key === progressKeys.rhythms) return rhythmPresets(value);
+  if (key === progressKeys.learningPath) return normalizeLearningProgress(record(value));
   const { chordIds, bpm } = record(value);
   requireValid(Array.isArray(chordIds) && count(bpm));
   return normalizeChordPractice({ chordIds, bpm });
@@ -140,6 +142,12 @@ export function mergeProgressBackup(existing: Row[], incoming: Row[]): Row[] {
       const recent = [...new Set([...local.recent, ...imported.recent])].slice(0, 18);
       if (favorites.length !== local.favorites.length || recent.some((id, index) => id !== local.recent[index])) {
         changes.push([key, { ...local, favorites, recent }]);
+      }
+    } else if (key === progressKeys.learningPath) {
+      const local = normalizeLearningProgress(saved);
+      const imported = normalizeLearningProgress(value);
+      if (imported.completed.length > local.completed.length || (!local.started && imported.started)) {
+        changes.push([key, imported]);
       }
     } else if (key === progressKeys.rhythms) {
       const local = rhythmPresets(saved);
