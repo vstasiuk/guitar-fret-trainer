@@ -1,3 +1,4 @@
+import { capoText } from './capoTranslations';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
 import { themedStyles, useTheme } from './theme';
@@ -12,7 +13,7 @@ import type { LearningProgress } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
 
 type Tab = 'home' | 'history' | 'settings';
-type Tool = 'tuner' | 'metronome' | 'map' | 'chords';
+type Tool = 'capo' | 'tuner' | 'metronome' | 'map' | 'chords';
 type Destination = Tool | 'practice-settings' | 'chord-practice' | 'theory' | 'learning-path' | 'melody-library';
 type Props = {
   settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
@@ -46,6 +47,7 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, li
     { page: 'chords', icon: '♫', label: chordTranslations[settings.language].title, disabled: !ready },
     { page: 'tuner', icon: '∿', label: tunerTranslations[settings.language].title },
     { page: 'metronome', icon: '◴', label: metronomeTranslations[settings.language].title },
+    { page: 'capo', icon: '♯', label: capoText[settings.language].title },
     { page: 'map', icon: '▦', label: t.map, disabled: !ready },
   ];
   return <>

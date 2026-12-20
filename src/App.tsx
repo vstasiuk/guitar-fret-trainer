@@ -1,3 +1,5 @@
+import { CapoScreen } from './CapoScreen';
+import { capoText } from './capoTranslations';
 import type { FifthsSelection, NamedChord } from './fifths';
 import { fifthsText } from './fifthsTranslations';
 import { seventhText } from './seventhTranslations';
@@ -112,7 +114,7 @@ const languages = [
 const notationChoices = ['sharp', 'flat', 'both'] as const;
 
 type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'theory-practice'
-  | 'harmony' | 'learning-path' | 'melody-library' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
+  | 'capo' | 'harmony' | 'learning-path' | 'melody-library' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
 
 function Button({ children, onPress, secondary, disabled, selected }: {
   children: ReactNode;
@@ -1217,6 +1219,7 @@ function Trainer() {
     : page === 'tuner' || page === 'guitar-tuning' ? tunerTranslations[settings.language].title
     : page === 'history' ? text.history
     : page === 'theory' ? text.theory
+    : page === 'capo' ? capoText[settings.language].title
     : page === 'map' ? text.map
       : page === 'settings' ? text.settings
         : page === 'practice-settings' ? text.practiceSettingsTitle
@@ -1599,6 +1602,7 @@ function Trainer() {
                 setPage('chords');
               }}
               openPractice={step => { setLearningStep(step); setPage('learning-path'); }} />}
+            {page === 'capo' && <CapoScreen settings={settings} audio={theoryAudio} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} sequence={fifthsSequence} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={lockMetronomeScroll} />}
             {page === 'guitar-setup' && <>
