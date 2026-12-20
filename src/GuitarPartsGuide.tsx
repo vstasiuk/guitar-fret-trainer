@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
 import { expandedLabels } from './expandedTheory';
 import type { Language } from './music';
@@ -47,12 +47,11 @@ export function GuitarPartsGuide({ language }: { language: Language }) {
     <View style={styles.card}>
       <Text accessibilityRole="header" style={styles.heading}>{labels.mnemonic}</Text>
       <View style={styles.memoryPicture} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text allowFontScaling={false} style={styles.drum}>🥁</Text>
-        <View style={styles.animalNeck}>
-          <View style={styles.animalHead}><View style={styles.eye} /></View>
-          {[26, 43, 61, 81, 101].map(left => <View key={left} style={[styles.patch, { left }]} />)}
+        <Image source={require('../assets/griffon-vulture.png')} style={styles.vulture} resizeMode="contain" />
+        <View style={styles.memoryStrings}>
+          {[0, 2, 4, 6, 8, 10].map(top => <View key={top} style={[styles.memoryString, { top }]} />)}
         </View>
-        {[28, 31, 34, 37, 40, 43].map(top => <View key={top} style={[styles.memoryString, { top }]} />)}
+        <Text allowFontScaling={false} style={styles.drum}>🥁</Text>
       </View>
       <Text style={styles.body}>{labels.memory}</Text>
     </View>
@@ -82,11 +81,11 @@ const useStyles = themedStyles(p => StyleSheet.create({
   activeText: { color: p.onAccent },
   heading: { ...type.button, color: p.ink },
   body: { ...type.body, color: p.ink },
-  memoryPicture: { width: 240, height: 77, maxWidth: '100%', alignSelf: 'center' },
-  drum: { position: 'absolute', left: 4, top: -4, fontSize: 60 },
-  animalNeck: { position: 'absolute', left: 54, right: 34, top: 23, height: 26, borderRadius: 11, backgroundColor: '#DDA452' },
-  animalHead: { position: 'absolute', right: -19, top: -15, width: 36, height: 27, backgroundColor: '#E9B668', borderRadius: 10, transform: [{ rotate: '16deg' }] },
-  eye: { position: 'absolute', right: 9, top: 6, width: 5, height: 5, borderRadius: 3, backgroundColor: '#39271F' },
-  patch: { position: 'absolute', top: 5, height: 13, width: 10, borderRadius: 4, backgroundColor: '#A46133' },
-  memoryString: { position: 'absolute', left: 42, right: 38, height: StyleSheet.hairlineWidth, backgroundColor: '#472B24' },
+  memoryPicture: { width: 240, height: 92, maxWidth: '100%', alignSelf: 'center' },
+  drum: { position: 'absolute', left: 4, top: 12, fontSize: 60 },
+  vulture: { position: 'absolute', width: '78%', height: '100%', right: 0, top: 0 },
+  memoryStrings: { position: 'absolute', left: '20%', right: '23%', top: 48, height: 12,
+    transform: [{ rotate: '-18deg' }] },
+  memoryString: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth,
+    backgroundColor: '#694C39', opacity: 0.75 },
 }));
