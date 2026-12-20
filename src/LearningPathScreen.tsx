@@ -18,7 +18,7 @@ const stepIcons: Record<LearningStep, string> = {
   notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬',
 };
 
-export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, openLibrary, libraryLabel, scrollTo, play, playReference, stopReference, onRestartOnMistakeChange }: {
+export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference, onRestartOnMistakeChange }: {
   settings: Settings;
   step?: LearningStep;
   progress?: LearningProgress;
@@ -26,8 +26,6 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
   retry: () => void;
   save: (step?: LearningStep) => Promise<LearningProgress>;
   open: (step?: LearningStep) => void;
-  openLibrary: () => void;
-  libraryLabel: string;
   scrollTo: (y: number, animated: boolean) => void;
   play: (pitch: number) => void;
   playReference?: (pitch: number) => Promise<void>;
@@ -83,7 +81,6 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
         label={t.progress(progress.completed.length, learningSteps.length)}
       />
     </View>
-    <PathButton secondary onPress={openLibrary}>{libraryLabel}</PathButton>
     {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
     <PathTrail key={current ?? 'finished'} settings={settings} progress={progress} current={current} saving={saving}
       scrollTo={scrollTo} open={selected => void changeStep(async () => {

@@ -880,7 +880,6 @@ function Trainer() {
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
   const [melodySelection, setMelodySelection] = useState<MelodySelection>();
-  const [libraryOrigin, setLibraryOrigin] = useState<'home' | 'learning-path'>('home');
   const learning = useLearningProgress(practiceRevision);
   const scrollPath = useCallback((y: number, animated: boolean) => {
     pageScroll.current?.scrollTo({ y, animated });
@@ -889,16 +888,11 @@ function Trainer() {
     setLearningStep(step);
     scrollPath(0, false);
   }
-  function openMelodyLibrary(origin: 'home' | 'learning-path') {
-    setMelodySelection(undefined);
-    setLibraryOrigin(origin);
-    setPage('melody-library');
-  }
   const backFromMelodyLibrary = useCallback(() => {
     if (melodySelection) setMelodySelection(undefined);
-    else setPage(libraryOrigin);
+    else setPage('home');
     scrollPath(0, false);
-  }, [libraryOrigin, melodySelection, scrollPath]);
+  }, [melodySelection, scrollPath]);
   const reminders = usePracticeReminders(settings.language, ready, practiceRevision, () => setPage('home'));
   const [storageError, setStorageError] = useState(false);
   const [learned, setLearned] = useState<ReadonlySet<string>>();
@@ -1429,8 +1423,7 @@ function Trainer() {
               ) : page === 'learning-path' && learningStep ? (
                 <ExerciseBackButton label={learningPathText[settings.language].toMap} onPress={() => openLearningStep()} />
               ) : page === 'melody-library' ? (
-                <ExerciseBackButton label={melodySelection ? melodyText.title
-                  : libraryOrigin === 'home' ? text.home : learningPathText[settings.language].toMap} onPress={backFromMelodyLibrary} />
+                <ExerciseBackButton label={melodySelection ? melodyText.title : text.home} onPress={backFromMelodyLibrary} />
               ) : page !== 'history' && page !== 'settings' && homeButton}
               <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             </>}
@@ -1438,10 +1431,9 @@ function Trainer() {
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
               findExercise={findExercise} path={learning.progress} libraryLabel={melodyText.title} start={startNewExercise}
-              open={destination => destination === 'melody-library' ? openMelodyLibrary('home') : setPage(destination)} tapTitle={reminders.tapTitle} />}
+              open={setPage} tapTitle={reminders.tapTitle} />}
             {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
               progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
-              openLibrary={() => openMelodyLibrary('learning-path')} libraryLabel={melodyText.title}
               open={openLearningStep} scrollTo={scrollPath} play={playLearningNote}
               playReference={playLearningReference}
               onRestartOnMistakeChange={restartMelodyOnMistake => updateSettings({ ...settings, restartMelodyOnMistake })}
