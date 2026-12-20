@@ -31,8 +31,10 @@ import { useLearningProgress } from './useLearningProgress';
 import { hasFretboardOrientation, setFretboardLandscape } from './fretboardOrientation';
 import { practiceChoiceLayout, practiceChoiceGap } from './practiceSettingsLayout';
 import { compactFretboardMinHeight, noteAnswerGrid, shouldSuggestLandscape } from './fretboardLayout';
-import { adjacentTheoryTopic, examples, restoreTheoryTopic, theoryLessons, theoryTopics } from './theory';
+import { adjacentTheoryTopic, examples, isExpandedTheoryTopic, restoreTheoryTopic, theoryGroups, theoryLesson, theoryTopics } from './theory';
 import type { FretboardTheoryTopic, TheoryTopic } from './theory';
+import { expandedLabels } from './expandedTheory';
+import { ExpandedTheoryGuide } from './ExpandedTheoryGuide';
 import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
 import { fingerNotationText, fingerQuestions } from './fingerNotationContent';
 import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theoryPractice';
@@ -64,8 +66,15 @@ import { CollapsibleSettingsGroup, SettingsGroup, SettingsChevron, SettingsDivid
 const guitarAudio = requireOptionalNativeModule<{
   play(pitch: number): Promise<void>;
   playReference?(pitch: number): Promise<void>;
+  playChord?(pitches: number[], arpeggio: boolean): Promise<void>;
   stop(): Promise<void>;
 }>('GuitarAudio');
+
+const theoryAudio = guitarAudio ? {
+  play: (pitch: number) => guitarAudio.playReference?.(pitch) ?? guitarAudio.play(pitch),
+  playChord: guitarAudio.playChord ? (pitches: number[], arpeggio: boolean) => guitarAudio.playChord!(pitches, arpeggio) : undefined,
+  stop: () => guitarAudio.stop(),
+} : undefined;
 
 function stopNotePlayback() {
   return guitarAudio?.stop();
@@ -591,17 +600,19 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   </>;
 }
 
-function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHeight }: {
+function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openTool, boardHeight }: {
   settings: Settings; wide: boolean; topic: TheoryTopic; onTopicChange: (topic: TheoryTopic) => void;
-  onPractice: () => void; boardHeight: number;
+  onPractice: () => void; openTool: (tool: 'tuner' | 'metronome') => void; boardHeight: number;
 }) {
   const styles = useStyles();
   const ui = useSettingsStyles();
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<Position>();
   const text = translations[settings.language];
-  const lessons = theoryLessons[settings.language];
-  const positions = topic === 'fingers' ? undefined : examples[topic];
+  const labels = expandedLabels[settings.language];
+  const content = theoryLesson(settings.language, topic);
+  const isExpanded = isExpandedTheoryTopic(topic);
+  const positions = isExpanded || topic === 'fingers' ? undefined : examples[topic];
   const fretsShown = positions?.map((position) => position.fret);
   const spellFlats = topic === 'minor' || topic === 'intervals';
   const spelling = spellFlats || (settings.notation === 'flat' && settings.mode === 'advanced') ? 'flat' : 'sharp';
@@ -620,25 +631,25 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHe
     <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={ui.row}>
       <View style={styles.theoryTopicLabel}>
         <Text style={styles.muted}>{text.theoryTopic} · {text.question(index + 1, theoryTopics.length)}</Text>
-        <Text style={ui.label}>{lessons[topic].title}</Text>
+        <Text style={ui.label}>{content.title}</Text>
       </View>
       <SettingsChevron expanded={expanded} />
     </Pressable>
     {expanded && <>
       <SettingsDivider />
-      {theoryTopics.map((item, i) => (
-        <Pressable key={item} accessibilityRole="radio" accessibilityState={{ checked: topic === item }}
+      {theoryGroups.map((group, groupIndex) => <View key={group[0]}>
+        <Text accessibilityRole="header" style={styles.theoryGroupLabel}>{labels.groups[groupIndex]}</Text>
+        {group.map(item => <Pressable key={item} accessibilityRole="radio" accessibilityState={{ checked: topic === item }}
           onPress={() => changeTopic(item)} style={({ pressed }) => [styles.theoryOption, topic === item && styles.theoryOptionSelected, pressed && styles.pressed]}>
-          <Text style={styles.muted}>{i + 1}.</Text>
-          <Text style={ui.label}>{lessons[item].title}</Text>
+          <Text style={ui.label}>{theoryLesson(settings.language, item).title}</Text>
           {topic === item && <Text style={styles.languageCheck}>✓</Text>}
-        </Pressable>
-      ))}
+        </Pressable>)}
+      </View>)}
     </>}
   </View>;
 
   const lesson = <View style={ui.card}>
-    <Text style={styles.lessonText}>{lessons[topic].body}</Text>
+    <Text style={styles.lessonText}>{content.body}</Text>
     {positions && <Text style={styles.muted}>{text.theoryTap}</Text>}
   </View>;
 
@@ -661,7 +672,9 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHe
         </View>
       )}
     </View>
-  </View> : <FingerNotationGuide language={settings.language} />;
+  </View> : isExpanded ? <ExpandedTheoryGuide key={topic} topic={topic} settings={settings} audio={theoryAudio}
+    onTune={() => openTool('tuner')} onMetronome={() => openTool('metronome')} onOctaves={() => changeTopic('octaveMarks')} />
+    : <FingerNotationGuide language={settings.language} />;
 
   const navigation = <View style={styles.theoryNavigation}>
     <View style={styles.theoryNavButton}><Button secondary disabled={!previous} onPress={() => { if (previous) changeTopic(previous); }}>{text.theoryPrevious}</Button></View>
@@ -674,7 +687,7 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, boardHe
     {(!wide || !positions) && lesson}
     {board}
     {wide && positions && lesson}
-    <Button onPress={onPractice}>{theoryPracticeText[settings.language].start}</Button>
+    {!isExpanded && <Button onPress={onPractice}>{theoryPracticeText[settings.language].start}</Button>}
     {navigation}
   </>;
 }
@@ -823,7 +836,8 @@ function Trainer() {
   const [orientationReady, setOrientationReady] = useState(false);
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [theoryTopic, setTheoryTopic] = useState<TheoryTopic>('notes');
+  const [theoryTopic, setTheoryTopic] = useState<TheoryTopic>(theoryTopics[0]);
+  const [theoryTool, setTheoryTool] = useState<'tuner' | 'metronome'>();
   const theoryTopicChanged = useRef(false);
   const theoryTopicWrites = useRef(Promise.resolve());
   const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -960,6 +974,11 @@ function Trainer() {
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (page === 'home') return false;
+      if (page === theoryTool) {
+        setTheoryTool(undefined);
+        setPage('theory');
+        return true;
+      }
       if (page === 'melody-library') {
         backFromMelodyLibrary();
         return true;
@@ -974,7 +993,7 @@ function Trainer() {
       return true;
     });
     return () => listener.remove();
-  }, [backFromMelodyLibrary, guitarSetupSource, learningStep, page, scrollPath]);
+  }, [backFromMelodyLibrary, guitarSetupSource, learningStep, page, scrollPath, theoryTool]);
 
   useEffect(() => {
     if (!orientationPage && page !== 'learning-path' && page !== 'melody-library') return;
@@ -1382,9 +1401,13 @@ function Trainer() {
   }
 
   const guitarStartLabel = guitarSetupSource === 'quiz' ? guitarText.resume : guitarText.begin;
+  function backFromToolOrHome() {
+    setPage(page === theoryTool ? 'theory' : 'home');
+    setTheoryTool(undefined);
+  }
   const homeButton = (
-    <Pressable accessibilityRole="button" onPress={() => setPage('home')} hitSlop={8} style={styles.back}>
-      <Text style={styles.backText}>{text.home}</Text>
+    <Pressable accessibilityRole="button" onPress={backFromToolOrHome} hitSlop={8} style={styles.back}>
+      <Text style={styles.backText}>{page === theoryTool ? theoryPracticeText[settings.language].back : text.home}</Text>
     </Pressable>
   );
 
@@ -1396,7 +1419,7 @@ function Trainer() {
       {page === 'quiz' && session?.guitar && <GuitarPracticeScreenAwake />}
       {page === 'quiz' ? renderSession() : page === 'theory-practice' && theoryTopic === 'fingers' ? (
         <FingerTheoryPractice language={settings.language} onClose={() => setPage('theory')} />
-      ) : page === 'theory-practice' && theoryTopic !== 'fingers' ? (
+      ) : page === 'theory-practice' && theoryTopic !== 'fingers' && !isExpandedTheoryTopic(theoryTopic) ? (
         <TheoryPractice settings={settings} wide={wide} topic={theoryTopic}
           orientationButton={orientationButton} orientationError={orientationError}
           onClose={() => setPage('theory')} onUpdate={updateSettings} />
@@ -1488,6 +1511,7 @@ function Trainer() {
             {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
               boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
               onPractice={() => setPage('theory-practice')}
+              openTool={tool => { setTheoryTool(tool); setPage(tool); }}
               onTopicChange={topic => {
                 theoryTopicChanged.current = true;
                 setTheoryTopic(topic);
@@ -1553,6 +1577,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   mapTitle: { ...type.heading, textAlign: 'center' },
   theoryTopicLabel: { flex: 1, gap: 2 },
   theoryOption: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: space.sm, gap: space.sm, borderRadius: radius.sm },
+  theoryGroupLabel: { ...type.caption, fontWeight: '700', color: palette.secondary, paddingHorizontal: space.sm, paddingTop: space.md },
   theoryOptionSelected: { backgroundColor: palette.tint },
   theoryNavigation: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   theoryNavButton: { flex: 1 },

@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adjacentTheoryTopic, restoreTheoryTopic, theoryLessons, theoryTopics } from '../src/theory.ts';
+import { adjacentTheoryTopic, isExpandedTheoryTopic, restoreTheoryTopic, theoryLesson, theoryLessons, theoryTopics } from '../src/theory.ts';
 import { gradeTheoryAnswer, theoryQuestions } from '../src/theoryPractice.ts';
 import { positionAt, soundingNoteLabel } from '../src/music.ts';
 import { staffPlacement } from '../src/staff.ts';
 import { fingerNotationText, fingerQuestions, frettingFingers, littleFingerMarks, pickingFingers, pickingFingerSpanish } from '../src/fingerNotationContent.ts';
+import { expandedLabels, expandedLesson, expandedTopics, firstProgression, openStrings, staffFretPositions, tabPhrase } from '../src/expandedTheory.ts';
 import { getCatalog } from '../src/chords.ts';
 
 test('theory restores valid topics and falls back to the first for missing or invalid values', () => {
   for (const topic of theoryTopics) assert.equal(restoreTheoryTopic(topic), topic);
-  assert.equal(restoreTheoryTopic(null), 'notes');
-  assert.equal(restoreTheoryTopic('unknown'), 'notes');
+  assert.equal(restoreTheoryTopic(null), 'guitarParts');
+  assert.equal(restoreTheoryTopic('unknown'), 'guitarParts');
 });
 test('theory navigation respects topic order and does not wrap at boundaries', () => {
-  assert.equal(adjacentTheoryTopic('notes', -1), undefined);
-  assert.equal(adjacentTheoryTopic('minor', 1), undefined);
+  assert.equal(adjacentTheoryTopic('guitarParts', -1), undefined);
+  assert.equal(adjacentTheoryTopic('progression', 1), undefined);
   theoryTopics.slice(0, -1).forEach((topic, i) => {
     assert.equal(adjacentTheoryTopic(topic, 1), theoryTopics[i + 1]);
     assert.equal(adjacentTheoryTopic(theoryTopics[i + 1], -1), topic);
@@ -24,7 +25,7 @@ test('theory navigation respects topic order and does not wrap at boundaries', (
 test('each fretboard theory lesson has playable questions with the intended musical relationship', () => {
   const scaleOffsets = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
   for (const topic of theoryTopics) {
-    if (topic === 'fingers') continue;
+    if (topic === 'fingers' || isExpandedTheoryTopic(topic)) continue;
     assert.ok(theoryQuestions[topic].length > 1);
     for (const question of theoryQuestions[topic]) {
       assert.ok(question.target.fret >= 0 && question.target.fret <= 12);
@@ -84,4 +85,25 @@ test('finger notation teaches and quizzes all four numbers in every language', (
   }
   const am = getCatalog().find(chord => chord.id === 'Am')?.shapes[0];
   assert.deepEqual(am?.fingers, [0, 0, 2, 3, 1, 0]);
+});
+
+test('expanded topics have localised lessons and checks in each app language', () => {
+  for (const language of ['uk', 'en', 'de', 'fr', 'es'] as const) {
+    for (const topic of expandedTopics) {
+      const lesson = expandedLesson(language, topic);
+      assert.equal(theoryLesson(language, topic).title, lesson.title);
+      assert.ok(lesson.body && lesson.question);
+      assert.equal(new Set(lesson.choices).size, 3);
+    }
+    assert.equal(expandedLabels[language].groups.length, 5);
+  }
+});
+
+test('the guitar lessons share standard tuning and one playable TAB and staff phrase', () => {
+  assert.deepEqual(openStrings.map(position => position.pitch), [40, 45, 50, 55, 59, 64]);
+  assert.equal(staffFretPositions.length, 24);
+  assert.equal(new Set(staffFretPositions.map(({ string, fret }) => `${string}:${fret}`)).size, 24);
+  assert.deepEqual(tabPhrase.map(({ position }) => position.pitch), [60, 62, 64, 60]);
+  assert.equal(tabPhrase.reduce((total, note) => total + note.beats, 0), 4);
+  assert.ok(firstProgression.every(id => getCatalog().some(chord => chord.id === id && chord.shapes.length > 0)));
 });

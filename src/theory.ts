@@ -1,10 +1,24 @@
 import { fingerNotationText } from './fingerNotationContent.ts';
 import { positionAt } from './music.ts';
+import type { Language } from './music.ts';
+import { expandedLesson, expandedTopics } from './expandedTheory.ts';
+import type { ExpandedTopic } from './expandedTheory.ts';
 
-export const theoryTopics = ['notes', 'frets', 'fingers', 'staff', 'clefs', 'octaveMarks',
-  'unison', 'octaves', 'bString', 'twelfth', 'intervals', 'major', 'minor'] as const;
+export const theoryGroups = [
+  ['guitarParts', 'standardTuning', 'stringsOnStaff'],
+  ['notes', 'frets', 'fingers', 'unison', 'octaves', 'bString', 'twelfth'],
+  ['staff', 'clefs', 'octaveMarks', 'tablature', 'staffAndTab'],
+  ['durations', 'meters'],
+  ['intervals', 'major', 'minor', 'triads', 'progression'],
+] as const;
+export const theoryTopics = theoryGroups.flat();
 export type TheoryTopic = typeof theoryTopics[number];
-export type FretboardTheoryTopic = Exclude<TheoryTopic, 'fingers'>;
+type OriginalTopic = Exclude<TheoryTopic, ExpandedTopic>;
+export type FretboardTheoryTopic = Exclude<OriginalTopic, 'fingers'>;
+
+export function isExpandedTheoryTopic(topic: TheoryTopic): topic is ExpandedTopic {
+  return expandedTopics.some(value => value === topic);
+}
 
 export function restoreTheoryTopic(value: string | null): TheoryTopic {
   return theoryTopics.find(topic => topic === value) ?? theoryTopics[0];
@@ -33,7 +47,7 @@ export const examples = {
 };
 
 type Lesson = { title: string; body: string };
-const uk: Record<TheoryTopic, Lesson> = {
+const uk: Record<OriginalTopic, Lesson> = {
   fingers: fingerNotationText.uk,
   staff: { title: 'Нотний стан', body: 'Нотний стан має п’ять ліній і чотири проміжки. Їх рахують знизу вгору. Нота стоїть на лінії або між лініями. У скрипковому ключі нижня лінія — E (мі), а перший проміжок — F (фа). Короткі додаткові лінії дають змогу записувати ноти за межами стану. Торкнися C (до) в прикладі: воно записане на першій додатковій лінії знизу.' },
   clefs: { title: 'Музичні ключі', body: 'Ключ визначає, які ноти стоять на лініях і в проміжках. Скрипковий ключ закручується навколо другої лінії знизу — це G (соль). Дві крапки басового ключа оточують четверту лінію — F (фа). Ключ до вказує, де записане середнє до: на третій лінії в альтовому ключі й на четвертій у теноровому. Гітарні партії зазвичай читають зі скрипкового ключа.' },
@@ -114,3 +128,7 @@ const es: typeof uk = {
 };
 
 export const theoryLessons = { uk, en, de, fr, es };
+
+export function theoryLesson(language: Language, topic: TheoryTopic): Lesson {
+  return isExpandedTheoryTopic(topic) ? expandedLesson(language, topic) : theoryLessons[language][topic];
+}
