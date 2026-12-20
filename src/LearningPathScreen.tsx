@@ -19,7 +19,7 @@ import type { TheoryTopic } from './theory';
 import { themedStyles } from './theme';
 
 const stepIcons: Record<LearningStep, string> = {
-  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', harmony: '♯', caged: '▦', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬',
+  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', harmony: '♯', caged: '▦', sevenths: '♬', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬',
 };
 
 const stepTheory: Partial<Record<LearningStep, readonly TheoryTopic[]>> = {
@@ -27,6 +27,7 @@ const stepTheory: Partial<Record<LearningStep, readonly TheoryTopic[]>> = {
   rhythm: ['durations', 'meters'],
   staff: ['staffAndTab'],
   chords: ['triads', 'progression'],
+  sevenths: ['sevenths'],
 };
 
 export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference, openTheory, openCagedTheory, onRestartOnMistakeChange }: {
@@ -197,7 +198,7 @@ function LearningLesson({ settings, step, openTheory, openCagedTheory, play, pla
     </> : !sequence && <>
       <Text style={styles.body}>{t.steps[step][1]}</Text>
       {step === 'caged' && <PathButton secondary onPress={openCagedTheory}>{cagedText[settings.language].title}</PathButton>}
-      {step === 'harmony' || step === 'caged' ? <HarmonyExercise exercise={step} settings={settings} play={play} stopReference={stopReference}
+      {step === 'harmony' || step === 'caged' || step === 'sevenths' ? <HarmonyExercise exercise={step} settings={settings} play={play} stopReference={stopReference}
         onProgress={setCompleted} onSolved={() => setSolved(true)}
         onRestart={() => { setCompleted(0); setSolved(false); }} />
         : <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference} stopReference={stopReference}

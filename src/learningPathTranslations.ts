@@ -1,3 +1,4 @@
+import { seventhText } from './seventhTranslations';
 import { cagedText } from './cagedTranslations';
 import { harmonyText } from './harmonyTranslations';
 import { fingerNotationText } from './fingerNotationContent';
@@ -42,6 +43,7 @@ export const learningPathText: Record<Language, PathText> = {
       ...pathSequenceText.uk.steps,
       harmony: [harmonyText.uk.title, harmonyText.uk.practiceIntro],
       caged: [cagedText.uk.title, cagedText.uk.practiceIntro],
+      sevenths: [seventhText.uk.title, seventhText.uk.practiceIntro],
       chords: ['Перші акорди', 'Акорд — кілька нот, зіграних разом. На схемі ○ позначає відкриту струну, × — струну, якої не торкаємося. Почни з Em і потренуй чотири переходи до Am і назад.'],
       melody: ['Зіграй першу мелодію', 'З’єднай знайомі ноти в коротку мелодію. Спершу зіграй у своєму темпі, а потім спробуй по одній ноті на удар метронома.'],
     },
@@ -67,6 +69,7 @@ export const learningPathText: Record<Language, PathText> = {
       ...pathSequenceText.en.steps,
       harmony: [harmonyText.en.title, harmonyText.en.practiceIntro],
       caged: [cagedText.en.title, cagedText.en.practiceIntro],
+      sevenths: [seventhText.en.title, seventhText.en.practiceIntro],
       chords: ['Play your first chords', 'A chord combines several notes. On the diagram, ○ means play the open string and × means skip that string. Start on Em and practise four changes to Am and back.'],
       melody: ['Play your first melody', 'Put familiar notes together into a short melody. Play it at your own pace, then try one note per metronome beat.'],
     },
@@ -92,6 +95,7 @@ export const learningPathText: Record<Language, PathText> = {
       ...pathSequenceText.de.steps,
       harmony: [harmonyText.de.title, harmonyText.de.practiceIntro],
       caged: [cagedText.de.title, cagedText.de.practiceIntro],
+      sevenths: [seventhText.de.title, seventhText.de.practiceIntro],
       chords: ['Erste Akkorde', 'Ein Akkord besteht aus mehreren Noten. Im Diagramm steht ○ für eine Leersaite und × für eine ausgelassene Saite. Beginne mit Em und wechsle viermal zwischen Em und Am.'],
       melody: ['Spiele eine Melodie', 'Verbinde die bekannten Noten zu einer kurzen Melodie. Spiele zuerst in deinem Tempo und dann eine Note pro Metronomschlag.'],
     },
@@ -117,6 +121,7 @@ export const learningPathText: Record<Language, PathText> = {
       ...pathSequenceText.fr.steps,
       harmony: [harmonyText.fr.title, harmonyText.fr.practiceIntro],
       caged: [cagedText.fr.title, cagedText.fr.practiceIntro],
+      sevenths: [seventhText.fr.title, seventhText.fr.practiceIntro],
       chords: ['Premiers accords', 'Un accord réunit plusieurs notes. Sur le schéma, ○ indique une corde à vide et × une corde à éviter. Commence par Em et alterne quatre fois avec Am.'],
       melody: ['Joue ta première mélodie', 'Enchaîne les notes apprises. Joue d’abord à ton rythme, puis essaie une note par temps du métronome.'],
     },
@@ -142,6 +147,7 @@ export const learningPathText: Record<Language, PathText> = {
       ...pathSequenceText.es.steps,
       harmony: [harmonyText.es.title, harmonyText.es.practiceIntro],
       caged: [cagedText.es.title, cagedText.es.practiceIntro],
+      sevenths: [seventhText.es.title, seventhText.es.practiceIntro],
       chords: ['Primeros acordes', 'Un acorde combina varias notas. En el dibujo, ○ es una cuerda al aire y × una cuerda que no se toca. Empieza en Em y alterna con Am cuatro veces.'],
       melody: ['Toca tu primera melodía', 'Reúne las notas conocidas para tocar una melodía corta. Empieza a tu ritmo y luego intenta tocar una nota por pulso.'],
     },

@@ -9,7 +9,7 @@ export const theoryGroups = [
   ['notes', 'frets', 'fingers', 'unison', 'octaves', 'bString', 'twelfth'],
   ['staff', 'clefs', 'octaveMarks', 'tablature', 'staffAndTab'],
   ['durations', 'meters'],
-  ['intervals', 'major', 'minor', 'triads', 'progression'],
+  ['intervals', 'major', 'minor', 'triads', 'sevenths', 'progression'],
 ] as const;
 export const theoryTopics = theoryGroups.flat();
 export type TheoryTopic = typeof theoryTopics[number];

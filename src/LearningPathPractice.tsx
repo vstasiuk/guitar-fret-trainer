@@ -317,7 +317,7 @@ function FingerPathPractice({ settings, onProgress, onSolved }: Props) {
 }
 
 export function LearningPathPractice({ step, playReference, stopReference, ...props }: Props & {
-  step: Exclude<LearningStep, SequenceStep | 'harmony' | 'caged'>; playReference?: (pitch: number) => Promise<void>;
+  step: Exclude<LearningStep, SequenceStep | 'harmony' | 'caged' | 'sevenths'>; playReference?: (pitch: number) => Promise<void>;
   stopReference: () => Promise<void> | undefined;
 }) {
   if (step === 'notes') return <NoteMatchGame settings={props.settings} onProgress={props.onProgress} onSolved={props.onSolved} playReference={playReference} />;

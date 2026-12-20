@@ -3,9 +3,8 @@ import type { ReactNode } from 'react';
 import {AppState,Keyboard,Pressable,Text,TextInput,View,StyleSheet,useWindowDimensions} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {requireOptionalNativeModule} from 'expo';
-import {getCatalog,chordDegreeColor,chordDegrees,chordNotes,chordName,chordTypes,pitches,popular,roots,searchChords,tuning} from './chords';
+import {getCatalog,chordDegreeColor,chordDegrees,chordShapeDegrees,chordNotes,chordName,chordTypes,pitches,popular,roots,searchChords} from './chords';
 import type {Shape} from './chords';
-import { degreeSemitones, pitchClass } from './intervals';
 import {ChordDiagram} from './ChordDiagram';
 import {chordTranslations} from './chordTranslations';
 import {noteLabel, showNoteNames} from './music';
@@ -16,6 +15,7 @@ import { useAnimateSection } from './sectionMotion';
 import { SettingsChevron, SettingsDivider, useSettingsStyles } from './settingsUI';
 import { chordChoiceLayout } from './practiceSettingsLayout';
 import { harmonyText } from './harmonyTranslations';
+import { seventhTypes } from './sevenths';
 import { theoryLesson } from './theory';
 import { progressKeys } from './progressStorageKeys';
 import { queueProgressOperation, waitForProgressWrites } from './progressStorageQueue';
@@ -74,8 +74,8 @@ function ChordSection({ title, expanded, onToggle, disabled = false, children }:
   </View>;
 }
 
-export function ChordsScreen({ settings, showDetails, initialChord, openTriads, openHarmony }: {
-  settings: Settings; showDetails: (offset: number) => void; initialChord?: string; openTriads: (chord: string) => void; openHarmony: (chord: string) => void;
+export function ChordsScreen({ settings, showDetails, initialChord, openChordTheory, openHarmony }: {
+  settings: Settings; showDetails: (offset: number) => void; initialChord?: string; openChordTheory: (chord: string, topic: 'triads' | 'sevenths') => void; openHarmony: (chord: string) => void;
 }) {
  const styles = useStyles();
  const ui = useSettingsStyles();
@@ -169,15 +169,17 @@ export function ChordsScreen({ settings, showDetails, initialChord, openTriads, 
            </View>
          </>}
        </View>
-       {shape?<><ChordDiagram shape={shape} fretLabel={t.fret} degrees={shape.frets.map((fret, string) =>
-         fret < 0 ? undefined : formula.find(degree => pitchClass(chord.root + degreeSemitones(degree)) === pitchClass(tuning[string] + fret)))} />
+       {shape?<><ChordDiagram shape={shape} fretLabel={t.fret} degrees={chordShapeDegrees(chord, shape)} />
          {audio?.playChord?<View style={styles.group}><Chip label={'♪ '+t.play} onPress={()=>play(false)}/><Chip label={t.arpeggio} onPress={()=>play(true)}/></View>:<Text style={styles.secondary}>{t.unavailable}</Text>}
          {audioError&&<Text style={styles.secondary}>{t.unavailable}</Text>}
          <Text style={[styles.secondary,{textAlign:'center'}]}>{[easy(shape)?t.easy:'',shape.frets.includes(0)?t.open:'',shape.barre?t.barre:t.noBarre].filter(Boolean).join(' · ')}</Text>
          <View style={styles.headingRow}><Pressable disabled={index===0} accessibilityRole="button" accessibilityLabel={t.previous} accessibilityState={{disabled:index===0}} onPress={()=>{setIndex(i=>i-1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===0&&styles.disabled]}><Text style={styles.heading}>‹</Text></Pressable><Text style={styles.secondary}>{t.shapes} {index+1} / {shapes.length}</Text><Pressable disabled={index===shapes.length-1} accessibilityRole="button" accessibilityLabel={t.next} accessibilityState={{disabled:index===shapes.length-1}} onPress={()=>{setIndex(i=>i+1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===shapes.length-1&&styles.disabled]}><Text style={styles.heading}>›</Text></Pressable></View>
        </>:<Text style={styles.secondary}>{t.noShapes}</Text>}
        {(chord.suffix === '' || chord.suffix === 'm') && <View style={styles.group}>
-         <Chip label={theoryLesson(settings.language, 'triads').title} onPress={() => openTriads(id)} />
+         <Chip label={theoryLesson(settings.language, 'triads').title} onPress={() => openChordTheory(id, 'triads')} />
+       </View>}
+       {seventhTypes.some(suffix => suffix === chord.suffix) && <View style={styles.group}>
+         <Chip label={theoryLesson(settings.language, 'sevenths').title} onPress={() => openChordTheory(id, 'sevenths')} />
        </View>}
      </View>
      {history.favorites.length > 0 && <ChordSection title={t.favorites} expanded={favoritesExpanded}

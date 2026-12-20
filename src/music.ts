@@ -112,7 +112,7 @@ export function isFindStaffVisible(settings: Settings, guitar: boolean) {
 export function localizedNoteName(note: string, language: Language) {
   if (language === 'uk') return ukrainianNoteName(note);
   const syllable = noteSyllables[language]['CDEFGAB'.indexOf(note[0])];
-  const accidental = note.includes('♯') ? '♯' : note.includes('♭') ? '♭' : '';
+  const accidental = note.match(/[♯♭]+/)?.[0] ?? '';
   return syllable ? syllable + accidental : undefined;
 }
 
@@ -141,8 +141,10 @@ export function soundingNoteLabel(pitch: number, notation: Notation) {
 
 export function ukrainianNoteName(name: string) {
   const ukrainian = noteSyllables.uk['CDEFGAB'.indexOf(name[0])];
-  const accidental = name.includes('♯') ? '-дієз' : name.includes('♭') ? '-бемоль' : '';
-  return ukrainian ? ukrainian + accidental : undefined;
+  const marks = name.match(/[♯♭]+/)?.[0] ?? '';
+  const accidental = marks.startsWith('♯') ? 'дієз' : 'бемоль';
+  const suffix = marks.length > 1 ? '-дубль-' + accidental : marks.length ? '-' + accidental : '';
+  return ukrainian ? ukrainian + suffix : undefined;
 }
 
 export function showNoteNames(label: string, language: Language) {

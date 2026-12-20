@@ -1,3 +1,4 @@
+import { seventhText } from './seventhTranslations';
 import { HarmonyScreen, initialHarmonyLookup } from './HarmonyScreen';
 import type { HarmonyTab } from './HarmonyScreen';
 import { cagedText } from './cagedTranslations';
@@ -691,7 +692,9 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openToo
     {(!wide || !positions) && lesson}
     {board}
     {wide && positions && lesson}
-    {!isExpanded && <Button onPress={onPractice}>{theoryPracticeText[settings.language].start}</Button>}
+    {(!isExpanded || topic === 'sevenths') && <Button onPress={onPractice}>
+      {topic === 'sevenths' ? seventhText[settings.language].practice : theoryPracticeText[settings.language].start}
+    </Button>}
     {navigation}
   </>;
 }
@@ -1565,7 +1568,7 @@ function Trainer() {
             {page === 'chords' && <ChordsScreen settings={settings} initialChord={returnChord}
               showDetails={offset => pageScroll.current?.scrollTo({ y: offset + space.xl, animated: true })}
               openHarmony={chord => chordFromHarmony ? backFromChord() : openHarmony('chords', chord)}
-              openTriads={chord => { setReturnChord(chord); openTheory('triads', 'chords'); }} />}
+              openChordTheory={(chord, topic) => { setReturnChord(chord); openTheory(topic, 'chords'); }} />}
             {page === 'harmony' && <HarmonyScreen settings={settings} initialTab={harmonyTab} lookup={harmonyLookup} setLookup={setHarmonyLookup} audio={theoryAudio}
               scrollToTop={() => scrollPath(0, false)}
               openChord={chord => {
@@ -1592,7 +1595,15 @@ function Trainer() {
                 <Button secondary onPress={() => openHarmony('theory')}>{harmonyText[settings.language].title}</Button>}
               <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
                 boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
-                onPractice={() => setPage('theory-practice')}
+                onPractice={() => {
+                  if (theoryTopic === 'sevenths') {
+                    setLearningStep('sevenths');
+                    setTheoryOrigin('home');
+                    setReturnChord(undefined);
+                    setChordFromHarmony(false);
+                    setPage('learning-path');
+                  } else setPage('theory-practice');
+                }}
                 openTool={tool => { setTheoryTool(tool); setPage(tool); }}
                 onTopicChange={selectTheoryTopic} />
             </>}

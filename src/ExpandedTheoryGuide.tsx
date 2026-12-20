@@ -14,6 +14,7 @@ import { learningPathText } from './learningPathTranslations';
 import { metronomeTranslations } from './metronomeTranslations';
 import { showNoteNames, soundingNoteLabel, strings } from './music';
 import type { Language, Position, Settings } from './music';
+import { SeventhChordGuide } from './SeventhChordGuide';
 import { StaffMeasures, StaffNote } from './StaffNote';
 import { staffPlacement } from './staff';
 import { themedStyles } from './theme';
@@ -108,7 +109,7 @@ function useExampleAudio(audio?: Audio) {
     step(0);
   }
 
-  return { active, failed, play, playSingle };
+  return { active, failed, play, playSingle, stop };
 }
 
 export function ExpandedTheoryGuide({ topic, settings, audio, onTune, onMetronome, onOctaves }: {
@@ -215,6 +216,11 @@ export function ExpandedTheoryGuide({ topic, settings, audio, onTune, onMetronom
         <TabExample language={language} active={player.active} onPick={position => player.playSingle(position.pitch)} />
         {audioAvailable && demo(phrase)}
       </>;
+      break;
+    case 'sevenths':
+      example = <SeventhChordGuide language={language} playing={player.active !== undefined} stopPlayback={player.stop}
+        playChord={audio?.playChord ? player.playSingle : undefined}
+        playSequence={audio ? (sounds, beats) => player.play(sounds.map(sound => ({ sound, beats }))) : undefined} />;
       break;
     case 'triads':
     case 'progression': {

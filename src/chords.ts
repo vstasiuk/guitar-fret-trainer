@@ -63,6 +63,12 @@ export function chordDiagramStart(frets: readonly number[]) {
 }
 
 export function pitches(shape:Shape) { return shape.frets.flatMap((f,i)=>f<0?[]:[tuning[i]+f]); }
+export function chordShapeDegrees(chord: Pick<Chord, 'root' | 'suffix'>, shape: Shape) {
+  const formula = chordDegrees(chord.suffix);
+  return shape.frets.map((fret, string) => fret < 0 ? undefined : formula.find(degree =>
+    pitchClass(chord.root + degreeSemitones(degree)) === pitchClass(tuning[string] + fret)));
+}
+
 function fingering(frets:number[]): Shape | undefined {
   const pressed = frets.filter(f=>f>0);
   const min = Math.min(...pressed), max = Math.max(...pressed);

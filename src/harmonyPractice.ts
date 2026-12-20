@@ -11,10 +11,10 @@ export function positionsForPitch(pitch: number, exact: boolean): Position[] {
     .filter(position => exact ? position.pitch === pitch : position.note === pitchClass(pitch)));
 }
 
-type HarmonyTask =
+export type HarmonyTask =
   | { kind: 'interval'; source: Position; degree: string }
   | { kind: 'build'; root: string; suffix: ChordSuffix }
-  | { kind: 'change'; root: string; from: ChordSuffix; suffix: ChordSuffix; degree: string; previous: string };
+  | { kind: 'change'; root: string; from: ChordSuffix; suffix: ChordSuffix; degree: string; previous?: string };
 
 export const harmonyTasks: readonly HarmonyTask[] = [
   { kind: 'interval', source: positionAt(5, 0), degree: '♭3' },
