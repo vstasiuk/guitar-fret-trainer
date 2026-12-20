@@ -14,22 +14,31 @@ import { PathSequencePractice } from './PathSequencePractice';
 import { isSequenceStep, sequenceWorks } from './pathSequences';
 import type { SequenceWork } from './pathSequences';
 import { pathSequenceText } from './pathSequenceTranslations';
-import { SettingsRow, useSettingsStyles } from './settingsUI';
+import { SettingsDivider, SettingsGroup, SettingsRow, useSettingsStyles } from './settingsUI';
 import { theoryLesson } from './theory';
 import type { TheoryTopic } from './theory';
 import { themedStyles } from './theme';
+import { translations } from './translations';
 
 const stepIcons: Record<LearningStep, string> = {
   notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', harmony: '♯', caged: '▦', sevenths: '♬', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬', pentatonic: '↗',
 };
 
 const stepTheory: Partial<Record<LearningStep, readonly TheoryTopic[]>> = {
+  notes: ['notes'],
   strings: ['guitarParts', 'standardTuning'],
   rhythm: ['durations', 'meters'],
-  staff: ['staffAndTab'],
+  frets: ['frets', 'unison', 'octaves'],
+  staff: ['staff', 'staffAndTab'],
+  fingers: ['fingers'],
   chords: ['triads', 'progression'],
+  harmony: ['intervals', 'triads', 'fifths'],
   sevenths: ['sevenths'],
+  melody: ['tablature', 'staffAndTab'],
+  scales: ['major', 'minor'],
   pentatonic: ['pentatonic'],
+  classicalMelodies: ['staffAndTab', 'meters'],
+  etudes: ['fingers', 'tablature'],
 };
 
 export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference, openTheory, openCagedTheory, onRestartOnMistakeChange }: {
@@ -180,8 +189,20 @@ function LearningLesson({ settings, step, openTheory, openCagedTheory, play, pla
     setSolved(false);
   }
 
+  const topics = stepTheory[step] ?? [];
+  const theoryLinks = (topics.length > 0 || step === 'caged') && (
+    <SettingsGroup title={translations[settings.language].theory}>
+      {topics.map((topic, index) => <View key={topic}>
+        {index > 0 && <SettingsDivider />}
+        <SettingsRow icon="≡" label={theoryLesson(settings.language, topic).title} onPress={() => openTheory(topic)} />
+      </View>)}
+      {step === 'caged' && <SettingsRow icon="▦" label={cagedText[settings.language].title} onPress={openCagedTheory} />}
+    </SettingsGroup>
+  );
+
   if (sequence && !work) return <View style={styles.lesson}>
     <Text style={styles.body}>{t.steps[step][1]}</Text>
+    {theoryLinks}
     {works.map(item => <View key={item.id} style={ui.card}>
       <SettingsRow icon="♪" label={sequenceText.pieces[item.id][0]}
         value={`${sequenceText.difficulty[item.level - 1]} · ${sequenceText.phraseCount(item.phrases.length)}`}
@@ -192,6 +213,7 @@ function LearningLesson({ settings, step, openTheory, openCagedTheory, play, pla
   return <View style={styles.lesson}>
     <PathProgress completed={completed} total={total}
       label={work ? sequenceText.phrasesDone(completed, total) : t.lessonProgress(completed, total)} />
+    {theoryLinks}
     {work ? <>
       {step !== 'melody' && <PathButton secondary onPress={() => choose()}>{sequenceText.choose}</PathButton>}
       <PathSequencePractice key={work.id} phrases={work.phrases} settings={settings} play={play}
@@ -199,7 +221,6 @@ function LearningLesson({ settings, step, openTheory, openCagedTheory, play, pla
         onProgress={setCompleted} onSolved={() => setSolved(true)} reset={() => setSolved(false)} />
     </> : !sequence && <>
       <Text style={styles.body}>{t.steps[step][1]}</Text>
-      {step === 'caged' && <PathButton secondary onPress={openCagedTheory}>{cagedText[settings.language].title}</PathButton>}
       {step === 'pentatonic' ? <PathSequencePractice settings={settings} phrases={pentatonicPhrases} play={play}
         playReference={playReference} stopReference={stopReference} onRestartOnMistakeChange={onRestartOnMistakeChange}
         onProgress={setCompleted} onSolved={() => setSolved(true)} reset={() => setSolved(false)} />
@@ -211,9 +232,6 @@ function LearningLesson({ settings, step, openTheory, openCagedTheory, play, pla
     </>}
     {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
     {solved && <PathButton disabled={saving} onPress={finish}>{t.check}</PathButton>}
-    {stepTheory[step]?.map(topic => <PathButton key={topic} secondary onPress={() => openTheory(topic)}>
-      {theoryLesson(settings.language, topic).title}
-    </PathButton>)}
   </View>;
 }
 

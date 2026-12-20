@@ -609,8 +609,8 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   </>;
 }
 
-function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openTool, boardHeight, fifthsSelection, onFifthsSelect, openFifthsPractice, openPentatonicPractice }: {
-  settings: Settings; wide: boolean; topic: TheoryTopic; onTopicChange: (topic: TheoryTopic) => void;
+function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPractice, openTool, boardHeight, fifthsSelection, onFifthsSelect, openFifthsPractice, openPentatonicPractice }: {
+  settings: Settings; wide: boolean; topic: TheoryTopic; showIndex: boolean; onTopicChange: (topic: TheoryTopic) => void;
   onPractice: () => void; openTool: (tool: 'tuner' | 'metronome') => void; boardHeight: number;
   fifthsSelection: FifthsSelection; onFifthsSelect: (selection: FifthsSelection) => void;
   openFifthsPractice: (chords: readonly NamedChord[]) => void;
@@ -618,7 +618,7 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openToo
 }) {
   const styles = useStyles();
   const ui = useSettingsStyles();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(showIndex);
   const [selected, setSelected] = useState<Position>();
   const text = translations[settings.language];
   const labels = expandedLabels[settings.language];
@@ -852,6 +852,7 @@ function Trainer() {
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [theoryTopic, setTheoryTopic] = useState<TheoryTopic>(theoryTopics[0]);
+  const [showTheoryIndex, setShowTheoryIndex] = useState(false);
   const [theoryOrigin, setTheoryOrigin] = useState<'home' | 'learning-path' | 'chords'>('home');
   const [returnChord, setReturnChord] = useState<string>();
   const [theoryTool, setTheoryTool] = useState<'tuner' | 'metronome'>();
@@ -949,18 +950,21 @@ function Trainer() {
   }, [chordFromHarmony]);
   function selectTheoryTopic(topic: TheoryTopic) {
     theoryTopicChanged.current = true;
+    setShowTheoryIndex(false);
     setTheoryTopic(topic);
     theoryTopicWrites.current = theoryTopicWrites.current.then(() => AsyncStorage.setItem('theory-topic.v1', topic)).catch(() => undefined);
     scrollPath(0, false);
   }
-  function openTheory(topic: TheoryTopic, origin: 'learning-path' | 'chords') {
+  function openTheory(topic: TheoryTopic | undefined, origin: 'learning-path' | 'chords') {
     setTheoryOrigin(origin);
-    selectTheoryTopic(topic);
+    setShowTheoryIndex(topic === undefined);
+    if (topic) selectTheoryTopic(topic);
     setPage('theory');
   }
   const backFromTheory = useCallback(() => {
     setPage(theoryOrigin);
     setTheoryOrigin('home');
+    setShowTheoryIndex(false);
   }, [theoryOrigin]);
   const backFromMelodyLibrary = useCallback(() => {
     if (melodySelection) setMelodySelection(undefined);
@@ -1486,8 +1490,10 @@ function Trainer() {
     </Pressable>
   );
 
-  const theoryBackLabel = theoryOrigin === 'learning-path' && learningStep
-    ? learningPathText[settings.language].steps[learningStep][0]
+  const pathText = learningPathText[settings.language];
+  const onPathMap = page === 'learning-path' && !learningStep;
+  const theoryBackLabel = theoryOrigin === 'learning-path'
+    ? learningStep ? pathText.steps[learningStep][0] : pathText.title
     : theoryOrigin === 'chords' ? chordTranslations[settings.language].title : text.home;
   const compactHomeButton = page === 'theory'
     ? <ExerciseBackButton label={theoryBackLabel} onPress={backFromTheory} />
@@ -1497,6 +1503,20 @@ function Trainer() {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} hidden={wide} />
       {page === 'quiz' && session?.guitar && <GuitarPracticeScreenAwake />}
+      {onPathMap && <View style={[styles.content, styles.pathMapHeader]}>
+        <ExerciseBackButton label={text.home} onPress={backFromToolOrHome} />
+        <Text accessibilityRole="header" style={styles.title}>{pathText.title}</Text>
+        <View style={styles.pathMapLinks}>
+          <View style={styles.theoryNavButton}>
+            <Button secondary onPress={() => openTheory(undefined, 'learning-path')}>{text.theory}</Button>
+          </View>
+          <View style={styles.theoryNavButton}>
+            <Button secondary onPress={() => openTheory('guitarParts', 'learning-path')}>
+              {theoryLesson(settings.language, 'guitarParts').title}
+            </Button>
+          </View>
+        </View>
+      </View>}
       {page === 'quiz' ? renderSession() : page === 'theory-practice' && theoryTopic === 'fingers' ? (
         <FingerTheoryPractice language={settings.language} onClose={() => setPage('theory')} />
       ) : page === 'theory-practice' && theoryTopic !== 'fingers' && !isExpandedTheoryTopic(theoryTopic) ? (
@@ -1513,7 +1533,7 @@ function Trainer() {
               {compactHomeButton}
               <Text accessibilityRole="header" style={[styles.widePrompt, !wide && styles.mapTitle]}>{title}</Text>
               {orientationButton}
-            </View> : page !== 'home' && <>
+            </View> : page !== 'home' && !onPathMap && <>
               {page === 'guitar-tuning' ? (
                 <Pressable accessibilityRole="button" onPress={() => setPage('guitar-setup')} hitSlop={8} style={styles.back}>
                   <Text style={styles.backText}>‹ {guitarText.setup}</Text>
@@ -1545,6 +1565,7 @@ function Trainer() {
               findExercise={findExercise} path={learning.progress} libraryLabel={melodyText.title} start={startNewExercise}
               open={destination => {
                 if (destination === 'chord-practice') setFifthsSequence(undefined);
+                if (destination === 'theory') setShowTheoryIndex(false);
                 setPage(destination);
               }} tapTitle={reminders.tapTitle} />}
             {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
@@ -1618,7 +1639,7 @@ function Trainer() {
             {page === 'theory' && <>
               {(theoryTopic === 'intervals' || theoryTopic === 'triads') &&
                 <Button secondary onPress={() => openHarmony('theory')}>{harmonyText[settings.language].title}</Button>}
-              <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
+              <TheoryGuide settings={settings} wide={wide} topic={theoryTopic} showIndex={showTheoryIndex}
                 fifthsSelection={fifthsSelection} onFifthsSelect={setFifthsSelection}
                 openFifthsPractice={chords => { setFifthsSequence(chords); setPage('chord-practice'); }}
                 openPentatonicPractice={() => { setLearningStep('pentatonic'); setTheoryOrigin('home'); setPage('learning-path'); }}
@@ -1698,6 +1719,8 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   theoryOptionSelected: { backgroundColor: palette.tint },
   theoryNavigation: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   theoryNavButton: { flex: 1 },
+  pathMapHeader: { paddingHorizontal: space.xl, paddingTop: space.sm },
+  pathMapLinks: { flexDirection: 'row', alignItems: 'stretch', gap: space.sm },
   theoryWideContent: { maxWidth: '100%', gap: space.xs },
   wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
   wideContent: { flex: 1, maxWidth: '100%', gap: 4 },
