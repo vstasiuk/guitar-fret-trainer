@@ -27,6 +27,11 @@ export const darkPalette: Palette = {
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ThemeMode = Exclude<ThemePreference, 'system'>;
 
+export const tunerBandColors = {
+  light: { low: '#F5C52D', tuned: '#51C477', high: '#F36C61' },
+  dark: { low: '#FFD34F', tuned: '#69E195', high: '#FF786A' },
+} as const;
+
 export function readThemePreference(value: unknown): ThemePreference {
   return value === 'light' || value === 'dark' ? value : 'system';
 }

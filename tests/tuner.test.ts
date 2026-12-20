@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tuning, tuningReading, centsFrom, PitchStabilizer, TuningProgress } from '../src/tuner.ts';
+import { tuning, tuningReading, tuningStatus, centsFrom, PitchStabilizer, TuningProgress } from '../src/tuner.ts';
 
 test('standard tuning distinguishes both E strings', () => {
   for (const string of tuning) {
@@ -40,6 +40,28 @@ test('green tuning zone accepts deviations up to five cents', () => {
   for (const cents of [-5.1, 5.1]) {
     assert.equal(tuningReading(target.frequency * 2 ** (cents / 1200), target.number)?.tuned, false);
   }
+});
+
+test('the tuner indicator follows stable low, in-tune and high readings, then clears on silence', () => {
+  const target = tuning.find(string => string.number === 5)!;
+  const filter = new PitchStabilizer();
+  const push = (cents: number) => tuningStatus(tuningReading(
+    filter.push(target.frequency * 2 ** (cents / 1200)),
+    target.number,
+  ));
+  assert.equal(push(-9), 'waiting');
+  assert.equal(push(-9), 'waiting');
+  assert.equal(push(-9), 'low');
+  push(0);
+  push(0);
+  assert.equal(push(0), 'tuned');
+  push(9);
+  push(9);
+  assert.equal(push(9), 'high');
+  const silence = () => tuningStatus(tuningReading(filter.push(0), target.number));
+  assert.equal(silence(), 'high');
+  assert.equal(silence(), 'high');
+  assert.equal(silence(), 'waiting');
 });
 
 test('tuning progress confirms stable live pitch only and preserves completed strings', () => {

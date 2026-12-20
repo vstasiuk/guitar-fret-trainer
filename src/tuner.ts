@@ -30,6 +30,12 @@ export function tuningReading(frequency: number, selected?: number, a4 = DEFAULT
   return { target, cents, tuned: Math.abs(cents) <= TUNED_TOLERANCE_CENTS };
 }
 
+export function tuningStatus(reading: ReturnType<typeof tuningReading>) {
+  if (!reading) return 'waiting';
+  if (reading.tuned) return 'tuned';
+  return reading.cents < 0 ? 'low' : 'high';
+}
+
 /** Stabilize readings without averaging across different strings or holding silent notes. */
 export class PitchStabilizer {
   private history: number[] = [];

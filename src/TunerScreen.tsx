@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
-import { PitchStabilizer, TuningProgress, TUNED_TOLERANCE_CENTS, tuningFor, tuningReading, DEFAULT_A4, MIN_A4, MAX_A4, normalizeA4 } from './tuner';
+import { lightPalette, tunerBandColors } from './design';
+import { PitchStabilizer, TuningProgress, TUNED_TOLERANCE_CENTS, tuningFor, tuningReading, tuningStatus, DEFAULT_A4, MIN_A4, MAX_A4, normalizeA4 } from './tuner';
 import { tunerTranslations } from './tunerTranslations';
 import { SettingsChevron } from './settingsUI';
 import { guitarRecorder as tuner, loadCalibration, requestGuitarPermission, saveCalibration } from './guitarRecording';
@@ -13,7 +14,7 @@ const audio = requireOptionalNativeModule<{play(pitch: number): Promise<void>; p
 
 export function TunerScreen({ language }: { language: Language }) {
   const styles = useStyles();
-  const { palette } = useTheme();
+  const { mode, palette } = useTheme();
   const text = tunerTranslations[language];
   const [a4, setA4] = useState(DEFAULT_A4);
   const [calibrationOpen, setCalibrationOpen] = useState(false);
@@ -170,7 +171,10 @@ export function TunerScreen({ language }: { language: Language }) {
   };
   const referenceAvailable = !!audio && (a4 === DEFAULT_A4 || !!audio.playCalibrated);
   const offset = Math.max(-50, Math.min(50, reading?.cents ?? 0));
+  const status = tuningStatus(reading);
   const accent = reading?.tuned ? palette.success : palette.warning;
+  const bandColor = status === 'waiting' ? palette.surface : tunerBandColors[mode][status];
+  const bandBorder = status === 'high' ? palette.error : status === 'waiting' ? palette.border : accent;
   const db = level === null ? -80 : Math.max(-80, 20 * Math.log10(Math.max(level, 0.0001)));
   const meter = Math.max(0, Math.min(100, (db + 80) * 100 / 80));
   return <View style={styles.panel}>
@@ -194,12 +198,12 @@ export function TunerScreen({ language }: { language: Language }) {
     <Text style={[styles.note, reading?.tuned && {color: accent}]}>{target ? target.name + target.octave : '—'}</Text>
     <Text style={styles.muted}>{reading ? frequency.toFixed(2) + ' Hz' : target ? target.frequency.toFixed(2) + ' Hz' : '— Hz'}</Text>
     <View style={styles.scale}>
-      <View style={styles.centerBand}/>
+      <View style={[styles.centerBand, {backgroundColor: bandColor, borderColor: bandBorder}]}/>
       {Array.from({length: 11}, (_, i) => <View key={i} style={[styles.tick, {left: `${i * 10}%`, height: i % 5 === 0 ? 20 : 10}]}/>)}
-      {reading && <View style={[styles.needle, {left: `${offset + 50}%`, backgroundColor: accent}]}/>}
+      {reading && <View style={[styles.needle, {left: `${offset + 50}%`, backgroundColor: reading.tuned ? lightPalette.ink : accent}]}/>}
     </View>
     <View style={styles.scaleLabels}>{['−50','−25','0','+25','+50'].map(n => <Text key={n} style={styles.muted}>{n}</Text>)}</View>
-    <Text style={[styles.status, {color: reading ? accent : palette.ink}]}>{reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${reading.tuned ? text.tuned : reading.cents < 0 ? text.low : text.high}` : text.waiting}</Text>
+    <Text style={[styles.status, {color: reading ? accent : palette.ink}]}>{reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${text[status]}` : text.waiting}</Text>
     <View style={styles.progressRow}><Text accessibilityLiveRegion="polite" style={[styles.muted, confirmed.length === tuning.length && styles.confirmedText]}>{confirmed.length === tuning.length ? text.allTuned : text.tunedProgress + ` ${confirmed.length}/${tuning.length}`}</Text><Pressable accessibilityRole="button" disabled={!confirmed.length} onPress={() => { progress.current.reset(); setConfirmed([]); }} style={styles.reset}><Text style={[styles.muted, !confirmed.length && {opacity: 0.5}]}>{text.resetProgress}</Text></Pressable></View>
     <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}${confirmed.includes(s.number) ? " · " + text.tuned : ""}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected, confirmed.includes(s.number) && styles.confirmedString]}><Text style={[styles.muted, confirmed.includes(s.number) && styles.confirmedText]}>{confirmed.includes(s.number) ? "✓" : s.number}</Text><Text style={[styles.label, confirmed.includes(s.number) && styles.confirmedText]}>{s.name}{s.octave}</Text>{calibrationOpen && <Text style={styles.stringFrequency}>{s.frequency.toFixed(1)}</Text>}</Pressable>)}</View>
     <Pressable disabled={!tuner || busy || !calibrationReady} accessibilityRole="button" onPress={() => void (active ? stop(true) : start())} style={[styles.action, (!tuner || busy || !calibrationReady) && {opacity: 0.5}]}><Text style={[styles.label, styles.actionLabel]}>{active ? text.stop : text.start}</Text></Pressable>
@@ -229,7 +233,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   row:{flexDirection:'row',gap:6}, choice:{flexGrow:1, flexBasis:0, minHeight:48, padding:8, borderRadius:12, backgroundColor:palette.tint, alignItems:'center',justifyContent:'center'},
   selected:{borderWidth:1,borderColor:palette.accent}, actionLabel:{color:palette.onAccent}, label:{color:palette.ink,fontSize:16,fontWeight:'700',textAlign:'center'},
   muted:{color:palette.secondary,fontSize:13,textAlign:'center'}, note:{color:palette.ink,fontWeight:'800',fontSize:64,textAlign:'center'},
-  scale:{height:48,marginHorizontal:8,backgroundColor:palette.tint,borderRadius:8}, centerBand:{position:'absolute',left:`${50 - TUNED_TOLERANCE_CENTS}%`,width:`${2 * TUNED_TOLERANCE_CENTS}%`,height:'100%',backgroundColor:palette.surface,borderLeftWidth:1,borderRightWidth:1,borderColor:palette.success},
+  scale:{height:48,marginHorizontal:8,backgroundColor:palette.tint,borderRadius:8}, centerBand:{position:'absolute',left:`${50 - TUNED_TOLERANCE_CENTS}%`,width:`${2 * TUNED_TOLERANCE_CENTS}%`,height:'100%',borderLeftWidth:1,borderRightWidth:1},
   tick:{position:'absolute',bottom:0,width:1,backgroundColor:palette.secondary}, needle:{position:'absolute',height:48,width:4,borderRadius:2,marginLeft:-2},
   scaleLabels:{flexDirection:'row',justifyContent:'space-between'}, status:{fontSize:18,fontWeight:'700',textAlign:'center',minHeight:48},
   progressRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}, reset:{minHeight:44,justifyContent:"center",paddingHorizontal:8},
