@@ -12,13 +12,22 @@ import { isSequenceStep, sequenceWorks } from './pathSequences';
 import type { SequenceWork } from './pathSequences';
 import { pathSequenceText } from './pathSequenceTranslations';
 import { SettingsRow, useSettingsStyles } from './settingsUI';
+import { theoryLesson } from './theory';
+import type { TheoryTopic } from './theory';
 import { themedStyles } from './theme';
 
 const stepIcons: Record<LearningStep, string> = {
   notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬',
 };
 
-export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference, onRestartOnMistakeChange }: {
+const stepTheory: Partial<Record<LearningStep, readonly TheoryTopic[]>> = {
+  strings: ['guitarParts', 'standardTuning'],
+  rhythm: ['durations', 'meters'],
+  staff: ['staffAndTab'],
+  chords: ['triads', 'progression'],
+};
+
+export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference, openTheory, onRestartOnMistakeChange }: {
   settings: Settings;
   step?: LearningStep;
   progress?: LearningProgress;
@@ -26,6 +35,7 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
   retry: () => void;
   save: (step?: LearningStep) => Promise<LearningProgress>;
   open: (step?: LearningStep) => void;
+  openTheory: (topic: TheoryTopic) => void;
   scrollTo: (y: number, animated: boolean) => void;
   play: (pitch: number) => void;
   playReference?: (pitch: number) => Promise<void>;
@@ -66,7 +76,7 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
     <PathButton secondary onPress={retry}>{t.retry}</PathButton>
   </> : <Text style={styles.muted}>{t.loading}</Text>;
 
-  if (step) return <LearningLesson key={step} settings={settings} step={step} play={play} playReference={playReference} stopReference={stopReference}
+  if (step) return <LearningLesson key={step} settings={settings} step={step} openTheory={openTheory} play={play} playReference={playReference} stopReference={stopReference}
     onRestartOnMistakeChange={onRestartOnMistakeChange}
     saving={saving} error={error} finish={() => void changeStep(async () => { await save(step); })} />;
 
@@ -140,8 +150,9 @@ function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
   </View>;
 }
 
-function LearningLesson({ settings, step, play, playReference, stopReference, onRestartOnMistakeChange, finish, saving, error }: {
-  settings: Settings; step: LearningStep; play: (pitch: number) => void; playReference?: (pitch: number) => Promise<void>;
+function LearningLesson({ settings, step, openTheory, play, playReference, stopReference, onRestartOnMistakeChange, finish, saving, error }: {
+  settings: Settings; step: LearningStep; openTheory: (topic: TheoryTopic) => void;
+  play: (pitch: number) => void; playReference?: (pitch: number) => Promise<void>;
   stopReference: () => Promise<void> | undefined; finish: () => void; saving: boolean; error: boolean;
   onRestartOnMistakeChange: (enabled: boolean) => void;
 }) {
@@ -187,6 +198,9 @@ function LearningLesson({ settings, step, play, playReference, stopReference, on
     </>}
     {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
     {solved && <PathButton disabled={saving} onPress={finish}>{t.check}</PathButton>}
+    {stepTheory[step]?.map(topic => <PathButton key={topic} secondary onPress={() => openTheory(topic)}>
+      {theoryLesson(settings.language, topic).title}
+    </PathButton>)}
   </View>;
 }
 

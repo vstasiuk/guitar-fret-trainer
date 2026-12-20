@@ -14,6 +14,7 @@ import { themedStyles, useTheme } from './theme';
 import { useAnimateSection } from './sectionMotion';
 import { SettingsChevron, SettingsDivider, useSettingsStyles } from './settingsUI';
 import { chordChoiceLayout } from './practiceSettingsLayout';
+import { theoryLesson } from './theory';
 import { progressKeys } from './progressStorageKeys';
 import { queueProgressOperation, waitForProgressWrites } from './progressStorageQueue';
 const audio=requireOptionalNativeModule<{playChord?:(pitches:number[],arpeggio:boolean)=>Promise<void>;stop:()=>Promise<void>}>('GuitarAudio');
@@ -71,12 +72,14 @@ function ChordSection({ title, expanded, onToggle, disabled = false, children }:
   </View>;
 }
 
-export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetails:(offset:number)=>void}) {
+export function ChordsScreen({ settings, showDetails, initialChord, openTriads }: {
+  settings: Settings; showDetails: (offset: number) => void; initialChord?: string; openTriads: (chord: string) => void;
+}) {
  const styles = useStyles();
  const ui = useSettingsStyles();
  const { mode, palette } = useTheme();
  const t=chordTranslations[settings.language],flat=settings.notation==='flat';
- const [query,setQuery]=useState(''),[id,setId]=useState('Am'),[index,setIndex]=useState(0),[filter,setFilter]=useState<Filter>('any');
+ const [query,setQuery]=useState(''),[id,setId]=useState(initialChord ?? 'Am'),[index,setIndex]=useState(0),[filter,setFilter]=useState<Filter>('any');
  const [filtersExpanded, setFiltersExpanded] = useState(false);
  const animateSection = useAnimateSection();
  const [favoritesExpanded, setFavoritesExpanded] = useState(false);
@@ -160,6 +163,9 @@ export function ChordsScreen({settings,showDetails}:{settings:Settings;showDetai
          <Text style={[styles.secondary,{textAlign:'center'}]}>{[easy(shape)?t.easy:'',shape.frets.includes(0)?t.open:'',shape.barre?t.barre:t.noBarre].filter(Boolean).join(' · ')}</Text>
          <View style={styles.headingRow}><Pressable disabled={index===0} accessibilityRole="button" accessibilityLabel={t.previous} accessibilityState={{disabled:index===0}} onPress={()=>{setIndex(i=>i-1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===0&&styles.disabled]}><Text style={styles.heading}>‹</Text></Pressable><Text style={styles.secondary}>{t.shapes} {index+1} / {shapes.length}</Text><Pressable disabled={index===shapes.length-1} accessibilityRole="button" accessibilityLabel={t.next} accessibilityState={{disabled:index===shapes.length-1}} onPress={()=>{setIndex(i=>i+1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===shapes.length-1&&styles.disabled]}><Text style={styles.heading}>›</Text></Pressable></View>
        </>:<Text style={styles.secondary}>{t.noShapes}</Text>}
+       {(chord.suffix === '' || chord.suffix === 'm') && <View style={styles.group}>
+         <Chip label={theoryLesson(settings.language, 'triads').title} onPress={() => openTriads(id)} />
+       </View>}
      </View>
      {history.favorites.length > 0 && <ChordSection title={t.favorites} expanded={favoritesExpanded}
        onToggle={() => setFavoritesExpanded(value => !value)}>

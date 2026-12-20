@@ -837,6 +837,8 @@ function Trainer() {
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [theoryTopic, setTheoryTopic] = useState<TheoryTopic>(theoryTopics[0]);
+  const [theoryOrigin, setTheoryOrigin] = useState<'home' | 'learning-path' | 'chords'>('home');
+  const [returnChord, setReturnChord] = useState<string>();
   const [theoryTool, setTheoryTool] = useState<'tuner' | 'metronome'>();
   const theoryTopicChanged = useRef(false);
   const theoryTopicWrites = useRef(Promise.resolve());
@@ -902,6 +904,21 @@ function Trainer() {
     setLearningStep(step);
     scrollPath(0, false);
   }
+  function selectTheoryTopic(topic: TheoryTopic) {
+    theoryTopicChanged.current = true;
+    setTheoryTopic(topic);
+    theoryTopicWrites.current = theoryTopicWrites.current.then(() => AsyncStorage.setItem('theory-topic.v1', topic)).catch(() => undefined);
+    scrollPath(0, false);
+  }
+  function openTheory(topic: TheoryTopic, origin: 'learning-path' | 'chords') {
+    setTheoryOrigin(origin);
+    selectTheoryTopic(topic);
+    setPage('theory');
+  }
+  const backFromTheory = useCallback(() => {
+    setPage(theoryOrigin);
+    setTheoryOrigin('home');
+  }, [theoryOrigin]);
   const backFromMelodyLibrary = useCallback(() => {
     if (melodySelection) setMelodySelection(undefined);
     else setPage('home');
@@ -979,6 +996,11 @@ function Trainer() {
         setPage('theory');
         return true;
       }
+      if (page === 'theory') {
+        backFromTheory();
+        return true;
+      }
+      if (page === 'chords') setReturnChord(undefined);
       if (page === 'melody-library') {
         backFromMelodyLibrary();
         return true;
@@ -993,7 +1015,7 @@ function Trainer() {
       return true;
     });
     return () => listener.remove();
-  }, [backFromMelodyLibrary, guitarSetupSource, learningStep, page, scrollPath, theoryTool]);
+  }, [backFromMelodyLibrary, backFromTheory, guitarSetupSource, learningStep, page, scrollPath, theoryTool]);
 
   useEffect(() => {
     if (!orientationPage && page !== 'learning-path' && page !== 'melody-library') return;
@@ -1404,6 +1426,7 @@ function Trainer() {
   function backFromToolOrHome() {
     setPage(page === theoryTool ? 'theory' : 'home');
     setTheoryTool(undefined);
+    if (page === 'chords') setReturnChord(undefined);
   }
   const homeButton = (
     <Pressable accessibilityRole="button" onPress={backFromToolOrHome} hitSlop={8} style={styles.back}>
@@ -1411,7 +1434,12 @@ function Trainer() {
     </Pressable>
   );
 
-  const compactHomeButton = <ExerciseBackButton label={text.home} onPress={() => setPage('home')} />;
+  const theoryBackLabel = theoryOrigin === 'learning-path' && learningStep
+    ? learningPathText[settings.language].steps[learningStep][0]
+    : theoryOrigin === 'chords' ? chordTranslations[settings.language].title : text.home;
+  const compactHomeButton = page === 'theory'
+    ? <ExerciseBackButton label={theoryBackLabel} onPress={backFromTheory} />
+    : <ExerciseBackButton label={text.home} onPress={() => setPage('home')} />;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -1458,6 +1486,7 @@ function Trainer() {
             {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
               progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
               open={openLearningStep} scrollTo={scrollPath} play={playLearningNote}
+              openTheory={topic => openTheory(topic, 'learning-path')}
               playReference={playLearningReference}
               onRestartOnMistakeChange={restartMelodyOnMistake => updateSettings({ ...settings, restartMelodyOnMistake })}
               stopReference={stopNotePlayback} />}
@@ -1495,7 +1524,9 @@ function Trainer() {
                 </SettingsGroup>
               </>
             )}
-            {page === 'chords' && <ChordsScreen settings={settings} showDetails={offset => pageScroll.current?.scrollTo({ y: offset + space.xl, animated: true })} />}
+            {page === 'chords' && <ChordsScreen settings={settings} initialChord={returnChord}
+              showDetails={offset => pageScroll.current?.scrollTo({ y: offset + space.xl, animated: true })}
+              openTriads={chord => { setReturnChord(chord); openTheory('triads', 'chords'); }} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={lockMetronomeScroll} />}
             {page === 'guitar-setup' && <>
@@ -1512,12 +1543,7 @@ function Trainer() {
               boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
               onPractice={() => setPage('theory-practice')}
               openTool={tool => { setTheoryTool(tool); setPage(tool); }}
-              onTopicChange={topic => {
-                theoryTopicChanged.current = true;
-                setTheoryTopic(topic);
-                theoryTopicWrites.current = theoryTopicWrites.current.then(() => AsyncStorage.setItem('theory-topic.v1', topic)).catch(() => undefined);
-                pageScroll.current?.scrollTo({ y: 0, animated: false });
-              }} />}
+              onTopicChange={selectTheoryTopic} />}
             {page === 'map' && <FretboardMap settings={settings} wide={wide} learned={learned} learnedSaving={learnedSaving}
               onMarkLearned={toggleLearned} />}
             {page === 'result' && renderSession()}
