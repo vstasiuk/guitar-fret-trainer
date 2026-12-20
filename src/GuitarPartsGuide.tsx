@@ -2,27 +2,31 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
 import { expandedLabels } from './expandedTheory';
+import { guitarDiagramHeight, guitarPartsDiagram } from './guitarPartsDiagram';
 import type { Language } from './music';
 import { themedStyles } from './theme';
 
-const markers = [
-  { left: '13%', top: 5 }, { left: '32%', top: 88 }, { left: '18%', top: 81 },
-  { left: '57%', top: 68 }, { left: '77%', top: 20 }, { left: '89%', top: 72 },
-] as const;
+const numberSize = 24;
+const pointSize = 7;
 
 export function GuitarPartsGuide({ language }: { language: Language }) {
   const styles = useStyles();
   const labels = expandedLabels[language];
   const [part, setPart] = useState(0);
+  const [diagramWidth, setDiagramWidth] = useState(0);
+  const diagram = diagramWidth ? guitarPartsDiagram(diagramWidth) : undefined;
 
   return <>
     <View style={styles.card}>
-      <View style={styles.illustration} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.illustration} onLayout={({ nativeEvent }) => setDiagramWidth(nativeEvent.layout.width)}
+        accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={styles.bout} />
         <View style={styles.upperBout} />
         <View style={styles.waist} />
-        <View style={styles.rosette} />
-        <View style={styles.bridge} />
+        {diagram && <>
+          <View style={[styles.rosette, diagram.rosette]} />
+          <View style={[styles.bridge, diagram.bridge]} />
+        </>}
         <View style={styles.neck}>
           {[18, 36, 52, 66, 79, 90].map(left => <View key={left} style={[styles.fret, { left: `${left}%` }]} />)}
         </View>
@@ -30,10 +34,23 @@ export function GuitarPartsGuide({ language }: { language: Language }) {
           {[7, 16, 25].map(top => <View key={top} style={[styles.peg, { top }]} />)}
         </View>
         <View style={styles.nut} />
-        {[48, 50, 52, 54, 56, 58].map(top => <View key={top} style={[styles.string, { top }]} />)}
-        {markers.map((position, index) => <View key={index} style={[styles.marker, position, part === index && styles.active]}>
-          <Text style={[styles.markerText, part === index && styles.activeText]}>{index + 1}</Text>
-        </View>)}
+        {[62, 64, 66, 68, 70, 72].map(top => <View key={top} style={[styles.string, { top }]} />)}
+        {diagram?.callouts.map(({ x, labelY, pointY }, index) => {
+          const active = index === part;
+          const top = Math.min(labelY, pointY);
+          const height = Math.abs(pointY - labelY);
+          return <View key={index} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+            <View pointerEvents="none" style={[styles.leader, { left: x - 1.5, top, height }]}>
+              <View style={[styles.leaderInk, active && styles.activeLeader]} />
+            </View>
+            <View pointerEvents="none" style={[styles.point, { left: x - pointSize / 2, top: pointY - pointSize / 2 },
+              active && styles.activePoint]} />
+            <Pressable accessible={false} onPress={() => setPart(index)} hitSlop={10}
+              style={[styles.marker, { left: x - numberSize / 2, top: labelY - numberSize / 2 }, active && styles.active]}>
+              <Text allowFontScaling={false} style={[styles.markerText, active && styles.activeText]}>{index + 1}</Text>
+            </Pressable>
+          </View>;
+        })}
       </View>
       <Text style={styles.body}>{labels.choosePart}</Text>
       <View style={styles.choices}>
@@ -60,19 +77,25 @@ export function GuitarPartsGuide({ language }: { language: Language }) {
 
 const useStyles = themedStyles(p => StyleSheet.create({
   card: { backgroundColor: p.surface, borderRadius: radius.md, padding: space.md, gap: space.sm },
-  illustration: { position: 'relative', height: 116, width: '100%', maxWidth: 460, alignSelf: 'center' },
-  bout: { position: 'absolute', left: '1%', top: 9, width: '32%', height: 92, borderRadius: 48, backgroundColor: '#BD7738' },
-  upperBout: { position: 'absolute', left: '17%', top: 18, width: '29%', height: 74, borderRadius: 40, backgroundColor: '#BD7738' },
-  waist: { position: 'absolute', left: '14%', right: '62%', top: 27, height: 56, backgroundColor: '#BD7738' },
-  bridge: { position: 'absolute', left: '15%', top: 43, width: '6%', height: 23, borderRadius: 3, backgroundColor: '#462C21' },
-  rosette: { position: 'absolute', left: '31%', top: 34, width: 38, height: 38, borderRadius: 19, borderWidth: 3, borderColor: '#E8BD78', backgroundColor: '#39271F' },
-  neck: { position: 'absolute', left: '42%', right: '20%', top: 44, height: 20, borderRadius: 2, backgroundColor: '#583323' },
+  illustration: { position: 'relative', height: guitarDiagramHeight, width: '100%', maxWidth: 460, alignSelf: 'center' },
+  bout: { position: 'absolute', left: '1%', top: 23, width: '32%', height: 92, borderRadius: 48, backgroundColor: '#BD7738' },
+  upperBout: { position: 'absolute', left: '17%', top: 32, width: '29%', height: 74, borderRadius: 40, backgroundColor: '#BD7738' },
+  waist: { position: 'absolute', left: '14%', right: '62%', top: 41, height: 56, backgroundColor: '#BD7738' },
+  bridge: { position: 'absolute', borderRadius: 3, backgroundColor: '#462C21' },
+  rosette: { position: 'absolute', borderWidth: 3, borderColor: '#E8BD78', backgroundColor: '#39271F' },
+  neck: { position: 'absolute', left: '42%', right: '20%', top: 58, height: 20, borderRadius: 2, backgroundColor: '#583323' },
   fret: { position: 'absolute', width: 1, height: 20, backgroundColor: '#DDB99F' },
-  nut: { position: 'absolute', right: '20%', top: 43, width: 3, height: 22, backgroundColor: '#FFEBCA' },
-  headstock: { position: 'absolute', right: '3%', top: 36, width: '17%', height: 36, borderRadius: 8, backgroundColor: '#93572A' },
+  nut: { position: 'absolute', right: '20%', top: 57, width: 3, height: 22, backgroundColor: '#FFEBCA' },
+  headstock: { position: 'absolute', right: '3%', top: 50, width: '17%', height: 36, borderRadius: 8, backgroundColor: '#93572A' },
   peg: { position: 'absolute', left: 4, right: 4, height: 3, borderRadius: 2, backgroundColor: '#FFDEAA' },
   string: { position: 'absolute', left: '18%', right: '5%', height: StyleSheet.hairlineWidth, backgroundColor: '#FFF0C6' },
-  marker: { position: 'absolute', height: 23, width: 23, borderRadius: 12, borderWidth: 1, borderColor: p.border,
+  leader: { position: 'absolute', width: 3, backgroundColor: p.surface, alignItems: 'center' },
+  leaderInk: { width: 1, flex: 1, backgroundColor: p.secondary },
+  activeLeader: { width: 2, backgroundColor: p.accent },
+  point: { position: 'absolute', width: pointSize, height: pointSize, borderRadius: pointSize / 2,
+    backgroundColor: p.surface, borderColor: p.ink, borderWidth: 1 },
+  activePoint: { backgroundColor: p.gold, borderColor: p.ink },
+  marker: { position: 'absolute', height: numberSize, width: numberSize, borderRadius: numberSize / 2, borderWidth: 1, borderColor: p.secondary,
     backgroundColor: p.surface, alignItems: 'center', justifyContent: 'center' },
   markerText: { color: p.ink, fontWeight: '700', fontSize: 12 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
