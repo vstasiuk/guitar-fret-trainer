@@ -1,3 +1,5 @@
+import type { FifthsSelection, NamedChord } from './fifths';
+import { fifthsText } from './fifthsTranslations';
 import { seventhText } from './seventhTranslations';
 import { HarmonyScreen, initialHarmonyLookup } from './HarmonyScreen';
 import type { HarmonyTab } from './HarmonyScreen';
@@ -605,9 +607,11 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   </>;
 }
 
-function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openTool, boardHeight }: {
+function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openTool, boardHeight, fifthsSelection, onFifthsSelect, openFifthsPractice }: {
   settings: Settings; wide: boolean; topic: TheoryTopic; onTopicChange: (topic: TheoryTopic) => void;
   onPractice: () => void; openTool: (tool: 'tuner' | 'metronome') => void; boardHeight: number;
+  fifthsSelection: FifthsSelection; onFifthsSelect: (selection: FifthsSelection) => void;
+  openFifthsPractice: (chords: readonly NamedChord[]) => void;
 }) {
   const styles = useStyles();
   const ui = useSettingsStyles();
@@ -678,6 +682,7 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openToo
       )}
     </View>
   </View> : isExpanded ? <ExpandedTheoryGuide key={topic} topic={topic} settings={settings} audio={theoryAudio}
+    fifthsSelection={fifthsSelection} onFifthsSelect={onFifthsSelect} openFifthsPractice={openFifthsPractice}
     onTune={() => openTool('tuner')} onMetronome={() => openTool('metronome')} onOctaves={() => changeTopic('octaveMarks')} />
     : <FingerNotationGuide language={settings.language} />;
 
@@ -902,6 +907,12 @@ function Trainer() {
   const updates = useStoreUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
+  const [fifthsSelection, setFifthsSelection] = useState<FifthsSelection>({ mode: 'major', sector: 0 });
+  const [fifthsSequence, setFifthsSequence] = useState<readonly NamedChord[]>();
+  const backFromFifthsPractice = useCallback(() => {
+    setFifthsSequence(undefined);
+    setPage('theory');
+  }, []);
   const [harmonyOrigin, setHarmonyOrigin] = useState<'theory' | 'chords' | 'learning-path'>('theory');
   const [harmonyTab, setHarmonyTab] = useState<HarmonyTab>('theory');
   const [harmonyLookup, setHarmonyLookup] = useState(() => initialHarmonyLookup());
@@ -1029,6 +1040,10 @@ function Trainer() {
         backFromTheory();
         return true;
       }
+      if (page === 'chord-practice' && fifthsSequence) {
+        backFromFifthsPractice();
+        return true;
+      }
       if (page === 'chords' || page === 'harmony') {
         if (page === 'chords') backFromChord();
         else backFromHarmony();
@@ -1048,7 +1063,7 @@ function Trainer() {
       return true;
     });
     return () => listener.remove();
-  }, [backFromChord, backFromHarmony, backFromMelodyLibrary, backFromTheory, guitarSetupSource, learningStep, page, scrollPath, theoryTool]);
+  }, [backFromChord, backFromFifthsPractice, backFromHarmony, backFromMelodyLibrary, backFromTheory, fifthsSequence, guitarSetupSource, learningStep, page, scrollPath, theoryTool]);
 
   useEffect(() => {
     if (!orientationPage && page !== 'learning-path' && page !== 'melody-library') return;
@@ -1508,6 +1523,8 @@ function Trainer() {
                 <ExerciseBackButton label={learningPathText[settings.language].toMap} onPress={() => openLearningStep()} />
               ) : page === 'melody-library' ? (
                 <ExerciseBackButton label={melodySelection ? melodyText.title : text.home} onPress={backFromMelodyLibrary} />
+              ) : page === 'chord-practice' && fifthsSequence ? (
+                <ExerciseBackButton label={fifthsText[settings.language].title} onPress={backFromFifthsPractice} />
               ) : page === 'harmony' ? (
                 <ExerciseBackButton label={harmonyOrigin === 'learning-path' ? cagedText[settings.language].practice
                   : harmonyOrigin === 'chords' ? chordTranslations[settings.language].title : text.theory} onPress={backFromHarmony} />
@@ -1522,7 +1539,10 @@ function Trainer() {
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
               findExercise={findExercise} path={learning.progress} libraryLabel={melodyText.title} start={startNewExercise}
-              open={setPage} tapTitle={reminders.tapTitle} />}
+              open={destination => {
+                if (destination === 'chord-practice') setFifthsSequence(undefined);
+                setPage(destination);
+              }} tapTitle={reminders.tapTitle} />}
             {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
               progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
               open={openLearningStep} scrollTo={scrollPath} play={playLearningNote}
@@ -1578,7 +1598,7 @@ function Trainer() {
                 setPage('chords');
               }}
               openPractice={step => { setLearningStep(step); setPage('learning-path'); }} />}
-            {page === 'chord-practice' && <ChordPracticeScreen settings={settings} />}
+            {page === 'chord-practice' && <ChordPracticeScreen settings={settings} sequence={fifthsSequence} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={lockMetronomeScroll} />}
             {page === 'guitar-setup' && <>
               <Text style={styles.muted}>{guitarText.setupHint}</Text>
@@ -1594,6 +1614,8 @@ function Trainer() {
               {(theoryTopic === 'intervals' || theoryTopic === 'triads') &&
                 <Button secondary onPress={() => openHarmony('theory')}>{harmonyText[settings.language].title}</Button>}
               <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
+                fifthsSelection={fifthsSelection} onFifthsSelect={setFifthsSelection}
+                openFifthsPractice={chords => { setFifthsSequence(chords); setPage('chord-practice'); }}
                 boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
                 onPractice={() => {
                   if (theoryTopic === 'sevenths') {

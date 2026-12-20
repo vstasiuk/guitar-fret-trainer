@@ -1,3 +1,5 @@
+import { FifthsGuide } from './FifthsGuide';
+import type { FifthsSelection, NamedChord } from './fifths';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChordDiagram } from './ChordDiagram';
@@ -112,7 +114,10 @@ function useExampleAudio(audio?: Audio) {
   return { active, failed, play, playSingle, stop };
 }
 
-export function ExpandedTheoryGuide({ topic, settings, audio, onTune, onMetronome, onOctaves }: {
+export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, onFifthsSelect, openFifthsPractice, onTune, onMetronome, onOctaves }: {
+  fifthsSelection: FifthsSelection;
+  onFifthsSelect: (selection: FifthsSelection) => void;
+  openFifthsPractice: (chords: readonly NamedChord[]) => void;
   topic: ExpandedTopic; settings: Settings; audio?: Audio; onTune: () => void; onMetronome: () => void; onOctaves: () => void;
 }) {
   const { language } = settings;
@@ -125,7 +130,7 @@ export function ExpandedTheoryGuide({ topic, settings, audio, onTune, onMetronom
   const [chordIndex, setChordIndex] = useState(0);
   const [taps, setTaps] = useState<number[]>([]);
   const [tapping, setTapping] = useState(false);
-  const isChordLesson = topic === 'triads' || topic === 'progression';
+  const isChordLesson = topic === 'triads' || topic === 'progression' || topic === 'fifths';
   const audioAvailable = Boolean(audio && (!isChordLesson || audio.playChord));
 
   function pick(position: Position) {
@@ -216,6 +221,13 @@ export function ExpandedTheoryGuide({ topic, settings, audio, onTune, onMetronom
         <TabExample language={language} active={player.active} onPick={position => player.playSingle(position.pitch)} />
         {audioAvailable && demo(phrase)}
       </>;
+      break;
+    case 'fifths':
+      example = <FifthsGuide language={language} selection={fifthsSelection} onSelect={onFifthsSelect}
+        openPractice={openFifthsPractice} step={player.active} stopPlayback={player.stop}
+        playChords={audioAvailable ? chords => player.play(chords.map(({ id }) => ({
+          sound: pitches(getExampleChord(id).shape), beats: 2,
+        }))) : undefined} />;
       break;
     case 'sevenths':
       example = <SeventhChordGuide language={language} playing={player.active !== undefined} stopPlayback={player.stop}

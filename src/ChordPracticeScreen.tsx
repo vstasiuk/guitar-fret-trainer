@@ -1,3 +1,4 @@
+import type { NamedChord } from './fifths';
 import { learningPathText } from './learningPathTranslations';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -33,7 +34,7 @@ function Action({ label, accessibilityLabel, disabled, primary, onPress }: {
   </Pressable>;
 }
 
-export function ChordPracticeScreen({ settings }: { settings: Settings }) {
+export function ChordPracticeScreen({ settings, sequence }: { settings: Settings; sequence?: readonly NamedChord[] }) {
   const styles = useStyles();
   const { palette, mode } = useTheme();
   const t = chordPracticeTranslations[settings.language];
@@ -41,11 +42,12 @@ export function ChordPracticeScreen({ settings }: { settings: Settings }) {
   const metronome = metronomeTranslations[settings.language];
   const catalog = useMemo(() => new Map(getCatalog().filter(chord => chord.shapes.length > 0)
     .map(chord => [chord.id, chord])), []);
-  const [draft, setDraft] = useState(initialChordPractice);
+  const [draft, setDraft] = useState(() => sequence
+    ? { ...initialChordPractice, chordIds: sequence.map(({ id }) => id) } : initialChordPractice);
   const [query, setQuery] = useState('');
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
-  const currentDraft = useRef(initialChordPractice);
+  const currentDraft = useRef(draft);
   const mounted = useRef(false);
   const playback = useMetronomePlayback();
 
@@ -54,13 +56,14 @@ export function ChordPracticeScreen({ settings }: { settings: Settings }) {
     mounted.current = true;
     void waitForProgressWrites().then(() => AsyncStorage.getItem(storageKey)).then(raw => {
       if (!active || !raw) return;
-      const restored = normalizeChordPractice(JSON.parse(raw));
+      const saved = normalizeChordPractice(JSON.parse(raw));
+      const restored = sequence ? { ...saved, chordIds: sequence.map(({ id }) => id) } : saved;
       currentDraft.current = restored;
       setDraft(restored);
     }).catch(() => { if (active) setStorageError(true); })
       .finally(() => { if (active) setReady(true); });
     return () => { active = false; mounted.current = false; };
-  }, []);
+  }, [sequence]);
 
   function edit(update: (previous: ChordPracticeSettings) => ChordPracticeSettings) {
     if (!ready || playback.active.current || playback.pending.current) return;
@@ -69,12 +72,13 @@ export function ChordPracticeScreen({ settings }: { settings: Settings }) {
     currentDraft.current = next;
     setDraft(next);
     setStorageError(false);
+    if (sequence) return;
     const write = queueProgressOperation(() => AsyncStorage.setItem(storageKey, JSON.stringify(next)));
     void write.catch(() => { if (mounted.current && currentDraft.current === next) setStorageError(true); });
   }
 
   function name(chord: Chord) {
-    return chordName(chord, settings.notation === 'flat').replace('#', '♯').replace(/b/g, '♭');
+    return sequence?.find(({ id }) => id === chord.id)?.label ?? chordName(chord, settings.notation === 'flat').replace('#', '♯').replace(/b/g, '♭');
   }
 
   const chords = draft.chordIds.flatMap(id => {

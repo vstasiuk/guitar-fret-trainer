@@ -42,5 +42,5 @@ test('seventh exercises add or change one degree and every target can be played'
     for (const degree of degrees) assert.ok(positionsForPitch(spelledPitch(task.root) + degreeSemitones(degree), false).length);
   }
   assert.equal(adjacentTheoryTopic('triads', 1), 'sevenths');
-  assert.equal(adjacentTheoryTopic('sevenths', 1), 'progression');
+  assert.equal(adjacentTheoryTopic('sevenths', 1), 'fifths');
 });
