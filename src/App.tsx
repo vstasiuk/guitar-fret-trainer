@@ -70,6 +70,7 @@ import { themeTranslations } from './themeTranslations';
 import { translations } from './translations';
 import { usePracticeReminders } from './usePracticeReminders';
 import { ReminderSettings, ReminderInvitation } from './ReminderSettings';
+import { ShareAppSettings } from './ShareAppSettings';
 import { CollapsibleSettingsGroup, SettingsGroup, SettingsChevron, SettingsDivider, SettingsLabel, SettingsSwitch, SettingsRow, SettingsSegments, useSettingsStyles } from './settingsUI';
 
 const guitarAudio = requireOptionalNativeModule<{
@@ -1604,6 +1605,8 @@ function Trainer() {
                         if (result === 'unpublished') Alert.alert(text.rateApp, text.storeUnavailable);
                       }).catch(() => Alert.alert(text.rateApp, Platform.OS === 'ios' ? text.storeError.replaceAll('Google Play', 'App Store') : text.storeError));
                     }} />
+                    <SettingsDivider />
+                    <ShareAppSettings language={settings.language} platform={Platform.OS} />
                     <SettingsDivider />
                   </>}
                   <SettingsRow icon="i" label={appConfig.name} value={text.version(version)} />
