@@ -3,7 +3,7 @@ import type { ComponentRef } from 'react';
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { frets, matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, positionKey, samePosition, showNoteNames, strings } from './music';
+import { matchesFindPosition, naturalNotes, noteColor, noteLabel, positionAt, positionKey, samePosition, showNoteNames, strings } from './music';
 import type { Position, Settings } from './music';
 import type { KnowledgeStatus, PositionKnowledge } from './practiceHistory';
 import { compactFretboard, fretboardLayout, fretLabelWidth } from './fretboardLayout';
@@ -30,10 +30,11 @@ type Props = {
   knowledge?: ReadonlyMap<string, PositionKnowledge>;
   focusFret?: number;
   labelFor?: (position: Position) => string;
+  colorFor?: (position: Position) => string | undefined;
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, wide, compact = false, hideInactiveStrings, example, target, reference, tapped, solution, showSolutionLabel = true, found, knowledge, focusFret, labelFor, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, compact = false, hideInactiveStrings, example, target, reference, tapped, solution, showSolutionLabel = true, found, knowledge, focusFret, labelFor, colorFor, onSelect }: Props) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
@@ -71,7 +72,7 @@ export function Fretboard({ settings, map, wide, compact = false, hideInactiveSt
         <View style={[styles.footer, compactFooter]} />
       </View>
       <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator={canScroll} scrollEnabled={canScroll} persistentScrollbar={canScroll}>
-        {frets.slice(first, last + 1).map((fret) => (
+        {Array.from({ length: count }, (_, index) => first + index).map((fret) => (
           <View key={fret} style={{ width: fret === 0 ? openWidth : columnWidth }}>
             <Text style={[styles.index, compactIndex, target?.fret === fret && styles.targetAxis, target?.fret === fret && styles.targetAxisText]}>{fret}</Text>
             {visibleStrings.map((string) => {
@@ -90,7 +91,7 @@ export function Fretboard({ settings, map, wide, compact = false, hideInactiveSt
               const exampleNote = example?.some((item) => samePosition(item, position));
               const showNote = exampleNote || (correct && showSolutionLabel) || referenceNote || (map && noteAllowed);
               const label = (showNote && labelFor?.(position)) || noteLabel(position.note, notation);
-              const color = showNote && settings.noteColors ? noteColor(position.note) : undefined;
+              const color = showNote ? colorFor?.(position) ?? (settings.noteColors ? noteColor(position.note) : undefined) : undefined;
               const wrong = selected && !example && !map && !correct;
               const content = (
                 <>

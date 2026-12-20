@@ -1,3 +1,4 @@
+import { cagedText } from './cagedTranslations';
 import { HarmonyExercise } from './HarmonyExercise';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -18,7 +19,7 @@ import type { TheoryTopic } from './theory';
 import { themedStyles } from './theme';
 
 const stepIcons: Record<LearningStep, string> = {
-  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', harmony: '♯', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬',
+  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', harmony: '♯', caged: '▦', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬',
 };
 
 const stepTheory: Partial<Record<LearningStep, readonly TheoryTopic[]>> = {
@@ -28,7 +29,7 @@ const stepTheory: Partial<Record<LearningStep, readonly TheoryTopic[]>> = {
   chords: ['triads', 'progression'],
 };
 
-export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference, openTheory, onRestartOnMistakeChange }: {
+export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference, openTheory, openCagedTheory, onRestartOnMistakeChange }: {
   settings: Settings;
   step?: LearningStep;
   progress?: LearningProgress;
@@ -37,6 +38,7 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
   save: (step?: LearningStep) => Promise<LearningProgress>;
   open: (step?: LearningStep) => void;
   openTheory: (topic: TheoryTopic) => void;
+  openCagedTheory: () => void;
   scrollTo: (y: number, animated: boolean) => void;
   play: (pitch: number) => void;
   playReference?: (pitch: number) => Promise<void>;
@@ -77,7 +79,7 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
     <PathButton secondary onPress={retry}>{t.retry}</PathButton>
   </> : <Text style={styles.muted}>{t.loading}</Text>;
 
-  if (step) return <LearningLesson key={step} settings={settings} step={step} openTheory={openTheory} play={play} playReference={playReference} stopReference={stopReference}
+  if (step) return <LearningLesson key={step} settings={settings} step={step} openTheory={openTheory} openCagedTheory={openCagedTheory} play={play} playReference={playReference} stopReference={stopReference}
     onRestartOnMistakeChange={onRestartOnMistakeChange}
     saving={saving} error={error} finish={() => void changeStep(async () => { await save(step); })} />;
 
@@ -151,8 +153,8 @@ function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
   </View>;
 }
 
-function LearningLesson({ settings, step, openTheory, play, playReference, stopReference, onRestartOnMistakeChange, finish, saving, error }: {
-  settings: Settings; step: LearningStep; openTheory: (topic: TheoryTopic) => void;
+function LearningLesson({ settings, step, openTheory, openCagedTheory, play, playReference, stopReference, onRestartOnMistakeChange, finish, saving, error }: {
+  settings: Settings; step: LearningStep; openTheory: (topic: TheoryTopic) => void; openCagedTheory: () => void;
   play: (pitch: number) => void; playReference?: (pitch: number) => Promise<void>;
   stopReference: () => Promise<void> | undefined; finish: () => void; saving: boolean; error: boolean;
   onRestartOnMistakeChange: (enabled: boolean) => void;
@@ -194,7 +196,8 @@ function LearningLesson({ settings, step, openTheory, play, playReference, stopR
         onProgress={setCompleted} onSolved={() => setSolved(true)} reset={() => setSolved(false)} />
     </> : !sequence && <>
       <Text style={styles.body}>{t.steps[step][1]}</Text>
-      {step === 'harmony' ? <HarmonyExercise settings={settings} play={play} stopReference={stopReference}
+      {step === 'caged' && <PathButton secondary onPress={openCagedTheory}>{cagedText[settings.language].title}</PathButton>}
+      {step === 'harmony' || step === 'caged' ? <HarmonyExercise exercise={step} settings={settings} play={play} stopReference={stopReference}
         onProgress={setCompleted} onSolved={() => setSolved(true)}
         onRestart={() => { setCompleted(0); setSolved(false); }} />
         : <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference} stopReference={stopReference}

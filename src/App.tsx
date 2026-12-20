@@ -1,4 +1,6 @@
 import { HarmonyScreen, initialHarmonyLookup } from './HarmonyScreen';
+import type { HarmonyTab } from './HarmonyScreen';
+import { cagedText } from './cagedTranslations';
 import { harmonyText } from './harmonyTranslations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
@@ -897,8 +899,8 @@ function Trainer() {
   const updates = useStoreUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
-  const [harmonyOrigin, setHarmonyOrigin] = useState<'theory' | 'chords'>('theory');
-  const [harmonyTab, setHarmonyTab] = useState<'theory' | 'lookup'>('theory');
+  const [harmonyOrigin, setHarmonyOrigin] = useState<'theory' | 'chords' | 'learning-path'>('theory');
+  const [harmonyTab, setHarmonyTab] = useState<HarmonyTab>('theory');
   const [harmonyLookup, setHarmonyLookup] = useState(() => initialHarmonyLookup());
   const [harmonyOriginChord, setHarmonyOriginChord] = useState<string>();
   const [chordFromHarmony, setChordFromHarmony] = useState(false);
@@ -911,11 +913,11 @@ function Trainer() {
     setLearningStep(step);
     scrollPath(0, false);
   }
-  function openHarmony(origin: 'theory' | 'chords', chord?: string) {
+  function openHarmony(origin: 'theory' | 'chords' | 'learning-path', chord?: string) {
     setHarmonyOrigin(origin);
     setHarmonyOriginChord(chord);
     setHarmonyLookup(initialHarmonyLookup(chord, settings.notation === 'flat'));
-    setHarmonyTab(origin === 'chords' ? 'lookup' : 'theory');
+    setHarmonyTab(origin === 'learning-path' ? 'caged' : origin === 'chords' ? 'lookup' : 'theory');
     setPage('harmony');
   }
   const backFromHarmony = useCallback(() => {
@@ -1504,7 +1506,8 @@ function Trainer() {
               ) : page === 'melody-library' ? (
                 <ExerciseBackButton label={melodySelection ? melodyText.title : text.home} onPress={backFromMelodyLibrary} />
               ) : page === 'harmony' ? (
-                <ExerciseBackButton label={harmonyOrigin === 'chords' ? chordTranslations[settings.language].title : text.theory} onPress={backFromHarmony} />
+                <ExerciseBackButton label={harmonyOrigin === 'learning-path' ? cagedText[settings.language].practice
+                  : harmonyOrigin === 'chords' ? chordTranslations[settings.language].title : text.theory} onPress={backFromHarmony} />
               ) : page === 'chords' && chordFromHarmony ? (
                 <ExerciseBackButton label={harmonyText[settings.language].lookup} onPress={backFromChord} />
               ) : page === 'chords' ? (
@@ -1521,6 +1524,7 @@ function Trainer() {
               progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
               open={openLearningStep} scrollTo={scrollPath} play={playLearningNote}
               openTheory={topic => openTheory(topic, 'learning-path')}
+              openCagedTheory={() => openHarmony('learning-path')}
               playReference={playLearningReference}
               onRestartOnMistakeChange={restartMelodyOnMistake => updateSettings({ ...settings, restartMelodyOnMistake })}
               stopReference={stopNotePlayback} />}
@@ -1570,7 +1574,7 @@ function Trainer() {
                 setChordFromHarmony(true);
                 setPage('chords');
               }}
-              openPractice={() => { setLearningStep('harmony'); setPage('learning-path'); }} />}
+              openPractice={step => { setLearningStep(step); setPage('learning-path'); }} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={lockMetronomeScroll} />}
             {page === 'guitar-setup' && <>

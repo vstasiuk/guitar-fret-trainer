@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { CagedGuide } from './CagedGuide';
 import { chordDegrees, chordFormulas, chordName, getCatalog, matchingChords, pitches, roots } from './chords';
 import type { ChordSuffix } from './chords';
 import { chordTranslations } from './chordTranslations';
-import { radius, space, type } from './design';
 import { Fretboard } from './Fretboard';
 import { positionsForPitch, practiceChordTypes } from './harmonyPractice';
 import { harmonyText, intervalName } from './harmonyTranslations';
 import { ascendingInterval, degreeSemitones, intervalDegrees, noteAtDegree, spelledPitch } from './intervals';
 import { PathButton } from './LearningPathButton';
-import { noteLabel, showNoteNames, strings } from './music';
+import { noteLabel, showNoteNames } from './music';
 import type { Settings } from './music';
 import { SettingsSegments } from './settingsUI';
-import { themedStyles } from './theme';
+import { HarmonyChoices, harmonyBoardSettings, useHarmonyStyles } from './HarmonyUI';
+
+export type HarmonyTab = 'theory' | 'lookup' | 'caged';
 
 export type HarmonyAudio = {
   play: (pitch: number) => Promise<void>;
@@ -26,27 +28,6 @@ const spelledNotes = sharpNotes.flatMap((note, pitch) => {
   const flat = noteLabel(pitch, 'flat');
   return flat === note ? [note] : [note, flat];
 });
-
-export function HarmonyChoices<T extends string>({ options, selected, onSelect }: {
-  options: readonly { value: T; label: string }[];
-  selected: readonly T[];
-  onSelect: (value: T) => void;
-}) {
-  const styles = useHarmonyStyles();
-  return <View style={styles.choices}>
-    {options.map(({ value, label }) => {
-      const active = selected.includes(value);
-      return <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: active }}
-        onPress={() => onSelect(value)} style={[styles.chip, active && styles.selected]}>
-        <Text style={active ? styles.selectedLabel : styles.body}>{label}</Text>
-      </Pressable>;
-    })}
-  </View>;
-}
-
-export function harmonyBoardSettings(settings: Settings): Settings {
-  return { ...settings, mode: 'advanced', first: 0, last: 12, strings: strings.map(({ number }) => number) };
-}
 
 function suffixLabel(suffix: ChordSuffix, settings: Settings) {
   const index = practiceChordTypes.findIndex(type => type === suffix);
@@ -84,12 +65,12 @@ export function initialHarmonyLookup(chordId?: string, flat = false): HarmonyLoo
 
 export function HarmonyScreen({ settings, initialTab, lookup, setLookup, audio, openChord, openPractice, scrollToTop }: {
   settings: Settings;
-  initialTab: 'theory' | 'lookup';
+  initialTab: HarmonyTab;
   lookup: HarmonyLookupState;
   setLookup: Dispatch<SetStateAction<HarmonyLookupState>>;
   audio?: HarmonyAudio;
   openChord: (id: string) => void;
-  openPractice: () => void;
+  openPractice: (exercise: 'harmony' | 'caged') => void;
   scrollToTop: () => void;
 }) {
   const { language } = settings;
@@ -105,12 +86,13 @@ export function HarmonyScreen({ settings, initialTab, lookup, setLookup, audio, 
   }
   function selectTab(next: typeof tab) {
     if (next === tab) return;
+    void audio?.stop().catch(() => {});
     setTab(next);
     scrollToTop();
   }
   return <>
     <SettingsSegments value={tab} onChange={selectTab} options={[
-      { value: 'theory', label: t.theory }, { value: 'lookup', label: t.lookup },
+      { value: 'theory', label: t.theory }, { value: 'lookup', label: t.lookup }, { value: 'caged', label: 'CAGED' },
     ]} />
     {tab === 'theory' ? <>
       <View style={styles.card}>
@@ -137,9 +119,12 @@ export function HarmonyScreen({ settings, initialTab, lookup, setLookup, audio, 
         })}
       </View>
       <PathButton onPress={() => selectTab('lookup')}>{t.lookup}</PathButton>
-    </> : <HarmonyLookup settings={settings} lookup={lookup} setLookup={setLookup} playNote={audio ? pitch => play(() => audio.play(pitch)) : undefined} openChord={openChord} />}
+    </> : tab === 'caged' ? <CagedGuide settings={settings} openPractice={() => openPractice('caged')}
+      playNote={audio ? pitch => play(() => audio.play(pitch)) : undefined}
+      playChord={audio?.playChord ? (notes, arpeggio) => play(() => audio.playChord!(notes, arpeggio)) : undefined} />
+      : <HarmonyLookup settings={settings} lookup={lookup} setLookup={setLookup} playNote={audio ? pitch => play(() => audio.play(pitch)) : undefined} openChord={openChord} />}
     {audioError && <Text accessibilityLiveRegion="polite" style={styles.secondary}>{chordTranslations[language].unavailable}</Text>}
-    <PathButton secondary onPress={openPractice}>{t.practice}</PathButton>
+    {tab !== 'caged' && <PathButton secondary onPress={() => openPractice('harmony')}>{t.practice}</PathButton>}
   </>;
 }
 
@@ -230,20 +215,3 @@ function HarmonyLookup({ settings, lookup, setLookup, playNote, openChord }: {
     </>}
   </>;
 }
-
-export const useHarmonyStyles = themedStyles(p => StyleSheet.create({
-  card: { backgroundColor: p.surface, borderColor: p.border, borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.sm },
-  heading: { ...type.heading, color: p.ink },
-  body: { ...type.body, color: p.ink },
-  secondary: { ...type.caption, color: p.secondary },
-  good: { ...type.body, color: p.success },
-  error: { ...type.body, color: p.error },
-  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  chip: { minHeight: 44, minWidth: 44, paddingHorizontal: space.sm, paddingVertical: space.xs, justifyContent: 'center', alignItems: 'center', borderRadius: radius.sm, backgroundColor: p.tint },
-  selected: { backgroundColor: p.accent },
-  selectedLabel: { ...type.body, color: p.onAccent },
-  example: { gap: space.xs, borderTopColor: p.border, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm },
-  modal: { flex: 1, backgroundColor: p.background },
-  scroll: { padding: space.md, gap: space.md },
-}));

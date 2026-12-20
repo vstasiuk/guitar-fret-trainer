@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { cagedTasks, matchesCagedNote } from './caged';
+import { cagedText } from './cagedTranslations';
 import { Fretboard } from './Fretboard';
 import { GuitarPracticeScreenAwake } from './GuitarPracticeScreenAwake';
 import { guitarPracticeTranslations } from './guitarPracticeTranslations';
 import { harmonyTasks, matchesHarmonyPitch, positionsForPitch, taskDegrees } from './harmonyPractice';
-import { harmonyBoardSettings, useHarmonyStyles } from './HarmonyScreen';
+import { harmonyBoardSettings, useHarmonyStyles } from './HarmonyUI';
 import { harmonyText, intervalName } from './harmonyTranslations';
 import { degreeSemitones, noteAtDegree, spelledPitch } from './intervals';
 import { PathButton } from './LearningPathButton';
@@ -27,7 +29,8 @@ type Attempt = {
 
 const newAttempt: Attempt = { step: 0, answered: [], hint: 0 };
 
-export function HarmonyExercise({ settings, play, stopReference, onProgress, onSolved, onRestart }: {
+export function HarmonyExercise({ exercise = 'harmony', settings, play, stopReference, onProgress, onSolved, onRestart }: {
+  exercise?: 'harmony' | 'caged';
   settings: Settings;
   play: (pitch: number) => void;
   stopReference: () => Promise<void> | undefined;
@@ -37,6 +40,7 @@ export function HarmonyExercise({ settings, play, stopReference, onProgress, onS
 }) {
   const { language } = settings;
   const t = harmonyText[language];
+  const c = cagedText[language];
   const g = guitarPracticeTranslations[language];
   const ui = translations[language];
   const styles = useHarmonyStyles();
@@ -46,14 +50,17 @@ export function HarmonyExercise({ settings, play, stopReference, onProgress, onS
   const [attempt, setAttempt] = useState<Attempt>(newAttempt);
   const current = useRef(newAttempt);
   const advanced = useRef(-1);
-  const task = harmonyTasks[index];
-  const degrees = task ? taskDegrees(task) : [];
+  const tasks = exercise === 'caged' ? cagedTasks : harmonyTasks;
+  const task = tasks[index];
+  const caged = task?.kind === 'caged' ? task : undefined;
+  const degrees = task ? task.kind === 'caged' ? task.degrees : taskDegrees(task) : [];
   const degree = degrees[attempt.step];
   const complete = !!task && !degree;
   const guitar = mode === 'guitar';
   const source = task?.kind === 'interval' ? task.source : undefined;
   const root = task?.kind === 'interval' ? noteLabel(task.source.note, 'sharp') : task?.root ?? 'C';
-  const expected = degree ? (source?.pitch ?? spelledPitch(root)) + degreeSemitones(degree) : undefined;
+  const expectedPosition = caged?.targets[attempt.step];
+  const expected = degree ? expectedPosition?.pitch ?? (source?.pitch ?? spelledPitch(root)) + degreeSemitones(degree) : undefined;
 
   function update(next: Attempt) {
     current.current = next;
@@ -62,11 +69,13 @@ export function HarmonyExercise({ settings, play, stopReference, onProgress, onS
 
   function submit(pitch: number, position?: Position) {
     if (!task || expected === undefined || advanced.current === index || current.current.step !== attempt.step) return;
-    if (!matchesHarmonyPitch(pitch, expected, !!source)) {
+    const correct = expectedPosition ? matchesCagedNote(expectedPosition, pitch, position)
+      : matchesHarmonyPitch(pitch, expected, !!source);
+    if (!correct) {
       update({ ...attempt, mistake: position ?? true, hint: attempt.hint || 1 });
       return;
     }
-    const answer = position ?? positionsForPitch(pitch, true)[0] ?? positionsForPitch(pitch, false)[0];
+    const answer = position ?? expectedPosition ?? positionsForPitch(pitch, true)[0] ?? positionsForPitch(pitch, false)[0];
     const step = attempt.step + 1;
     update({ step, answered: [...attempt.answered, answer], last: noteAtDegree(root, degree), hint: 0 });
     if (step === degrees.length) onProgress(index + 1);
@@ -77,7 +86,7 @@ export function HarmonyExercise({ settings, play, stopReference, onProgress, onS
     advanced.current = index;
     setIndex(index + 1);
     update(newAttempt);
-    if (index + 1 === harmonyTasks.length) onSolved();
+    if (index + 1 === tasks.length) onSolved();
   }
 
   const input = useGuitarPractice(guitar && !!task && !tuning, stopReference, pitch => {
@@ -95,13 +104,17 @@ export function HarmonyExercise({ settings, play, stopReference, onProgress, onS
     }}>{t.restart}</PathButton>
   </View>;
 
-  const suggested = attempt.hint === 2 && expected !== undefined ? positionsForPitch(expected, !!source)[0] : undefined;
-  const chord = task.kind === 'interval' ? undefined : root + task.suffix;
+  const suggested = attempt.hint === 2 && expected !== undefined
+    ? expectedPosition ?? positionsForPitch(expected, !!source)[0] : undefined;
+  const chord = task.kind === 'build' || task.kind === 'change' ? root + task.suffix : undefined;
   const prompt = task.kind === 'interval' ? intervalName(task.degree, language)
-    : task.kind === 'build' ? chord : root + task.from + ' → ' + chord;
-  const visibleDegree = task.kind === 'build' && degree && !complete
+    : task.kind === 'caged' ? c.form + ' ' + task.form + ' · ' + c.chord + ' ' + task.root
+      : task.kind === 'build' ? chord : root + task.from + ' → ' + chord;
+  const visibleDegree = (task.kind === 'build' || caged) && degree && !complete
     ? degrees.map((value, i) => i < attempt.step ? '✓' : i === attempt.step ? '▸ ' + value : value).join(' · ')
     : undefined;
+  const instruction = task.kind === 'interval' ? t.intervalTask : task.kind === 'build' ? t.buildTask
+    : task.kind === 'change' ? t.changeTask : task.rootOnly ? c.rootTask : c.triadTask;
   const status = input.status === 'listening' ? g.listening : g[input.status];
 
   return <>
@@ -116,16 +129,18 @@ export function HarmonyExercise({ settings, play, stopReference, onProgress, onS
       {input.status === 'error' && <PathButton secondary onPress={input.retry}>{g.retry}</PathButton>}
     </>}
     <View style={styles.card}>
-      <Text style={styles.secondary}>{ui.question(index + 1, harmonyTasks.length)}</Text>
-      <Text style={styles.body}>{task.kind === 'interval' ? t.intervalTask : task.kind === 'build' ? t.buildTask : t.changeTask}</Text>
+      <Text style={styles.secondary}>{ui.question(index + 1, tasks.length)}</Text>
       <Text accessibilityRole="header" style={styles.heading}>{prompt}</Text>
+      {caged?.root === 'D' && <Text style={styles.body}>{c.transfer}</Text>}
+      <Text style={styles.body}>{instruction}</Text>
+      {caged && <Text style={styles.secondary}>{guitar ? c.guitarTip : c.touchTip}</Text>}
       {visibleDegree && <Text style={styles.body}>{t.formula} · {visibleDegree}</Text>}
       <Text accessibilityLiveRegion="polite" style={attempt.mistake ? styles.error : styles.good}>
         {attempt.mistake ? guitar ? g.wrong : t.wrong : attempt.last ? t.right + ' · ' + showNoteNames(attempt.last, language) : ''}
       </Text>
       {attempt.hint > 0 && degree && <Text accessibilityLiveRegion="polite" style={styles.body}>
         {task.kind === 'change' ? t.changeHint + ' · ' + task.previous + ' → ' + degree + '\n' : ''}
-        {t.distanceHint} · {degreeSemitones(degree)}
+        {caged ? c.frets + ' · ' + caged.first + '–' + caged.last : t.distanceHint + ' · ' + degreeSemitones(degree)}
         {suggested ? '\n' + showNoteNames(noteAtDegree(root, degree), language) + ' · ' + ui.fretPosition(suggested.string, suggested.fret) : ''}
       </Text>}
       {complete ? <PathButton onPress={advance}>{ui.next}</PathButton> :
@@ -133,8 +148,8 @@ export function HarmonyExercise({ settings, play, stopReference, onProgress, onS
           {attempt.hint ? t.reveal : t.hint}
         </PathButton>}
     </View>
-    <Fretboard settings={harmonyBoardSettings(settings)} reference={source} found={attempt.answered}
-      focusFret={suggested?.fret ?? source?.fret}
+    <Fretboard settings={{ ...harmonyBoardSettings(settings), last: caged ? 13 : 12 }} reference={source} found={attempt.answered}
+      focusFret={suggested?.fret ?? (caged && attempt.hint ? caged.first : source?.fret)}
       solution={suggested} target={suggested} tapped={typeof attempt.mistake === 'object' ? attempt.mistake : undefined}
       labelFor={position => suggested?.note === position.note && degree ? noteAtDegree(root, degree)
         : source?.pitch === position.pitch ? root : noteLabel(position.note, settings.notation)}
