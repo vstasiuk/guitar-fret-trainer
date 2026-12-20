@@ -1,3 +1,4 @@
+import { HarmonyExercise } from './HarmonyExercise';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
@@ -17,7 +18,7 @@ import type { TheoryTopic } from './theory';
 import { themedStyles } from './theme';
 
 const stepIcons: Record<LearningStep, string> = {
-  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬',
+  notes: '♪', strings: '≡', rhythm: '◴', frets: '▦', staff: '♬', fingers: '☞', chords: '⇄', harmony: '♯', melody: '♫', scales: '↗', classicalMelodies: '♪', etudes: '♬',
 };
 
 const stepTheory: Partial<Record<LearningStep, readonly TheoryTopic[]>> = {
@@ -193,8 +194,11 @@ function LearningLesson({ settings, step, openTheory, play, playReference, stopR
         onProgress={setCompleted} onSolved={() => setSolved(true)} reset={() => setSolved(false)} />
     </> : !sequence && <>
       <Text style={styles.body}>{t.steps[step][1]}</Text>
-      <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference} stopReference={stopReference}
-        onProgress={setCompleted} onSolved={() => setSolved(true)} />
+      {step === 'harmony' ? <HarmonyExercise settings={settings} play={play} stopReference={stopReference}
+        onProgress={setCompleted} onSolved={() => setSolved(true)}
+        onRestart={() => { setCompleted(0); setSolved(false); }} />
+        : <LearningPathPractice step={step} settings={settings} play={play} playReference={playReference} stopReference={stopReference}
+          onProgress={setCompleted} onSolved={() => setSolved(true)} />}
     </>}
     {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
     {solved && <PathButton disabled={saving} onPress={finish}>{t.check}</PathButton>}

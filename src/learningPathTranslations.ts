@@ -1,3 +1,4 @@
+import { harmonyText } from './harmonyTranslations';
 import { fingerNotationText } from './fingerNotationContent';
 import { pathSequenceText } from './pathSequenceTranslations';
 import type { Language } from './music';
@@ -38,6 +39,7 @@ export const learningPathText: Record<Language, PathText> = {
       staff: ['Прочитай три ноти', 'На нотному стані звук піднімається від лінії до проміжку й далі. Зістав три зображення нот із ладами 0, 1 та 3 першої струни.'],
       fingers: [fingerNotationText.uk.title, fingerNotationText.uk.pathIntro],
       ...pathSequenceText.uk.steps,
+      harmony: [harmonyText.uk.title, harmonyText.uk.practiceIntro],
       chords: ['Перші акорди', 'Акорд — кілька нот, зіграних разом. На схемі ○ позначає відкриту струну, × — струну, якої не торкаємося. Почни з Em і потренуй чотири переходи до Am і назад.'],
       melody: ['Зіграй першу мелодію', 'З’єднай знайомі ноти в коротку мелодію. Спершу зіграй у своєму темпі, а потім спробуй по одній ноті на удар метронома.'],
     },
@@ -61,6 +63,7 @@ export const learningPathText: Record<Language, PathText> = {
       staff: ['Read three notes', 'Higher notes move upwards from line to space and on to the next line. Match the three written notes to frets 0, 1 and 3 on string 1.'],
       fingers: [fingerNotationText.en.title, fingerNotationText.en.pathIntro],
       ...pathSequenceText.en.steps,
+      harmony: [harmonyText.en.title, harmonyText.en.practiceIntro],
       chords: ['Play your first chords', 'A chord combines several notes. On the diagram, ○ means play the open string and × means skip that string. Start on Em and practise four changes to Am and back.'],
       melody: ['Play your first melody', 'Put familiar notes together into a short melody. Play it at your own pace, then try one note per metronome beat.'],
     },
@@ -84,6 +87,7 @@ export const learningPathText: Record<Language, PathText> = {
       staff: ['Lies drei Noten', 'Höhere Noten wandern von Linie zu Zwischenraum nach oben. Ordne drei Noten den Bünden 0, 1 und 3 auf Saite 1 zu.'],
       fingers: [fingerNotationText.de.title, fingerNotationText.de.pathIntro],
       ...pathSequenceText.de.steps,
+      harmony: [harmonyText.de.title, harmonyText.de.practiceIntro],
       chords: ['Erste Akkorde', 'Ein Akkord besteht aus mehreren Noten. Im Diagramm steht ○ für eine Leersaite und × für eine ausgelassene Saite. Beginne mit Em und wechsle viermal zwischen Em und Am.'],
       melody: ['Spiele eine Melodie', 'Verbinde die bekannten Noten zu einer kurzen Melodie. Spiele zuerst in deinem Tempo und dann eine Note pro Metronomschlag.'],
     },
@@ -107,6 +111,7 @@ export const learningPathText: Record<Language, PathText> = {
       staff: ['Lis trois notes', 'Une note plus aiguë monte de la ligne à l’interligne. Associe les trois notes sur la portée aux cases 0, 1 et 3 de la corde 1.'],
       fingers: [fingerNotationText.fr.title, fingerNotationText.fr.pathIntro],
       ...pathSequenceText.fr.steps,
+      harmony: [harmonyText.fr.title, harmonyText.fr.practiceIntro],
       chords: ['Premiers accords', 'Un accord réunit plusieurs notes. Sur le schéma, ○ indique une corde à vide et × une corde à éviter. Commence par Em et alterne quatre fois avec Am.'],
       melody: ['Joue ta première mélodie', 'Enchaîne les notes apprises. Joue d’abord à ton rythme, puis essaie une note par temps du métronome.'],
     },
@@ -130,6 +135,7 @@ export const learningPathText: Record<Language, PathText> = {
       staff: ['Lee tres notas', 'Las notas más agudas suben de una línea al espacio siguiente. Relaciona tres notas escritas con los trastes 0, 1 y 3 de la cuerda 1.'],
       fingers: [fingerNotationText.es.title, fingerNotationText.es.pathIntro],
       ...pathSequenceText.es.steps,
+      harmony: [harmonyText.es.title, harmonyText.es.practiceIntro],
       chords: ['Primeros acordes', 'Un acorde combina varias notas. En el dibujo, ○ es una cuerda al aire y × una cuerda que no se toca. Empieza en Em y alterna con Am cuatro veces.'],
       melody: ['Toca tu primera melodía', 'Reúne las notas conocidas para tocar una melodía corta. Empieza a tu ritmo y luego intenta tocar una nota por pulso.'],
     },

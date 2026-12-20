@@ -38,7 +38,8 @@ test('existing guitar path completions survive opening the three sequence lesson
   const saved = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', 'melody'];
   const restored = normalizeLearningProgress({ completed: saved });
   assert.deepEqual(restored.completed, saved);
-  assert.equal(nextLearningStep(restored), 'scales');
+  assert.equal(nextLearningStep(restored), 'harmony');
+  assert.equal(nextLearningStep(finishLearningStep(restored, 'harmony')), 'scales');
   assert.deepEqual(learningSteps.slice(-3), ['scales', 'classicalMelodies', 'etudes']);
 });
 
@@ -56,7 +57,7 @@ test('backup import combines different completed lessons and never removes local
 
 test('every progress bar counts the tasks used by its lesson', () => {
   assert.deepEqual(learningActivitySize, {
-    notes: 18, strings: 3, rhythm: 4, frets: 3, staff: 3, fingers: 4, chords: 4, melody: 2,
+    notes: 18, strings: 3, rhythm: 4, frets: 3, staff: 3, fingers: 4, chords: 4, harmony: 11, melody: 2,
     scales: 4, classicalMelodies: 11, etudes: 12,
   });
 });

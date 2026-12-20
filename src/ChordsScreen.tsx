@@ -3,17 +3,19 @@ import type { ReactNode } from 'react';
 import {AppState,Keyboard,Pressable,Text,TextInput,View,StyleSheet,useWindowDimensions} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {requireOptionalNativeModule} from 'expo';
-import {getCatalog,chordNotes,chordName,chordTypes,pitches,popular,roots,searchChords} from './chords';
+import {getCatalog,chordDegreeColor,chordDegrees,chordNotes,chordName,chordTypes,pitches,popular,roots,searchChords,tuning} from './chords';
 import type {Shape} from './chords';
+import { degreeSemitones, pitchClass } from './intervals';
 import {ChordDiagram} from './ChordDiagram';
 import {chordTranslations} from './chordTranslations';
-import {noteLabel} from './music';
+import {noteLabel, showNoteNames} from './music';
 import type {Settings} from './music';
 import { radius,space,type } from './design';
 import { themedStyles, useTheme } from './theme';
 import { useAnimateSection } from './sectionMotion';
 import { SettingsChevron, SettingsDivider, useSettingsStyles } from './settingsUI';
 import { chordChoiceLayout } from './practiceSettingsLayout';
+import { harmonyText } from './harmonyTranslations';
 import { theoryLesson } from './theory';
 import { progressKeys } from './progressStorageKeys';
 import { queueProgressOperation, waitForProgressWrites } from './progressStorageQueue';
@@ -72,8 +74,8 @@ function ChordSection({ title, expanded, onToggle, disabled = false, children }:
   </View>;
 }
 
-export function ChordsScreen({ settings, showDetails, initialChord, openTriads }: {
-  settings: Settings; showDetails: (offset: number) => void; initialChord?: string; openTriads: (chord: string) => void;
+export function ChordsScreen({ settings, showDetails, initialChord, openTriads, openHarmony }: {
+  settings: Settings; showDetails: (offset: number) => void; initialChord?: string; openTriads: (chord: string) => void; openHarmony: (chord: string) => void;
 }) {
  const styles = useStyles();
  const ui = useSettingsStyles();
@@ -119,12 +121,16 @@ export function ChordsScreen({ settings, showDetails, initialChord, openTriads }
  const shapes=chord.shapes.filter(s=>filter==='any'||(filter==='easy'?easy(s):filter==='open'?s.frets.includes(0):filter==='barre'?!!s.barre:!s.barre));
  const shape=shapes[index];
  function play(arpeggio:boolean){if(!shape||!audio?.playChord)return;setAudioError(false);void audio.playChord(pitches(shape),arpeggio).catch(()=>setAudioError(true));}
+ const formula = chordDegrees(chord.suffix);
+ const formulaText = harmonyText[settings.language];
+ const spellings = chordNotes(chord, flat);
  const results=query.trim()?searchChords(query):[];
  const group = (ids: string[], onChoose: (id: string) => void = choose) => (
    <View style={styles.group}>{ids.map(c => <Chip key={c} label={name(c)} selected={id===c} onPress={() => onChoose(c)} />)}</View>
  );
  return <View style={styles.screen} onLayout={e=>{anchor.current.screen=e.nativeEvent.layout.y;}}>
    <TextInput accessibilityLabel={t.search} placeholder={t.search} placeholderTextColor={palette.secondary} keyboardAppearance={mode} value={query} onChangeText={setQuery} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+   {!query.trim() && <View style={styles.group}><Chip label={formulaText.title} onPress={() => openHarmony(id)} /></View>}
    {query.trim()?<View style={styles.group}>{results.length?results.map(c=><Chip key={c.id} label={name(c.id)} onPress={()=>choose(c.id)}/>):<Text style={styles.secondary}>{t.empty}</Text>}</View>:<>
      <ChordSection title={t.popular} expanded={expanded} disabled={!ready}
        onToggle={() => setHistory(h => ({ ...h, popularExpanded: h.popularExpanded === false }))}>
@@ -133,7 +139,13 @@ export function ChordsScreen({ settings, showDetails, initialChord, openTriads }
      </ChordSection>
      <View style={styles.card} onLayout={e=>{anchor.current.card=e.nativeEvent.layout.y;if(anchor.current.pending){anchor.current.pending=false;showDetails(anchor.current.screen+anchor.current.card);}}}>
        <View style={styles.headingRow}><Text style={styles.title}>{name(id)}</Text><Pressable accessibilityRole="button" accessibilityLabel={favorite?t.remove:t.add} accessibilityState={{selected:favorite,disabled:!ready}} disabled={!ready} onPress={toggle} style={styles.chip}><Text style={styles.heading}>{favorite?'♥':'♡'}</Text></Pressable></View>
-       <Text style={styles.secondary}>{t.notes}: {chordNotes(chord,flat).join(' – ')}</Text>
+       <Text style={styles.secondary}>{formulaText.formula}</Text>
+       <View style={styles.group}>
+         {formula.map((degree, i) => <View key={degree} style={styles.formulaTone}>
+           <Text style={[styles.formulaDegree,{backgroundColor:chordDegreeColor(degree)}]}>{degree}</Text>
+           <Text style={styles.secondary}>{showNoteNames(spellings[i], settings.language)}</Text>
+         </View>)}
+       </View>
        <View style={ui.card}>
          <Pressable accessibilityRole="button" accessibilityLabel={t.filters + ', ' + t[filter]}
            accessibilityState={{ expanded: filtersExpanded }} onPress={() => {
@@ -157,7 +169,8 @@ export function ChordsScreen({ settings, showDetails, initialChord, openTriads }
            </View>
          </>}
        </View>
-       {shape?<><ChordDiagram shape={shape} fretLabel={t.fret}/>
+       {shape?<><ChordDiagram shape={shape} fretLabel={t.fret} degrees={shape.frets.map((fret, string) =>
+         fret < 0 ? undefined : formula.find(degree => pitchClass(chord.root + degreeSemitones(degree)) === pitchClass(tuning[string] + fret)))} />
          {audio?.playChord?<View style={styles.group}><Chip label={'♪ '+t.play} onPress={()=>play(false)}/><Chip label={t.arpeggio} onPress={()=>play(true)}/></View>:<Text style={styles.secondary}>{t.unavailable}</Text>}
          {audioError&&<Text style={styles.secondary}>{t.unavailable}</Text>}
          <Text style={[styles.secondary,{textAlign:'center'}]}>{[easy(shape)?t.easy:'',shape.frets.includes(0)?t.open:'',shape.barre?t.barre:t.noBarre].filter(Boolean).join(' · ')}</Text>
@@ -192,6 +205,8 @@ export function ChordsScreen({ settings, showDetails, initialChord, openTriads }
 const useStyles = themedStyles(palette => StyleSheet.create({
  screen:{gap:space.md},card:{backgroundColor:palette.surface,borderRadius:radius.lg,padding:space.md,gap:space.md,borderWidth:StyleSheet.hairlineWidth,borderColor:palette.border},
  input:{backgroundColor:palette.surface,borderRadius:radius.md,borderColor:palette.border,borderWidth:1,minHeight:48,paddingHorizontal:space.md,color:palette.ink,fontSize:17},
+ formulaDegree:{...type.caption,color:'#FFFFFF',fontWeight:'700',borderRadius:radius.sm,paddingHorizontal:space.sm,paddingVertical:space.xs},
+ formulaTone:{backgroundColor:palette.tint,borderRadius:radius.sm,padding:space.sm,alignItems:'center'},
  filterValue:{...type.caption,color:palette.secondary,flexShrink:1,textAlign:'right'},
  headingRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:44,gap:space.sm},heading:{...type.heading,color:palette.ink,flexShrink:1},title:{...type.title,color:palette.ink},secondary:{...type.caption,color:palette.secondary},
  gridChip:{paddingHorizontal:space.xs},gridChipText:{textAlign:'center'},

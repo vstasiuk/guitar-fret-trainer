@@ -1,3 +1,5 @@
+import { HarmonyScreen, initialHarmonyLookup } from './HarmonyScreen';
+import { harmonyText } from './harmonyTranslations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
@@ -105,7 +107,7 @@ const languages = [
 const notationChoices = ['sharp', 'flat', 'both'] as const;
 
 type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory' | 'theory-practice'
-  | 'learning-path' | 'melody-library' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
+  | 'harmony' | 'learning-path' | 'melody-library' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
 
 function Button({ children, onPress, secondary, disabled, selected }: {
   children: ReactNode;
@@ -895,6 +897,11 @@ function Trainer() {
   const updates = useStoreUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
+  const [harmonyOrigin, setHarmonyOrigin] = useState<'theory' | 'chords'>('theory');
+  const [harmonyTab, setHarmonyTab] = useState<'theory' | 'lookup'>('theory');
+  const [harmonyLookup, setHarmonyLookup] = useState(() => initialHarmonyLookup());
+  const [harmonyOriginChord, setHarmonyOriginChord] = useState<string>();
+  const [chordFromHarmony, setChordFromHarmony] = useState(false);
   const [melodySelection, setMelodySelection] = useState<MelodySelection>();
   const learning = useLearningProgress(practiceRevision);
   const scrollPath = useCallback((y: number, animated: boolean) => {
@@ -904,6 +911,23 @@ function Trainer() {
     setLearningStep(step);
     scrollPath(0, false);
   }
+  function openHarmony(origin: 'theory' | 'chords', chord?: string) {
+    setHarmonyOrigin(origin);
+    setHarmonyOriginChord(chord);
+    setHarmonyLookup(initialHarmonyLookup(chord, settings.notation === 'flat'));
+    setHarmonyTab(origin === 'chords' ? 'lookup' : 'theory');
+    setPage('harmony');
+  }
+  const backFromHarmony = useCallback(() => {
+    if (harmonyOrigin === 'chords') setReturnChord(harmonyOriginChord);
+    setPage(harmonyOrigin);
+    setChordFromHarmony(false);
+  }, [harmonyOrigin, harmonyOriginChord]);
+  const backFromChord = useCallback(() => {
+    setPage(chordFromHarmony ? 'harmony' : 'home');
+    setChordFromHarmony(false);
+    setReturnChord(undefined);
+  }, [chordFromHarmony]);
   function selectTheoryTopic(topic: TheoryTopic) {
     theoryTopicChanged.current = true;
     setTheoryTopic(topic);
@@ -1000,7 +1024,11 @@ function Trainer() {
         backFromTheory();
         return true;
       }
-      if (page === 'chords') setReturnChord(undefined);
+      if (page === 'chords' || page === 'harmony') {
+        if (page === 'chords') backFromChord();
+        else backFromHarmony();
+        return true;
+      }
       if (page === 'melody-library') {
         backFromMelodyLibrary();
         return true;
@@ -1015,7 +1043,7 @@ function Trainer() {
       return true;
     });
     return () => listener.remove();
-  }, [backFromMelodyLibrary, backFromTheory, guitarSetupSource, learningStep, page, scrollPath, theoryTool]);
+  }, [backFromChord, backFromHarmony, backFromMelodyLibrary, backFromTheory, guitarSetupSource, learningStep, page, scrollPath, theoryTool]);
 
   useEffect(() => {
     if (!orientationPage && page !== 'learning-path' && page !== 'melody-library') return;
@@ -1161,6 +1189,7 @@ function Trainer() {
       : learningPathText[settings.language].title
     : page === 'melody-library' ? melodyTitle
     : page === 'chords' ? chordTranslations[settings.language].title
+    : page === 'harmony' ? harmonyText[settings.language].title
     : page === 'chord-practice' ? chordPracticeTranslations[settings.language].title
     : page === 'metronome' ? metronomeTranslations[settings.language].title
     : page === 'guitar-setup' ? guitarText.setup
@@ -1426,7 +1455,6 @@ function Trainer() {
   function backFromToolOrHome() {
     setPage(page === theoryTool ? 'theory' : 'home');
     setTheoryTool(undefined);
-    if (page === 'chords') setReturnChord(undefined);
   }
   const homeButton = (
     <Pressable accessibilityRole="button" onPress={backFromToolOrHome} hitSlop={8} style={styles.back}>
@@ -1475,6 +1503,12 @@ function Trainer() {
                 <ExerciseBackButton label={learningPathText[settings.language].toMap} onPress={() => openLearningStep()} />
               ) : page === 'melody-library' ? (
                 <ExerciseBackButton label={melodySelection ? melodyText.title : text.home} onPress={backFromMelodyLibrary} />
+              ) : page === 'harmony' ? (
+                <ExerciseBackButton label={harmonyOrigin === 'chords' ? chordTranslations[settings.language].title : text.theory} onPress={backFromHarmony} />
+              ) : page === 'chords' && chordFromHarmony ? (
+                <ExerciseBackButton label={harmonyText[settings.language].lookup} onPress={backFromChord} />
+              ) : page === 'chords' ? (
+                <ExerciseBackButton label={text.home} onPress={backFromChord} />
               ) : page !== 'history' && page !== 'settings' && homeButton}
               <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             </>}
@@ -1526,7 +1560,17 @@ function Trainer() {
             )}
             {page === 'chords' && <ChordsScreen settings={settings} initialChord={returnChord}
               showDetails={offset => pageScroll.current?.scrollTo({ y: offset + space.xl, animated: true })}
+              openHarmony={chord => chordFromHarmony ? backFromChord() : openHarmony('chords', chord)}
               openTriads={chord => { setReturnChord(chord); openTheory('triads', 'chords'); }} />}
+            {page === 'harmony' && <HarmonyScreen settings={settings} initialTab={harmonyTab} lookup={harmonyLookup} setLookup={setHarmonyLookup} audio={theoryAudio}
+              scrollToTop={() => scrollPath(0, false)}
+              openChord={chord => {
+                setReturnChord(chord);
+                setHarmonyTab('lookup');
+                setChordFromHarmony(true);
+                setPage('chords');
+              }}
+              openPractice={() => { setLearningStep('harmony'); setPage('learning-path'); }} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={lockMetronomeScroll} />}
             {page === 'guitar-setup' && <>
@@ -1539,11 +1583,15 @@ function Trainer() {
             {page === 'history' && <PracticeHistory settings={settings} ready={ready} revision={practiceRevision}
               learned={learned} onReview={startWeakPractice}
               onPracticePosition={position => start('name', [position])} />}
-            {page === 'theory' && <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
-              boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
-              onPractice={() => setPage('theory-practice')}
-              openTool={tool => { setTheoryTool(tool); setPage(tool); }}
-              onTopicChange={selectTheoryTopic} />}
+            {page === 'theory' && <>
+              {(theoryTopic === 'intervals' || theoryTopic === 'triads') &&
+                <Button secondary onPress={() => openHarmony('theory')}>{harmonyText[settings.language].title}</Button>}
+              <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
+                boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
+                onPractice={() => setPage('theory-practice')}
+                openTool={tool => { setTheoryTool(tool); setPage(tool); }}
+                onTopicChange={selectTheoryTopic} />
+            </>}
             {page === 'map' && <FretboardMap settings={settings} wide={wide} learned={learned} learnedSaving={learnedSaving}
               onMarkLearned={toggleLearned} />}
             {page === 'result' && renderSession()}

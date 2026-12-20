@@ -29,10 +29,11 @@ type Props = {
   found?: readonly Position[];
   knowledge?: ReadonlyMap<string, PositionKnowledge>;
   focusFret?: number;
+  labelFor?: (position: Position) => string;
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, wide, compact = false, hideInactiveStrings, example, target, reference, tapped, solution, showSolutionLabel = true, found, knowledge, focusFret, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, compact = false, hideInactiveStrings, example, target, reference, tapped, solution, showSolutionLabel = true, found, knowledge, focusFret, labelFor, onSelect }: Props) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
@@ -88,7 +89,7 @@ export function Fretboard({ settings, map, wide, compact = false, hideInactiveSt
               );
               const exampleNote = example?.some((item) => samePosition(item, position));
               const showNote = exampleNote || (correct && showSolutionLabel) || referenceNote || (map && noteAllowed);
-              const label = noteLabel(position.note, notation);
+              const label = (showNote && labelFor?.(position)) || noteLabel(position.note, notation);
               const color = showNote && settings.noteColors ? noteColor(position.note) : undefined;
               const wrong = selected && !example && !map && !correct;
               const content = (

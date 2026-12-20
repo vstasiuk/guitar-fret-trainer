@@ -1,8 +1,9 @@
+import { harmonyTasks } from './harmonyPractice.ts';
 import { fingerQuestions } from './fingerNotationContent.ts';
 import { naturalNotes, positionAt } from './music.ts';
 import { pathSequences, sequenceSteps, sequenceTaskCount } from './pathSequences.ts';
 
-export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', ...sequenceSteps] as const;
+export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', 'harmony', ...sequenceSteps] as const;
 export type LearningStep = typeof learningSteps[number];
 export type LearningProgress = { completed: LearningStep[]; started: boolean };
 
@@ -50,6 +51,7 @@ export const learningActivitySize: Record<LearningStep, number> = {
   staff: firstStringNotes.length,
   fingers: fingerQuestions.length,
   chords: chordChangeGoal,
+  harmony: harmonyTasks.length,
   melody: sequenceTaskCount('melody'),
   scales: sequenceTaskCount('scales'),
   classicalMelodies: sequenceTaskCount('classicalMelodies'),
