@@ -173,8 +173,17 @@ export function TunerScreen({ language }: { language: Language }) {
   const offset = Math.max(-50, Math.min(50, reading?.cents ?? 0));
   const status = tuningStatus(reading);
   const accent = reading?.tuned ? palette.success : palette.warning;
+  const statusColor = status === 'high' ? palette.error : reading ? accent : palette.accent;
   const bandColor = status === 'waiting' ? palette.surface : tunerBandColors[mode][status];
-  const bandBorder = status === 'high' ? palette.error : status === 'waiting' ? palette.border : accent;
+  const bandBorder = status === 'waiting' ? palette.border : statusColor;
+  const signalHint = level === null ? 'connecting' : reading ? 'signalFound' : level < 0.0005 ? 'quiet' : 'noPitch';
+  const microphoneIssue = !tuner ? 'unavailable' : error;
+  const hint = microphoneIssue ?? (active ? signalHint : undefined);
+  const needsAttention = hint === 'quiet' || hint === 'noPitch';
+  const hintColor = microphoneIssue ? palette.error
+    : needsAttention ? palette.warning
+    : hint === 'signalFound' ? palette.success
+    : palette.accent;
   const db = level === null ? -80 : Math.max(-80, 20 * Math.log10(Math.max(level, 0.0001)));
   const meter = Math.max(0, Math.min(100, (db + 80) * 100 / 80));
   return <View style={styles.panel}>
@@ -203,17 +212,24 @@ export function TunerScreen({ language }: { language: Language }) {
       {reading && <View style={[styles.needle, {left: `${offset + 50}%`, backgroundColor: reading.tuned ? lightPalette.ink : accent}]}/>}
     </View>
     <View style={styles.scaleLabels}>{['−50','−25','0','+25','+50'].map(n => <Text key={n} style={styles.muted}>{n}</Text>)}</View>
-    <Text style={[styles.status, {color: reading ? accent : palette.ink}]}>{reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${text[status]}` : text.waiting}</Text>
-    <View style={styles.progressRow}><Text accessibilityLiveRegion="polite" style={[styles.muted, confirmed.length === tuning.length && styles.confirmedText]}>{confirmed.length === tuning.length ? text.allTuned : text.tunedProgress + ` ${confirmed.length}/${tuning.length}`}</Text><Pressable accessibilityRole="button" disabled={!confirmed.length} onPress={() => { progress.current.reset(); setConfirmed([]); }} style={styles.reset}><Text style={[styles.muted, !confirmed.length && {opacity: 0.5}]}>{text.resetProgress}</Text></Pressable></View>
+    <Text style={[styles.status, {color: statusColor}]}>
+      {reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${text[status]}` : text.waiting}
+    </Text>
+    {hint && (
+      <View style={[styles.hintPanel, {borderColor: hintColor}, needsAttention && styles.warningHintPanel]}>
+        <Text accessibilityLiveRegion="polite" style={[styles.hintText, {color: hintColor}]}>
+          {text[hint]}
+        </Text>
+      </View>
+    )}
+    <View style={styles.progressRow}><Text accessibilityLiveRegion="polite" style={[styles.muted, styles.progressText, confirmed.length === tuning.length && styles.confirmedText]}>{confirmed.length === tuning.length ? text.allTuned : text.tunedProgress + ` ${confirmed.length}/${tuning.length}`}</Text><Pressable accessibilityRole="button" disabled={!confirmed.length} onPress={() => { progress.current.reset(); setConfirmed([]); }} style={styles.reset}><Text style={[styles.muted, !confirmed.length && {opacity: 0.5}]}>{text.resetProgress}</Text></Pressable></View>
     <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}${confirmed.includes(s.number) ? " · " + text.tuned : ""}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected, confirmed.includes(s.number) && styles.confirmedString]}><Text style={[styles.muted, confirmed.includes(s.number) && styles.confirmedText]}>{confirmed.includes(s.number) ? "✓" : s.number}</Text><Text style={[styles.label, confirmed.includes(s.number) && styles.confirmedText]}>{s.name}{s.octave}</Text>{calibrationOpen && <Text style={styles.stringFrequency}>{s.frequency.toFixed(1)}</Text>}</Pressable>)}</View>
     <Pressable disabled={!tuner || busy || !calibrationReady} accessibilityRole="button" onPress={() => void (active ? stop(true) : start())} style={[styles.action, (!tuner || busy || !calibrationReady) && {opacity: 0.5}]}><Text style={[styles.label, styles.actionLabel]}>{active ? text.stop : text.start}</Text></Pressable>
     <Pressable disabled={!target || !referenceAvailable || busy} accessibilityRole="button" onPress={() => void reference()} style={[styles.choice, (!target || !referenceAvailable || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
     {active && <View style={{gap: 6}}>
       <Text style={styles.muted}>{text.signal} · {level === null ? '—' : `${Math.round(db)} dBFS`}</Text>
       <View style={styles.meter}><View style={[styles.meterFill, {width: `${meter}%`}]}/></View>
-      <Text style={styles.muted}>{level === null ? text.connecting : reading ? text.signalFound : level < 0.0005 ? text.quiet : text.noPitch}</Text>
     </View>}
-    <Text style={styles.muted}>{!tuner ? text.unavailable : error ? text[error] : text.privacy}</Text>
   </View>;
 }
 const useStyles = themedStyles(palette => StyleSheet.create({
@@ -235,8 +251,12 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   muted:{color:palette.secondary,fontSize:13,textAlign:'center'}, note:{color:palette.ink,fontWeight:'800',fontSize:64,textAlign:'center'},
   scale:{height:48,marginHorizontal:8,backgroundColor:palette.tint,borderRadius:8}, centerBand:{position:'absolute',left:`${50 - TUNED_TOLERANCE_CENTS}%`,width:`${2 * TUNED_TOLERANCE_CENTS}%`,height:'100%',borderLeftWidth:1,borderRightWidth:1},
   tick:{position:'absolute',bottom:0,width:1,backgroundColor:palette.secondary}, needle:{position:'absolute',height:48,width:4,borderRadius:2,marginLeft:-2},
-  scaleLabels:{flexDirection:'row',justifyContent:'space-between'}, status:{fontSize:18,fontWeight:'700',textAlign:'center',minHeight:48},
+  scaleLabels:{flexDirection:'row',justifyContent:'space-between'}, status:{fontSize:22,fontWeight:'700',textAlign:'center',minHeight:48},
+  hintPanel:{paddingVertical:10,paddingHorizontal:12,borderRadius:12,borderWidth:1},
+  warningHintPanel:{backgroundColor:palette.warningSurface},
+  hintText:{fontSize:18,fontWeight:'700',textAlign:'center'},
   progressRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}, reset:{minHeight:44,justifyContent:"center",paddingHorizontal:8},
+  progressText:{flex:1,textAlign:'left',fontSize:16},
   confirmedText:{color:palette.success,fontWeight:"700"}, confirmedString:{borderColor:palette.success,borderWidth:1},
   string:{flex:1,minHeight:52,alignItems:'center',justifyContent:'center',backgroundColor:palette.tint,borderRadius:10},
   action:{minHeight:52,backgroundColor:palette.accent,borderRadius:12,alignItems:'center',justifyContent:'center',padding:10}
