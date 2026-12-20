@@ -1,3 +1,4 @@
+import { PentatonicGuide } from './PentatonicGuide';
 import { FifthsGuide } from './FifthsGuide';
 import type { FifthsSelection, NamedChord } from './fifths';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -114,10 +115,11 @@ function useExampleAudio(audio?: Audio) {
   return { active, failed, play, playSingle, stop };
 }
 
-export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, onFifthsSelect, openFifthsPractice, onTune, onMetronome, onOctaves }: {
+export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, onFifthsSelect, openFifthsPractice, openPentatonicPractice, onTune, onMetronome, onOctaves }: {
   fifthsSelection: FifthsSelection;
   onFifthsSelect: (selection: FifthsSelection) => void;
   openFifthsPractice: (chords: readonly NamedChord[]) => void;
+  openPentatonicPractice: () => void;
   topic: ExpandedTopic; settings: Settings; audio?: Audio; onTune: () => void; onMetronome: () => void; onOctaves: () => void;
 }) {
   const { language } = settings;
@@ -221,6 +223,9 @@ export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, o
         <TabExample language={language} active={player.active} onPick={position => player.playSingle(position.pitch)} />
         {audioAvailable && demo(phrase)}
       </>;
+      break;
+    case 'pentatonic':
+      example = <PentatonicGuide settings={settings} play={audio ? player.playSingle : undefined} openPractice={openPentatonicPractice} />;
       break;
     case 'fifths':
       example = <FifthsGuide language={language} selection={fifthsSelection} onSelect={onFifthsSelect}

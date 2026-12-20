@@ -111,6 +111,7 @@ export function Fretboard({ settings, map, wide, compact = false, hideInactiveSt
                       wrong && styles.wrong,
                       correct && styles.correct,
                       color && { backgroundColor: color },
+                      referenceNote && colorFor && styles.referenceOutline,
                     ]}>
                       <Text style={[styles.note, referenceNote && !settings.noteColors && styles.targetNote,
                         highlighted && !showNote && compact && styles.compactQuestionText,
@@ -181,6 +182,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   wire: { position: 'absolute', width: '100%', backgroundColor: palette.secondary },
   dot: { minWidth: 25, borderRadius: 13, paddingHorizontal: 3, paddingVertical: 4, backgroundColor: palette.warningSurface },
   target: { backgroundColor: palette.gold },
+  referenceOutline: { borderColor: palette.gold, borderWidth: 2 },
   targetAxis: { backgroundColor: palette.track },
   targetAxisText: { color: palette.ink, fontWeight: '700' },
   questionTarget: { backgroundColor: palette.tint, borderColor: palette.accent, borderWidth: 2, paddingVertical: 2 },

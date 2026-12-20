@@ -607,11 +607,12 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   </>;
 }
 
-function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openTool, boardHeight, fifthsSelection, onFifthsSelect, openFifthsPractice }: {
+function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openTool, boardHeight, fifthsSelection, onFifthsSelect, openFifthsPractice, openPentatonicPractice }: {
   settings: Settings; wide: boolean; topic: TheoryTopic; onTopicChange: (topic: TheoryTopic) => void;
   onPractice: () => void; openTool: (tool: 'tuner' | 'metronome') => void; boardHeight: number;
   fifthsSelection: FifthsSelection; onFifthsSelect: (selection: FifthsSelection) => void;
   openFifthsPractice: (chords: readonly NamedChord[]) => void;
+  openPentatonicPractice: () => void;
 }) {
   const styles = useStyles();
   const ui = useSettingsStyles();
@@ -682,7 +683,7 @@ function TheoryGuide({ settings, wide, topic, onTopicChange, onPractice, openToo
       )}
     </View>
   </View> : isExpanded ? <ExpandedTheoryGuide key={topic} topic={topic} settings={settings} audio={theoryAudio}
-    fifthsSelection={fifthsSelection} onFifthsSelect={onFifthsSelect} openFifthsPractice={openFifthsPractice}
+    fifthsSelection={fifthsSelection} onFifthsSelect={onFifthsSelect} openFifthsPractice={openFifthsPractice} openPentatonicPractice={openPentatonicPractice}
     onTune={() => openTool('tuner')} onMetronome={() => openTool('metronome')} onOctaves={() => changeTopic('octaveMarks')} />
     : <FingerNotationGuide language={settings.language} />;
 
@@ -1616,6 +1617,7 @@ function Trainer() {
               <TheoryGuide settings={settings} wide={wide} topic={theoryTopic}
                 fifthsSelection={fifthsSelection} onFifthsSelect={setFifthsSelection}
                 openFifthsPractice={chords => { setFifthsSequence(chords); setPage('chord-practice'); }}
+                openPentatonicPractice={() => { setLearningStep('pentatonic'); setTheoryOrigin('home'); setPage('learning-path'); }}
                 boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
                 onPractice={() => {
                   if (theoryTopic === 'sevenths') {

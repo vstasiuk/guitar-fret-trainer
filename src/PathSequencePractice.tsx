@@ -1,3 +1,6 @@
+import { chordDegreeColor } from './chords';
+import { pentatonicBoxes, pentatonicPracticeBox, pentatonicSharedNotes, pentatonicTone } from './pentatonic';
+import { pentatonicText } from './pentatonicTranslations';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
@@ -9,7 +12,7 @@ import { learningPathText } from './learningPathTranslations';
 import { beatsInBar, initialMetronome, tempo } from './metronome';
 import type { Meter } from './metronome';
 import { metronomeTranslations } from './metronomeTranslations';
-import { noteLabel, showNoteNames } from './music';
+import { noteLabel, positionKey, showNoteNames } from './music';
 import type { Language, Position, Settings } from './music';
 import { matchesSequenceNote } from './pathSequences';
 import type { SequenceNote, SequencePhrase } from './pathSequences';
@@ -45,7 +48,8 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
 
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [index, setIndex] = useState(0);
-  const [input, setInput] = useState<'touch' | 'guitar'>('touch');
+  const [input, setInput] = useState<'touch' | 'guitar'>(() =>
+    phrases[0].id === 'pentatonic' ? settings.findInput : 'touch');
   const [notation, setNotation] = useState<'tab' | 'staff'>(phrases[0].id === 'firstMelody' ? 'staff' : 'tab');
   const [bpm, setBpm] = useState(phrases[0].bpm);
   const [wrong, setWrong] = useState(false);
@@ -62,18 +66,30 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
   const meter = phrase.meter ?? initialMetronome.meter;
   const beatCount = beatsInBar(meter);
   const target = phrase.notes[index];
-  const piece = phrase.id === 'imported' ? undefined : t.pieces[phrase.id];
-  const description = [phrase.phraseCount > 1 && t.phrase(phrase.number, phrase.phraseCount), piece?.[1]].filter(Boolean).join(' · ');
+  const pentatonic = phrase.id === 'pentatonic';
+  const piece = phrase.id === 'imported' || phrase.id === 'pentatonic' ? undefined : t.pieces[phrase.id];
+  const description = [phrase.phraseCount > 1 && t.phrase(phrase.number, phrase.phraseCount), piece?.[1], pentatonic && pentatonicText[language].tasks[phrase.number - 1]].filter(Boolean).join(' · ');
   const guitar = input === 'guitar';
   const playingDemo = demoNote !== undefined;
   const runningPulse = guitar ? visualPulse : metronome.playing;
   const activeBeat = guitar ? visualBeat : metronome.beat.beat;
   const source = playingDemo ? phrase.notes[demoNote] : target;
+  const activeNote = demoNote ?? index;
+  const box = pentatonic && source ? pentatonicPracticeBox(phrase.number, activeNote) : undefined;
+  const previousBox = box !== undefined && activeNote > 0 ? pentatonicPracticeBox(phrase.number, activeNote - 1) : undefined;
+  const example = box === undefined ? undefined : pentatonicBoxes[box];
+  const shared = box !== undefined && previousBox !== undefined && box !== previousBox
+    ? pentatonicSharedNotes(box, previousBox) : undefined;
   const boardSettings: Settings = {
     ...settings, first: 0,
     last: Math.max(3, ...phrase.notes.map(note => note.position.fret)),
     strings: [...new Set(phrase.notes.map(note => note.position.string))],
     mode: 'basic', noteDisplay: 'letters',
+    ...(example && {
+      first: Math.min(...example.map(position => position.fret)),
+      last: Math.max(...example.map(position => position.fret)),
+      strings: [...new Set(example.map(position => position.string))],
+    }),
   };
 
   const cancelDemo = useCallback((update = true) => {
@@ -217,8 +233,15 @@ export function PathSequencePractice({ settings, phrases, play, playReference, s
         <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[microphone.status]}</Text>
         {(microphone.status === 'error' || microphone.status === 'denied') &&
           <PathButton secondary onPress={microphone.retry}>{guitarText.retry}</PathButton>}
-      </> : <Fretboard settings={boardSettings} hideInactiveStrings reference={source?.position}
-        onSelect={playingDemo ? undefined : position => { play(position.pitch); submit(position); }} />}
+      </> : null}
+      {(!guitar || pentatonic) && <Fretboard settings={boardSettings} hideInactiveStrings reference={source?.position}
+        example={example}
+        labelFor={pentatonic ? position => (shared?.has(positionKey(position)) ? '○ ' : '') + (pentatonicTone(position)?.name ?? '') : undefined}
+        colorFor={pentatonic ? position => {
+          const tone = pentatonicTone(position);
+          return tone ? chordDegreeColor(tone.degree) : undefined;
+        } : undefined}
+        onSelect={guitar || playingDemo ? undefined : position => { play(position.pitch); submit(position); }} />}
       {!guitar && !playReference && <Text style={styles.muted}>{metroText.unavailable}</Text>}
       {wrong && <Text accessibilityLiveRegion="polite" style={styles.body}>
         {settings.restartMelodyOnMistake ? t.restarted : guitar ? guitarText.wrong : ui.tryAgain}

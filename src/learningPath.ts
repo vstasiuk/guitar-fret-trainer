@@ -1,11 +1,12 @@
+import { pentatonicPhrases } from './pentatonic.ts';
 import { seventhTasks } from './sevenths.ts';
 import { cagedTasks } from './caged.ts';
 import { harmonyTasks } from './harmonyPractice.ts';
 import { fingerQuestions } from './fingerNotationContent.ts';
 import { naturalNotes, positionAt } from './music.ts';
-import { pathSequences, sequenceSteps, sequenceTaskCount } from './pathSequences.ts';
+import { pathSequences, sequenceTaskCount } from './pathSequences.ts';
 
-export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', 'harmony', 'caged', 'sevenths', ...sequenceSteps] as const;
+export const learningSteps = ['notes', 'strings', 'rhythm', 'frets', 'staff', 'fingers', 'chords', 'harmony', 'caged', 'sevenths', 'melody', 'scales', 'pentatonic', 'classicalMelodies', 'etudes'] as const;
 export type LearningStep = typeof learningSteps[number];
 export type LearningProgress = { completed: LearningStep[]; started: boolean };
 
@@ -60,6 +61,7 @@ export const learningActivitySize: Record<LearningStep, number> = {
   scales: sequenceTaskCount('scales'),
   classicalMelodies: sequenceTaskCount('classicalMelodies'),
   etudes: sequenceTaskCount('etudes'),
+  pentatonic: pentatonicPhrases.length,
 };
 
 export function answerNoteMatch(queue: NoteMatch[], answer: number): NoteMatch[] {

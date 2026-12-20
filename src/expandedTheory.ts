@@ -1,10 +1,11 @@
+import { pentatonicText } from './pentatonicTranslations.ts';
 import { fifthsText } from './fifthsTranslations.ts';
 import { seventhText } from './seventhTranslations.ts';
 import { positionAt } from './music.ts';
 import type { Language } from './music.ts';
 
 export const expandedTopics = ['guitarParts', 'standardTuning', 'stringsOnStaff', 'durations', 'meters',
-  'tablature', 'staffAndTab', 'triads', 'sevenths', 'fifths', 'progression'] as const;
+  'tablature', 'staffAndTab', 'triads', 'sevenths', 'fifths', 'progression', 'pentatonic'] as const;
 export type ExpandedTopic = typeof expandedTopics[number];
 
 export const openStrings = ([6, 5, 4, 3, 2, 1] as const).map(string => positionAt(string, 0));
@@ -37,6 +38,7 @@ const uk: Record<ExpandedTopic, LessonRow> = {
   triads: ['Мажорні й мінорні тризвуки', 'Мажорний і мінорний тризвуки мають основну ноту, терцію та чисту квінту. Порівняй C–E–G і C–E♭–G. У мінорному тризвуку терція на півтону нижча. Прослухай обидва акорди й знайди на схемі, де звучить терція.', 'Яка нота перетворює C–E–G на до мінор?', 'E♭ (мі-бемоль) замість E', 'G♭ (соль-бемоль) замість G', 'D (ре) замість C'],
   sevenths: [seventhText.uk.title, seventhText.uk.intro, seventhText.uk.question, ...seventhText.uk.choices],
   fifths: [fifthsText.uk.title, fifthsText.uk.intro, fifthsText.uk.question, ...fifthsText.uk.choices],
+  pentatonic: [pentatonicText.uk.title, pentatonicText.uk.intro, pentatonicText.uk.question, ...pentatonicText.uk.choices],
   progression: ['Перша акордова прогресія', 'У до мажорі I — це C, IV — F, V — G. Прослухай послідовність C → F → G → C і зверни увагу, як останній C завершує фразу. Зіграй кожен акорд на початку такту й дай йому звучати чотири долі. Для F спробуй показану форму на чотирьох струнах.', 'Який акорд повертає послідовність до тоніки?', 'C', 'F', 'G'],
 };
 
@@ -51,6 +53,7 @@ const en: typeof uk = {
   triads: ['Major and minor triads', 'Major and minor triads contain a root, a third and a perfect fifth. Compare C–E–G with C–E♭–G. The third of the minor triad is one semitone lower. Listen to both chords and find the third in the diagram.', 'Which note turns C–E–G into C minor?', 'E♭ instead of E', 'G♭ instead of G', 'D instead of C'],
   sevenths: [seventhText.en.title, seventhText.en.intro, seventhText.en.question, ...seventhText.en.choices],
   fifths: [fifthsText.en.title, fifthsText.en.intro, fifthsText.en.question, ...fifthsText.en.choices],
+  pentatonic: [pentatonicText.en.title, pentatonicText.en.intro, pentatonicText.en.question, ...pentatonicText.en.choices],
   progression: ['Your first chord progression', 'In C major, I is C, IV is F and V is G. Listen to C → F → G → C and hear how the final C closes the phrase. Play each chord at the start of a bar and let it ring for four beats. Try the four-string shape shown for F.', 'Which chord brings the progression back to the tonic?', 'C', 'F', 'G'],
 };
 
@@ -65,6 +68,7 @@ const de: typeof uk = {
   triads: ['Dur- und Molldreiklänge', 'Dur- und Molldreiklänge bestehen aus Grundton, Terz und reiner Quinte. Vergleiche C–E–G mit C–E♭–G. Die Mollterz liegt einen Halbton tiefer. Höre beide Akkorde und finde die Terz im Diagramm.', 'Welche Note macht aus C–E–G einen c-Moll-Dreiklang?', 'E♭ statt E', 'G♭ statt G', 'D statt C'],
   sevenths: [seventhText.de.title, seventhText.de.intro, seventhText.de.question, ...seventhText.de.choices],
   fifths: [fifthsText.de.title, fifthsText.de.intro, fifthsText.de.question, ...fifthsText.de.choices],
+  pentatonic: [pentatonicText.de.title, pentatonicText.de.intro, pentatonicText.de.question, ...pentatonicText.de.choices],
   progression: ['Deine erste Akkordfolge', 'In C-Dur ist I der C-Akkord, IV ist F und V ist G. Höre C → F → G → C und achte darauf, wie das letzte C die Phrase abschließt. Spiele jeden Akkord am Taktanfang und lass ihn vier Schläge klingen. Probiere die gezeigte F-Form auf vier Saiten.', 'Welcher Akkord führt zur Tonika zurück?', 'C', 'F', 'G'],
 };
 
@@ -79,6 +83,7 @@ const fr: typeof uk = {
   triads: ['Accords parfaits majeurs et mineurs', 'Ces accords contiennent une fondamentale, une tierce et une quinte juste. Compare do–mi–sol à do–mi♭–sol. La tierce mineure est un demi-ton plus bas. Écoute les deux accords et trouve la tierce sur le diagramme.', 'Quelle note transforme do–mi–sol en do mineur ?', 'Mi♭ à la place de mi', 'Sol♭ à la place de sol', 'Ré à la place de do'],
   sevenths: [seventhText.fr.title, seventhText.fr.intro, seventhText.fr.question, ...seventhText.fr.choices],
   fifths: [fifthsText.fr.title, fifthsText.fr.intro, fifthsText.fr.question, ...fifthsText.fr.choices],
+  pentatonic: [pentatonicText.fr.title, pentatonicText.fr.intro, pentatonicText.fr.question, ...pentatonicText.fr.choices],
   progression: ['Ta première suite d’accords', 'En do majeur, I est C, IV est F et V est G. Écoute C → F → G → C et la fin de la phrase sur C. Joue chaque accord au début d’une mesure et laisse-le sonner quatre temps. Essaie la forme de F à quatre cordes du diagramme.', 'Quel accord ramène la progression à la tonique ?', 'C', 'F', 'G'],
 };
 
@@ -93,6 +98,7 @@ const es: typeof uk = {
   triads: ['Tríadas mayores y menores', 'Las tríadas mayores y menores tienen fundamental, tercera y quinta justa. Compara do–mi–sol con do–mi♭–sol. La tercera menor está un semitono más abajo. Escucha ambos acordes y busca la tercera en el diagrama.', '¿Qué nota convierte do–mi–sol en do menor?', 'Mi♭ en vez de mi', 'Sol♭ en vez de sol', 'Re en vez de do'],
   sevenths: [seventhText.es.title, seventhText.es.intro, seventhText.es.question, ...seventhText.es.choices],
   fifths: [fifthsText.es.title, fifthsText.es.intro, fifthsText.es.question, ...fifthsText.es.choices],
+  pentatonic: [pentatonicText.es.title, pentatonicText.es.intro, pentatonicText.es.question, ...pentatonicText.es.choices],
   progression: ['Tu primera progresión de acordes', 'En do mayor, I es C, IV es F y V es G. Escucha C → F → G → C y cómo el último C cierra la frase. Toca cada acorde al inicio de un compás y déjalo sonar cuatro pulsos. Prueba la forma de F en cuatro cuerdas del diagrama.', '¿Qué acorde devuelve la progresión a la tónica?', 'C', 'F', 'G'],
 };
 

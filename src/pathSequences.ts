@@ -9,7 +9,7 @@ type FrettingFinger = 0 | 1 | 2 | 3 | 4;
 type PluckingFinger = 'p' | 'i' | 'm' | 'a';
 type TabNote = readonly [string: StringNumber, fret: number, finger: FrettingFinger, beats?: number, pluck?: PluckingFinger];
 export type SequenceNote = { position: Position; finger: FrettingFinger; beats: number; pluck: PluckingFinger };
-export type SequencePhrase<Id extends SequenceId | 'imported' = SequenceId | 'imported'> = { id: Id; number: number; phraseCount: number; bpm: number; meter?: Meter; notes: SequenceNote[] };
+export type SequencePhrase<Id extends SequenceId | 'imported' | 'pentatonic' = SequenceId | 'imported' | 'pentatonic'> = { id: Id; number: number; phraseCount: number; bpm: number; meter?: Meter; notes: SequenceNote[] };
 
 function makePhrases(id: SequenceId, bpm: number, phrases: readonly (readonly TabNote[])[], meter?: Meter): SequencePhrase<SequenceId>[] {
   return phrases.map((notes, index) => ({
