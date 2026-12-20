@@ -1,15 +1,51 @@
-export const chordTypes = [
-  ['','0 4 7'], ['m','0 3 7'], ['5','0 7'], ['7','0 4 7 10'],
-  ['maj7','0 4 7 11'], ['m7','0 3 7 10'], ['sus2','0 2 7'], ['sus4','0 5 7'],
-  ['dim','0 3 6'], ['dim7','0 3 6 9'], ['aug','0 4 8'], ['6','0 4 7 9'],
-  ['m6','0 3 7 9'], ['add9','0 2 4 7'], ['9','0 2 4 7 10'],
-  ['maj9','0 2 4 7 11'], ['m9','0 2 3 7 10'], ['m7b5','0 3 6 10'],
+import { degreeSemitones, noteAtDegree, pitchClass } from './intervals.ts';
+
+export const chordFormulas = [
+  ['', ['1', '3', '5']], ['m', ['1', '♭3', '5']], ['5', ['1', '5']],
+  ['7', ['1', '3', '5', '♭7']], ['maj7', ['1', '3', '5', '7']], ['m7', ['1', '♭3', '5', '♭7']],
+  ['sus2', ['1', '2', '5']], ['sus4', ['1', '4', '5']],
+  ['dim', ['1', '♭3', '♭5']], ['dim7', ['1', '♭3', '♭5', '♭♭7']], ['aug', ['1', '3', '♯5']],
+  ['6', ['1', '3', '5', '6']], ['m6', ['1', '♭3', '5', '6']], ['add9', ['1', '3', '5', '9']],
+  ['9', ['1', '3', '5', '♭7', '9']], ['maj9', ['1', '3', '5', '7', '9']], ['m9', ['1', '♭3', '5', '♭7', '9']],
+  ['m7b5', ['1', '♭3', '♭5', '♭7']],
 ] as const;
+
+export type ChordSuffix = typeof chordFormulas[number][0];
+export const chordTypes = chordFormulas.map(([suffix, degrees]) => [
+  suffix, degrees.map(degree => pitchClass(degreeSemitones(degree))).sort((a, b) => a - b).join(' '),
+] as const);
+
+export function chordDegrees(suffix: ChordSuffix): readonly string[] {
+  return chordFormulas.find(([type]) => type === suffix)![1];
+}
+
+export function chordDegreeColor(degree: string) {
+  switch (degree.replace(/[♭♯]/g, '')) {
+    case '1': return '#A52D43';
+    case '3': return '#9A4213';
+    case '5': return '#2F6B35';
+    case '7': return '#2E55A3';
+    default: return '#713E96';
+  }
+}
+
+export function chordPitchClasses(root: number, suffix: ChordSuffix) {
+  return chordDegrees(suffix).map(degree => pitchClass(root + degreeSemitones(degree)));
+}
+
+export function matchingChords(notes: readonly number[]) {
+  const selected = new Set(notes);
+  if (selected.size < 2) return [];
+  return roots.flatMap((_, root) => chordFormulas.flatMap(([suffix, degrees]) =>
+    selected.size === degrees.length && selected.has(root) &&
+    chordPitchClasses(root, suffix).every(note => selected.has(note)) ? [{ root, suffix }] : []));
+}
+
 export const roots = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const flats = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 export const tuning = [40,45,50,55,59,64];
 export type Shape = { frets: number[]; fingers: number[]; barre?: { fret:number; from:number; to:number }; score:number };
-export type Chord = { id:string; root:number; suffix:string; notes:number[]; shapes:Shape[] };
+export type Chord = { id:string; root:number; suffix:ChordSuffix; notes:number[]; shapes:Shape[] };
 export const popular = ['Am','Dm','E','Em','C','F','G','D','A','Bm','B','E7','A7','D7','G7','C7','B7','F#m'];
 const open: Record<string, number[]> = {
   C:[-1,3,2,0,1,0], Am:[-1,0,2,2,1,0], Dm:[-1,-1,0,2,3,1],
@@ -87,25 +123,14 @@ export function getCatalog():Chord[] {
   return {id,root,suffix,notes,shapes:shapesFor(id,root,notes)};
 }));
 }
-export function chordName(chord:Chord, flat=false) {return (flat?flats:roots)[chord.root]+chord.suffix;}
+export function chordName(chord:Pick<Chord, 'root' | 'suffix'>, flat=false) {return (flat?flats:roots)[chord.root]+chord.suffix;}
 export function searchChords(query:string) {
   const q=query.trim().replace(/♯/g,'#').replace(/♭/g,'b').replace(/\s/g,'').toLowerCase();
   const matches=(c:Chord)=>[c.id,chordName(c,true)].map(x=>x.toLowerCase());
   return getCatalog().filter(c=>matches(c).some(x=>x.startsWith(q))).sort((a,b)=>Number(matches(b).includes(q))-Number(matches(a).includes(q)));
 }
 
-// Label the theoretical chord degrees, rather than arbitrary pitch-class enharmonics.
-export function chordNotes(chord:Chord,flat=false):string[] {
-  const letters=['C','D','E','F','G','A','B'];
-  const natural=[0,2,4,5,7,9,11];
-  const rootLetter=letters.indexOf((flat?flats:roots)[chord.root][0]);
-  return chord.notes.map(note=>{
-    const interval=(note-chord.root+12)%12;
-    const degree=interval===0?0:interval===2?1:interval===3||interval===4?2:
-      interval===5?3:interval===6||interval===7||interval===8?4:
-      interval===9&&chord.suffix!=='dim7'?5:6;
-    const letter=(rootLetter+degree)%7;
-    const accidental=(note-natural[letter]+18)%12-6;
-    return letters[letter]+(accidental<0?'♭'.repeat(-accidental):'♯'.repeat(accidental));
-  });
+export function chordNotes(chord: Pick<Chord, 'root' | 'suffix'>, flat = false): string[] {
+  const root = (flat ? flats : roots)[chord.root].replace('#', '♯').replace('b', '♭');
+  return chordDegrees(chord.suffix).map(degree => noteAtDegree(root, degree));
 }

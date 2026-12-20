@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {getCatalog,chordDiagramFretCount,chordDiagramStart,chordNotes,pitches,popular,searchChords} from '../src/chords.ts';
+import {getCatalog,chordDegrees,matchingChords,chordDiagramFretCount,chordDiagramStart,chordNotes,pitches,popular,searchChords} from '../src/chords.ts';
 const catalog=getCatalog();
 test('all 216 chords have valid playable shapes',()=>{
   assert.equal(catalog.length,216);
@@ -48,4 +48,14 @@ test('chord diagrams start at fret 1 whenever the shape fits', () => {
     const base = chordDiagramStart(shape.frets);
     assert.ok(shape.frets.every(fret => fret <= 0 || (fret >= base && fret < base + chordDiagramFretCount)), chord.id);
   }
+});
+
+test('formulas spell altered chord tones and identify all exact pitch-class matches', () => {
+  assert.deepEqual(chordDegrees('add9'), ['1', '3', '5', '9']);
+  assert.deepEqual(chordNotes(searchChords('Cadd9')[0]), ['C', 'E', 'G', 'D']);
+  assert.deepEqual(chordNotes(searchChords('Caug')[0]), ['C', 'E', 'G♯']);
+  assert.deepEqual(matchingChords([9, 0, 4, 9]), [{ root: 9, suffix: 'm' }]);
+  assert.ok(matchingChords([0, 4, 7, 9]).some(({ root, suffix }) => root === 0 && suffix === '6'));
+  assert.ok(matchingChords([0, 4, 7, 9]).some(({ root, suffix }) => root === 9 && suffix === 'm7'));
+  assert.deepEqual(matchingChords([0, 1, 2]), []);
 });
