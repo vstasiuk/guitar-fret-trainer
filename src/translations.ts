@@ -1,6 +1,6 @@
 const uk = {
   practiceTitle: 'Практика',
-  exerciseSection: 'Тренування',
+  exerciseSection: 'Вправи',
   toolSection: 'Інструменти',
   progressTab: 'Прогрес',
   theoryShort: 'Теорія',

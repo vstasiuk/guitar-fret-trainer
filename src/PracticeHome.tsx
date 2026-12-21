@@ -1,7 +1,7 @@
 import { capoText } from './capoTranslations';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { radius, space, type } from './design';
-import { themedStyles, useTheme } from './theme';
+import { themedStyles } from './theme';
 import { chordTranslations } from './chordTranslations';
 import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { translations } from './translations';
@@ -21,32 +21,33 @@ type Props = {
   libraryLabel: string;
   start: (exercise: Exercise) => void; open: (destination: Destination) => void; tapTitle: () => void;
 };
-function ExerciseTile({ label, guide, symbol, primary, compact, outline, disabled, onPress }: {
-  label: string; guide?: string; symbol: string; primary?: boolean; compact?: boolean; outline?: boolean; disabled: boolean; onPress: () => void;
+function ExerciseTile({ label, guide, symbol, compact, outline, disabled, onPress }: {
+  label: string; guide?: string; symbol: string; compact?: boolean; outline?: boolean; disabled: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
-  const { palette } = useTheme();
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
     onPress={onPress} style={({ pressed }) => [styles.tile, compact && styles.compactTile,
-      primary && styles.primaryTile, outline && styles.outlineTile, (pressed || disabled) && styles.dim]}>
-    <Text accessible={false} style={[styles.tileIcon, compact && styles.compactTileIcon, primary && { color: palette.onAccent }]}>{symbol}</Text>
+      outline && styles.outlineTile, (pressed || disabled) && styles.dim]}>
+    <Text accessible={false} style={[styles.tileIcon, compact && styles.compactTileIcon]}>{symbol}</Text>
     <View style={styles.tileCopy}>
-      <Text style={[styles.tileLabel, primary && { color: palette.onAccent }]}>{label}</Text>
-      {guide && <Text style={[styles.tileGuide, primary && { color: palette.onAccent }]}>{guide}</Text>}
+      <Text style={styles.tileLabel}>{label}</Text>
+      {guide && <Text style={styles.tileGuide}>{guide}</Text>}
     </View>
-    <Text accessible={false} style={[styles.tileArrow, compact && styles.compactTileArrow, primary && { color: palette.onAccent }]}>›</Text>
+    <Text accessible={false} style={[styles.tileArrow, compact && styles.compactTileArrow]}>›</Text>
   </Pressable>;
 }
 
 export function PracticeHome({ settings, ready, playable, findExercise, path, libraryLabel, start, open, tapTitle }: Props) {
   const styles = useStyles();
   const t = translations[settings.language];
+  const { width, fontScale } = useWindowDimensions();
+  const stackExercises = width / fontScale < 340;
   const learning = learningPathText[settings.language];
   const nextStep = path && nextLearningStep(path);
   const tools: { page: Tool; icon: string; label: string; disabled?: boolean }[] = [
-    { page: 'chords', icon: '♫', label: chordTranslations[settings.language].title, disabled: !ready },
     { page: 'tuner', icon: '∿', label: tunerTranslations[settings.language].title },
     { page: 'metronome', icon: '◴', label: metronomeTranslations[settings.language].title },
+    { page: 'chords', icon: '♫', label: chordTranslations[settings.language].title, disabled: !ready },
     { page: 'capo', icon: '♯', label: capoText[settings.language].title },
     { page: 'map', icon: '▦', label: t.map, disabled: !ready },
   ];
@@ -56,32 +57,30 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, li
       style={({ pressed }) => [styles.pathCard, pressed && styles.dim]}>
       <Text style={styles.pathTitle}>{learning.title}</Text>
       <Text style={styles.pathText}>{nextStep && path?.started ? learning.steps[nextStep][0] : path?.started ? learning.finished : learning.goal}</Text>
-      {!!path?.started && <Text style={styles.pathText}>{learning.progress(path.completed.length, learningSteps.length)}</Text>}
-      <Text style={styles.pathAction}>{path?.started ? nextStep ? learning.resume : learning.review : learning.begin} ›</Text>
+      <View style={styles.pathFooter}>
+        <Text style={styles.pathAction}>{path?.started ? nextStep ? learning.resume : learning.review : learning.begin} ›</Text>
+        {!!path?.started && <Text accessibilityLabel={learning.progress(path.completed.length, learningSteps.length)} style={styles.pathText}>
+          {path.completed.length} / {learningSteps.length}
+        </Text>}
+      </View>
     </Pressable>
-    <ExerciseTile label={libraryLabel} symbol="♬" compact outline disabled={!ready} onPress={() => open('melody-library')} />
     <View style={styles.practiceBlock}>
-      <Text accessibilityRole="header" style={styles.section}>{t.practiceTitle}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={t.configurePractice + ', ' + t.modes[settings.mode] + ', ' + t.fretRange(settings.first, settings.last)}
-        accessibilityState={{ disabled: !ready }} disabled={!ready} onPress={() => open('practice-settings')} style={({ pressed }) => [styles.hero, pressed && styles.dim]}>
-        <View style={styles.heroAction}>
-          <Text style={styles.heroActionLabel}>{t.configurePractice}</Text>
-          <Text accessible={false} style={styles.heroArrow}>›</Text>
-        </View>
-        <View style={styles.heroTop}>
-          <Text style={styles.range}>{t.fretRange(settings.first, settings.last)}</Text>
-          <View style={styles.modeBadge}><Text style={styles.modeText}>{t.modes[settings.mode]}</Text></View>
-        </View>
-      </Pressable>
       <Text accessibilityRole="header" style={styles.section}>{t.exerciseSection}</Text>
-      <View style={styles.tiles}>
-        <ExerciseTile label={t.exercises.name} guide={learning.practiceGuides[0]} symbol="♪" primary disabled={!playable} onPress={() => start('name')} />
+      <Pressable accessibilityRole="button" accessibilityLabel={t.configurePractice + ', ' + t.modes[settings.mode] + ', ' + t.fretRange(settings.first, settings.last)}
+        accessibilityState={{ disabled: !ready }} disabled={!ready} onPress={() => open('practice-settings')}
+        style={({ pressed }) => [styles.practiceSettings, (pressed || !ready) && styles.dim]}>
+        <Text style={styles.practiceSettingsLabel}>{t.fretRange(settings.first, settings.last)} · {t.modes[settings.mode]}</Text>
+        <Text accessible={false} style={styles.chevron}>›</Text>
+      </Pressable>
+      <View style={[styles.tiles, stackExercises && styles.stackedTiles]}>
+        <ExerciseTile label={t.exercises.name} guide={learning.practiceGuides[0]} symbol="♪" disabled={!playable} onPress={() => start('name')} />
         <ExerciseTile label={t.exercises[findExercise]} guide={learning.practiceGuides[findExercise === 'find-all' ? 2 : 1]} symbol="◎" disabled={!playable} onPress={() => start(findExercise)} />
       </View>
       {ready && !playable && <Text style={styles.error}>{t.emptyRange}</Text>}
       <ExerciseTile label={chordPracticeTranslations[settings.language].title} symbol="⇄" compact disabled={!ready}
         onPress={() => open('chord-practice')} />
     </View>
+    <ExerciseTile label={libraryLabel} symbol="♬" compact outline disabled={!ready} onPress={() => open('melody-library')} />
     <ExerciseTile label={t.theoryShort} guide={learning.theoryGuide} symbol="≡" compact outline disabled={!ready} onPress={() => open('theory')} />
     <Text accessibilityRole="header" style={styles.section}>{t.toolSection}</Text>
     <View style={styles.toolCard}>
@@ -121,26 +120,22 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
 }
 
 const useStyles = themedStyles(palette => StyleSheet.create({
-  title: { ...type.title, color: palette.ink },
-  pathCard: { backgroundColor: palette.brand, borderRadius: radius.xl, padding: space.lg, gap: space.sm },
+  title: { ...type.heading, color: palette.ink },
+  pathCard: { backgroundColor: palette.brand, borderRadius: radius.xl, padding: space.lg, gap: space.xs },
   pathTitle: { ...type.heading, color: palette.onBrand },
   pathText: { ...type.caption, color: palette.onBrand },
   pathAction: { ...type.button, color: palette.onBrand },
   practiceBlock: { gap: space.sm },
-  hero: { backgroundColor: palette.tint, borderRadius: radius.xl, paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xs },
-  heroTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
-  modeBadge: { backgroundColor: palette.surface, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
-  modeText: { color: palette.ink, ...type.caption, fontWeight: '600' },
-  heroArrow: { color: palette.accent, fontSize: 22, lineHeight: 24 },
-  heroAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  heroActionLabel: { flex: 1, color: palette.secondary, ...type.caption, fontWeight: '600' },
-  range: { color: palette.ink, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, flexShrink: 1 },
+  pathFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  practiceSettings: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44,
+    paddingHorizontal: space.md, backgroundColor: palette.surface, borderRadius: radius.md },
+  practiceSettingsLabel: { flex: 1, ...type.caption, fontWeight: '600', color: palette.ink },
   section: { color: palette.secondary, ...type.caption, fontWeight: '600', marginTop: space.sm, letterSpacing: 0.7 },
   tiles: { flexDirection: 'row', gap: space.md, alignItems: 'stretch' },
-  tile: { flex: 1, minWidth: 0, backgroundColor: palette.tint, borderRadius: radius.lg, minHeight: 120, padding: space.md, gap: space.sm },
+  stackedTiles: { flexDirection: 'column' },
+  tile: { flexGrow: 1, flexBasis: 0, minWidth: 0, backgroundColor: palette.tint, borderRadius: radius.lg, minHeight: 120, padding: space.md, gap: space.sm },
   compactTile: { flexGrow: 0, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: space.sm },
   outlineTile: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  primaryTile: { backgroundColor: palette.accent },
   tileIcon: { color: palette.accent, fontSize: 30, fontWeight: '600' },
   compactTileIcon: { fontSize: 24 },
   tileCopy: { flex: 1, gap: space.xs },
