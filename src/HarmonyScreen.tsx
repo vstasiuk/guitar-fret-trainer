@@ -7,6 +7,7 @@ import type { ChordSuffix } from './chords';
 import { chordTranslations } from './chordTranslations';
 import { Fretboard } from './Fretboard';
 import { positionsForPitch, practiceChordTypes } from './harmonyPractice';
+import { IntervalIdentificationButton, IntervalMeasurements } from './IntervalIdentification';
 import { IntervalTheoryGuide } from './IntervalTheoryGuide';
 import { intervalTheoryText } from './intervalTheoryText';
 import { harmonyText, intervalName } from './harmonyTranslations';
@@ -99,6 +100,7 @@ export function HarmonyScreen({ settings, initialTab, lookup, setLookup, audio, 
     {tab === 'theory' ? <>
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.heading}>{t.intervals}</Text>
+        <IntervalIdentificationButton language={language} />
         <Text style={styles.body}>{intervalTheoryText[language].intro}</Text>
         <IntervalTheoryGuide language={language} />
       </View>
@@ -122,6 +124,7 @@ export function HarmonyScreen({ settings, initialTab, lookup, setLookup, audio, 
       playChord={audio?.playChord ? (notes, arpeggio) => play(() => audio.playChord!(notes, arpeggio)) : undefined} />
       : <HarmonyLookup settings={settings} lookup={lookup} setLookup={setLookup} playNote={audio ? pitch => play(() => audio.play(pitch)) : undefined} openChord={openChord} />}
     {audioError && <Text accessibilityLiveRegion="polite" style={styles.secondary}>{chordTranslations[language].unavailable}</Text>}
+    {tab === 'lookup' && <IntervalIdentificationButton language={language} />}
     {tab !== 'caged' && <PathButton secondary onPress={() => openPractice('harmony')}>{t.practice}</PathButton>}
   </>;
 }
@@ -179,10 +182,10 @@ function HarmonyLookup({ settings, lookup, setLookup, playNote, openChord }: {
           selected={[degree]} onSelect={value => change('degree', value)} />}
       </View>
       <View style={styles.card}>
+        {reverse && <Text accessibilityRole="header" style={styles.heading}>{intervalTheoryText[language].calculator}</Text>}
         <Text style={styles.heading}>{noteNames([root, intervalNote])}</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.body}>
-          {intervalName(interval.degree, language)} · {t.semitones.toLowerCase()} {interval.semitones}
-        </Text>
+        <Text accessibilityLiveRegion="polite" style={styles.body}>{intervalName(interval.degree, language)}</Text>
+        <IntervalMeasurements degree={interval.degree} semitones={interval.semitones} language={language} />
         <Text style={styles.secondary}>{t.positions}</Text>
         <Fretboard settings={harmonyBoardSettings(settings)} example={intervalPositions}
           labelFor={position => position.pitch === fromPitch ? root : intervalNote}

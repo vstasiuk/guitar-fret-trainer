@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ascendingInterval, degreeSemitones, noteAtDegree, spelledPitch } from '../src/intervals.ts';
+import { intervalIdentificationQuestions } from '../src/intervalIdentificationQuestions.ts';
+import { ascendingInterval, degreeSemitones, intervalDegreeCount, intervalDegrees, noteAtDegree, spelledPitch } from '../src/intervals.ts';
 import { harmonyTasks, matchesHarmonyPitch, positionsForPitch, taskDegrees } from '../src/harmonyPractice.ts';
 
 test('interval search preserves spelling and distinguishes a repeated pitch from an octave', () => {
@@ -11,6 +12,23 @@ test('interval search preserves spelling and distinguishes a repeated pitch from
   assert.deepEqual(ascendingInterval('D♯', 'D♭', false), { degree: '♭♭8', semitones: 10 });
   assert.deepEqual(ascendingInterval('A', 'A', false), { degree: '1', semitones: 0 });
   assert.deepEqual(ascendingInterval('A', 'A', true), { degree: '8', semitones: 12 });
+  assert.deepEqual(ascendingInterval('C', 'F♯', false), { degree: '♯4', semitones: 6 });
+  assert.deepEqual(ascendingInterval('C', 'G♭', false), { degree: '♭5', semitones: 6 });
+  assert.equal(intervalDegreeCount('♯4'), 4);
+  assert.equal(intervalDegreeCount('♭5'), 5);
+});
+
+test('interval identification covers all simple intervals with four distinct options', () => {
+  assert.deepEqual(new Set(intervalIdentificationQuestions.map(({ degree }) => degree)), new Set(intervalDegrees));
+  for (const { notes: [from, to], degree, options } of intervalIdentificationQuestions) {
+    const root = from.slice(0, -1);
+    const target = to.slice(0, -1);
+    const octave = root === target && from !== to;
+    assert.equal(options.length, 4);
+    assert.equal(new Set(options).size, 4);
+    assert.ok(options.includes(degree));
+    assert.deepEqual(ascendingInterval(root, target, octave), { degree, semitones: degreeSemitones(degree) });
+  }
 });
 
 test('every harmony prompt has playable positions and checks the intended octave on guitar', () => {

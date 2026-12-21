@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { space, type } from './design';
 import { intervalName } from './harmonyTranslations';
 import { intervalTheoryText } from './intervalTheoryText';
-import { degreeSemitones, intervalDegrees, noteAtDegree } from './intervals';
+import { degreeSemitones, intervalDegreeCount, intervalDegrees, noteAtDegree } from './intervals';
 import type { Language } from './music';
 import { themedStyles } from './theme';
 
@@ -27,7 +27,7 @@ export function IntervalTheoryGuide({ language }: { language: Language }) {
           <Text style={[styles.cell, styles.numeric, styles.tones, styles.headerText]}>{text.tones}</Text>
         </View>
         {intervalDegrees.map((degree, index) => {
-          const count = Number(degree.replace(/^[♭♯]/u, ''));
+          const count = intervalDegreeCount(degree);
           const name = intervalName(degree, language);
           const semitones = degreeSemitones(degree);
           const tones = decimal.format(semitones / 2);

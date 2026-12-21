@@ -49,6 +49,7 @@ import { ExpandedTheoryGuide } from './ExpandedTheoryGuide';
 import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
 import { fingerNotationText, fingerQuestions } from './fingerNotationContent';
 import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theoryPractice';
+import { IntervalIdentificationButton } from './IntervalIdentification';
 import { IntervalTheoryGuide } from './IntervalTheoryGuide';
 import { StaffClefExamples, StaffNote } from './StaffNote';
 import { clefTheoryText } from './clefTheory';
@@ -712,6 +713,7 @@ function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPracti
     {lessonAboveBoard && lesson}
     {board}
     {!lessonAboveBoard && lesson}
+    {topic === 'intervals' && <IntervalIdentificationButton language={settings.language} />}
     {(!isExpanded || topic === 'sevenths') && <Button onPress={onPractice}>
       {topic === 'sevenths' ? seventhText[settings.language].practice : theoryPracticeText[settings.language].start}
     </Button>}

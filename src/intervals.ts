@@ -17,6 +17,10 @@ function degreeParts(degree: string) {
   };
 }
 
+export function intervalDegreeCount(degree: string) {
+  return degreeParts(degree).steps + 1;
+}
+
 export function degreeSemitones(degree: string) {
   const { steps, alteration } = degreeParts(degree);
   return majorSteps[steps % 7] + Math.floor(steps / 7) * 12 + alteration;
