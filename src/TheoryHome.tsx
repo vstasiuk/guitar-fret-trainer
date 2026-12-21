@@ -8,6 +8,7 @@ import { CollapsibleSettingsGroup, SettingsDivider, SettingsGroup, SettingsRow }
 import { themedStyles, useTheme } from './theme';
 import { searchTheoryGroups, theoryGroups, theoryLesson } from './theory';
 import type { TheoryTopic } from './theory';
+import { translations } from './translations';
 
 const labels = {
   uk: { search: 'Пошук у теорії', topics: 'Теми', recent: 'Остання тема', quick: 'Шпаргалки', empty: 'За цим запитом нічого не знайдено.' },
@@ -24,17 +25,18 @@ const quickTopics = [
   { topic: 'triads', icon: '♫' },
 ] as const;
 
-export function TheoryHome({ language, recent, libraryLabel, query, onQueryChange, onTopic, onLibrary, onCapo }: {
-  language: Language; recent?: TheoryTopic; libraryLabel: string; query: string;
+export function TheoryHome({ language, ready, recent, libraryLabel, query, onQueryChange, onTopic, onLibrary, onCapo, onMap }: {
+  language: Language; ready: boolean; recent?: TheoryTopic; libraryLabel: string; query: string;
   onQueryChange: (query: string) => void;
-  onTopic: (topic: TheoryTopic) => void; onLibrary: () => void; onCapo: () => void;
+  onTopic: (topic: TheoryTopic) => void; onLibrary: () => void; onCapo: () => void; onMap: () => void;
 }) {
   const styles = useStyles();
   const { mode, palette } = useTheme();
   const t = labels[language];
   const searching = query.trim().length > 0;
-  const { groups, matchesCapo, matchesLibrary } = useMemo(
+  const { groups, matchesCapo, matchesLibrary, matchesMap } = useMemo(
     () => searchTheoryGroups(language, query, libraryLabel), [language, query, libraryLabel]);
+  const hasTopics = matchesMap || groups.some(group => group.length > 0);
   const groupLabels = expandedLabels[language].groups;
   function topicRow(topic: TheoryTopic, index: number, icon = '♪') {
     return <Fragment key={topic}>
@@ -56,19 +58,24 @@ export function TheoryHome({ language, recent, libraryLabel, query, onQueryChang
     {matchesCapo && <View style={styles.card}>
       <SettingsRow icon="♯" label={capoText[language].title} onPress={onCapo} />
     </View>}
-    {groups.some(group => group.length > 0) && <View style={styles.topics}>
+    {hasTopics && <View style={styles.topics}>
       <Text accessibilityRole="header" style={styles.section}>{t.topics}</Text>
       {theoryGroups.map((group, index) => {
         const matches = groups[index];
-        if (!matches.length) return null;
+        const showMap = (!searching || matchesMap) && group.some(topic => topic === 'frets');
+        if (!matches.length && !showMap) return null;
+        const rows = <>
+          {showMap && <SettingsRow icon="▦" label={translations[language].map} onPress={onMap} disabled={!ready} />}
+          {matches.map((topic, i) => topicRow(topic, showMap ? i + 1 : i))}
+        </>;
         return searching
-          ? <SettingsGroup key={group[0]} title={groupLabels[index]}>{matches.map((topic, i) => topicRow(topic, i))}</SettingsGroup>
+          ? <SettingsGroup key={group[0]} title={groupLabels[index]}>{rows}</SettingsGroup>
           : <CollapsibleSettingsGroup key={group[0]} title={groupLabels[index]} icon="≡" initiallyExpanded={false}>
-            {matches.map((topic, i) => topicRow(topic, i))}
+            {rows}
           </CollapsibleSettingsGroup>;
       })}
     </View>}
-    {searching && !matchesCapo && !matchesLibrary && groups.every(group => !group.length) &&
+    {searching && !matchesCapo && !matchesLibrary && !hasTopics &&
       <Text accessibilityLiveRegion="polite" style={styles.empty}>{t.empty}</Text>}
     {!searching && <SettingsGroup title={t.quick}>
       {quickTopics.map(({ topic, icon }, index) => topicRow(topic, index, icon))}

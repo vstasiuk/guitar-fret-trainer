@@ -30,6 +30,9 @@ test('theory search finds alternate note names, notation and diagram labels', ()
   assert.ok(find('розетка').groups[0].includes('guitarParts'));
   assert.ok(find('каподастр').matchesCapo);
   assert.ok(find('бібліотека мел').matchesLibrary);
+  assert.ok(find('карта грифа').matchesMap);
+  assert.ok(searchTheoryGroups('es', 'mapa del diapason', 'Biblioteca').matchesMap);
+  assert.equal(find('zzzzzz').matchesMap, false);
   assert.deepEqual(find('zzzzzz').groups.flat(), []);
   assert.ok(searchTheoryGroups('fr', 'indications octave', 'Bibliothèque').groups[2].includes('octaveMarks'));
 });

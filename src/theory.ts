@@ -4,6 +4,7 @@ import type { Language } from './music.ts';
 import { capoText } from './capoTranslations.ts';
 import { expandedLabels, expandedLesson, expandedTopics } from './expandedTheory.ts';
 import type { ExpandedTopic } from './expandedTheory.ts';
+import { translations } from './translations.ts';
 
 export const theoryGroups = [
   ['guitarParts', 'standardTuning', 'stringsOnStaff'],
@@ -153,5 +154,6 @@ export function searchTheoryGroups(language: Language, query: string, libraryLab
     const parts = topic === 'guitarParts' ? labels.parts.join(' ') : '';
     return matches(`${title} ${body} ${parts} ${labels.groups[index]}`);
   }));
-  return { groups, matchesCapo: matches(capoText[language].title), matchesLibrary: matches(libraryLabel) };
+  return { groups, matchesCapo: matches(capoText[language].title), matchesLibrary: matches(libraryLabel),
+    matchesMap: matches(translations[language].map) };
 }
