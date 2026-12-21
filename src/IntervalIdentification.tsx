@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { harmonyText, intervalName } from './harmonyTranslations';
 import { HarmonyChoices, useHarmonyStyles } from './HarmonyUI';
-import { intervalIdentificationQuestions } from './intervalIdentificationQuestions';
+import { makeIntervalIdentificationQuestions } from './intervalIdentificationQuestions';
 import { intervalTheoryText } from './intervalTheoryText';
 import { degreeSemitones, intervalDegreeCount } from './intervals';
 import { PathButton } from './LearningPathButton';
@@ -40,7 +40,7 @@ function IntervalIdentification({ language, onClose }: { language: Language; onC
   const harmony = harmonyText[language];
   const [answers, setAnswers] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
-  const questions = intervalIdentificationQuestions;
+  const [questions, setQuestions] = useState(() => makeIntervalIdentificationQuestions());
   const question = questions[index];
   const answer = answers[index];
   const score = answers.filter((choice, i) => choice === questions[i].degree).length;
@@ -65,7 +65,11 @@ function IntervalIdentification({ language, onClose }: { language: Language; onC
         </>}
       </View> : <View style={styles.card}>
         <Text accessibilityLiveRegion="polite" style={styles.heading}>{harmony.done} · {score}/{questions.length}</Text>
-        <PathButton onPress={() => { setAnswers([]); setIndex(0); }}>{harmony.restart}</PathButton>
+        <PathButton onPress={() => {
+          setQuestions(makeIntervalIdentificationQuestions(questions));
+          setAnswers([]);
+          setIndex(0);
+        }}>{harmony.restart}</PathButton>
       </View>}
     </ScrollView>
   </SafeAreaView>;

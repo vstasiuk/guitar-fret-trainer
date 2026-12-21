@@ -48,7 +48,7 @@ import { expandedLabels } from './expandedTheory';
 import { ExpandedTheoryGuide } from './ExpandedTheoryGuide';
 import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
 import { fingerNotationText, fingerQuestions } from './fingerNotationContent';
-import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theoryPractice';
+import { gradeTheoryAnswer, makeIntervalPracticeQuestions, theoryPracticeText, theoryQuestions } from './theoryPractice';
 import { IntervalIdentificationButton } from './IntervalIdentification';
 import { IntervalTheoryGuide } from './IntervalTheoryGuide';
 import { StaffClefExamples, StaffNote } from './StaffNote';
@@ -485,7 +485,8 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   const text = translations[settings.language];
   const practiceText = theoryPracticeText[settings.language];
   const guitarText = guitarPracticeTranslations[settings.language];
-  const questions = theoryQuestions[topic];
+  const [questions, setQuestions] = useState(() =>
+    topic === 'intervals' ? makeIntervalPracticeQuestions() : theoryQuestions[topic]);
   const [guitar, setGuitar] = useState(false);
   const [progress, setProgress] = useState<{
     index: number;
@@ -508,7 +509,10 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
         <Text style={styles.score}>{firstTry} / {questions.length}</Text>
         <Text style={styles.muted}>{text.firstTry}</Text>
       </View>
-      <Button onPress={() => setProgress({ index: 0, firstTry: 0 })}>{text.newExercise}</Button>
+      <Button onPress={() => {
+        if (topic === 'intervals') setQuestions(makeIntervalPracticeQuestions(questions));
+        setProgress({ index: 0, firstTry: 0 });
+      }}>{text.newExercise}</Button>
       {back}
     </View>
   </ScrollView>;
@@ -525,7 +529,8 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
     : kind === 'written' ? practiceText.written(staffEnabled ? undefined : showNoteNames(placement.label, settings.language), target.string)
     : kind === 'interval' ? practiceText.interval(target.pitch - question.source.pitch, target.string)
     : kind === 'degree' ? practiceText.degree(question.degree, target.string) : practiceText[kind](target.string);
-  const fretsShown = questions.flatMap(item => 'source' in item ? [item.source.fret, item.target.fret] : [item.target.fret]);
+  const visibleQuestions = topic === 'intervals' ? [question] : questions;
+  const fretsShown = visibleQuestions.flatMap(item => 'source' in item ? [item.source.fret, item.target.fret] : [item.target.fret]);
   const boardSettings: Settings = { ...settings, mode: 'advanced', notation, noteColors: false,
     first: Math.max(0, Math.min(...fretsShown) - 1), last: Math.min(12, Math.max(...fretsShown) + 1),
     strings: strings.map(string => string.number) };
@@ -595,6 +600,8 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
         <ExerciseProgress completed={index + Number(!!solvedBy)} total={questions.length} />
         {!wide && <>{inputChoice}<Text accessibilityRole="header" style={styles.prompt}>{prompt}</Text>{notationCue}{guitarStatus}</>}
         {orientationError}
+        {!wide && topic === 'intervals' && boardSettings.last - boardSettings.first > 5 &&
+          <Text style={styles.muted}>{text.scrollHint}</Text>}
         <View style={wide ? styles.wideBoardRow : undefined}>
           {wide && <View style={styles.wideFindControls}>{inputChoice}{notationCue}{guitarStatus}{feedback}</View>}
           <Fretboard settings={boardSettings} wide={wide} reference={source}
@@ -1558,7 +1565,7 @@ function Trainer() {
       {page === 'quiz' ? renderSession() : page === 'theory-practice' && theoryTopic === 'fingers' ? (
         <FingerTheoryPractice language={settings.language} onClose={() => setPage('theory')} />
       ) : page === 'theory-practice' && theoryTopic !== 'fingers' && !isExpandedTheoryTopic(theoryTopic) ? (
-        <TheoryPractice settings={settings} wide={wide} topic={theoryTopic}
+        <TheoryPractice key={theoryTopic} settings={settings} wide={wide} topic={theoryTopic}
           orientationButton={orientationButton} orientationError={orientationError}
           onClose={() => setPage('theory')} onUpdate={updateSettings} />
       ) : (

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { adjacentTheoryTopic, isExpandedTheoryTopic, restoreTheoryTopic, searchTheoryGroups, theoryLesson, theoryLessons, theoryTopics } from '../src/theory.ts';
-import { gradeTheoryAnswer, theoryQuestions } from '../src/theoryPractice.ts';
+import { gradeTheoryAnswer, makeIntervalPracticeQuestions, theoryQuestions } from '../src/theoryPractice.ts';
 import { positionAt, soundingNoteLabel } from '../src/music.ts';
 import { staffPlacement } from '../src/staff.ts';
 import { fingerNotationText, fingerQuestions, frettingFingers, littleFingerMarks, pickingFingers, pickingFingerSpanish } from '../src/fingerNotationContent.ts';
@@ -59,6 +59,19 @@ test('each fretboard theory lesson has playable questions with the intended musi
         assert.equal(offset, scaleOffsets[topic][question.degree - 1]);
       }
     }
+  }
+});
+
+test('interval practice retries use new playable pairs with distinct distances', () => {
+  const first = makeIntervalPracticeQuestions([], () => 0);
+  const second = makeIntervalPracticeQuestions(first, () => 0);
+  assert.equal(second.length, 8);
+  assert.equal(new Set(second.map(({ source, target }) => target.fret - source.fret)).size, second.length);
+  for (const { source, target } of second) {
+    assert.equal(source.string, target.string);
+    assert.ok(source.fret < target.fret && target.fret <= 12);
+    assert.ok(!first.some(question =>
+      question.source.string === source.string && question.source.fret === source.fret && question.target.fret === target.fret));
   }
 });
 

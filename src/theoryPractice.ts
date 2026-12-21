@@ -1,4 +1,4 @@
-import { positionAt, samePosition } from './music.ts';
+import { positionAt, samePosition, strings } from './music.ts';
 import type { Language, Position } from './music.ts';
 import { examples } from './theory.ts';
 import type { FretboardTheoryTopic } from './theory.ts';
@@ -21,6 +21,26 @@ function writtenNotes(positions: readonly Position[]): TheoryQuestion[] {
   return positions.map(target => ({ kind: 'written', target }));
 }
 
+const intervalQuestionsByDistance = Array.from({ length: 11 }, (_, index) => {
+  const distance = index + 1;
+  return strings.flatMap(({ number }) =>
+    Array.from({ length: 13 - distance }, (_, fret) => ({
+      kind: 'interval' as const,
+      source: positionAt(number, fret),
+      target: positionAt(number, fret + distance),
+    })));
+});
+
+export function makeIntervalPracticeQuestions(previous: readonly TheoryQuestion[] = [], random = Math.random) {
+  const remainingDistances = [...intervalQuestionsByDistance];
+  return Array.from({ length: 8 }, () => {
+    const [pool] = remainingDistances.splice(Math.floor(random() * remainingDistances.length), 1);
+    const fresh = pool.filter(({ source, target }) => !previous.some(question =>
+      question.kind === 'interval' && samePosition(source, question.source) && samePosition(target, question.target)));
+    return fresh[Math.floor(random() * fresh.length)];
+  });
+}
+
 export const theoryQuestions: Record<FretboardTheoryTopic, TheoryQuestion[]> = {
   notes: examples.notes.map(target => ({ kind: 'note', target })),
   frets: pairs('interval', examples.frets.slice(1).map(target => [examples.frets[0], target])),
@@ -31,7 +51,7 @@ export const theoryQuestions: Record<FretboardTheoryTopic, TheoryQuestion[]> = {
   octaves: pairs('octave', [[examples.octaves[0], examples.octaves[1]], [positionAt(5, 3), positionAt(3, 5)]]),
   bString: pairs('octave', [[examples.bString[0], examples.bString[1]], [positionAt(3, 2), positionAt(1, 5)]]),
   twelfth: pairs('octave', [[examples.twelfth[0], examples.twelfth[1]], [examples.twelfth[2], examples.twelfth[3]]]),
-  intervals: pairs('interval', examples.intervals.slice(1).map(target => [examples.intervals[0], target])),
+  intervals: intervalQuestionsByDistance.flat(),
   major: degrees(examples.major, [3, 5, 7]),
   minor: degrees(examples.minor, [3, 6, 7]),
 };

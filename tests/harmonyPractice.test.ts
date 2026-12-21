@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { intervalIdentificationQuestions } from '../src/intervalIdentificationQuestions.ts';
+import { makeIntervalIdentificationQuestions } from '../src/intervalIdentificationQuestions.ts';
 import { ascendingInterval, degreeSemitones, intervalDegreeCount, intervalDegrees, noteAtDegree, spelledPitch } from '../src/intervals.ts';
 import { harmonyTasks, matchesHarmonyPitch, positionsForPitch, taskDegrees } from '../src/harmonyPractice.ts';
 
@@ -19,8 +19,12 @@ test('interval search preserves spelling and distinguishes a repeated pitch from
 });
 
 test('interval identification covers all simple intervals with four distinct options', () => {
-  assert.deepEqual(new Set(intervalIdentificationQuestions.map(({ degree }) => degree)), new Set(intervalDegrees));
-  for (const { notes: [from, to], degree, options } of intervalIdentificationQuestions) {
+  const first = makeIntervalIdentificationQuestions([], () => 0);
+  const second = makeIntervalIdentificationQuestions(first, () => 0);
+  const previousByDegree = new Map(first.map(({ degree, notes }) => [degree, notes]));
+  assert.deepEqual(new Set(second.map(({ degree }) => degree)), new Set(intervalDegrees));
+  for (const { notes: [from, to], degree, options } of second) {
+    assert.notEqual(from, previousByDegree.get(degree)?.[0]);
     const root = from.slice(0, -1);
     const target = to.slice(0, -1);
     const octave = root === target && from !== to;
