@@ -678,6 +678,7 @@ function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPracti
       <Fretboard key={topic} wide={wide} settings={{ ...settings, mode: spellFlats ? 'advanced' : settings.mode,
         notation: spellFlats ? 'flat' : settings.notation, first: Math.min(...fretsShown), last: Math.max(...fretsShown),
         strings: strings.map((string) => string.number) }} example={positions} tapped={selected}
+        labelFor={topic === 'frets' ? (position) => noteLabel(position.note, 'both') : undefined}
         onSelect={(position) => {
           setSelected(position);
           playNote(position.pitch, settings.noteSound);
