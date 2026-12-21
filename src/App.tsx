@@ -49,7 +49,8 @@ import { ExpandedTheoryGuide } from './ExpandedTheoryGuide';
 import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
 import { fingerNotationText, fingerQuestions } from './fingerNotationContent';
 import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theoryPractice';
-import { StaffNote } from './StaffNote';
+import { StaffClefExamples, StaffNote } from './StaffNote';
+import { clefTheoryText } from './clefTheory';
 import {
   availablePositions, chromaticNotes, defaults, exerciseAnswerDisplay, formattedNote, frets, getFindPromptDisplay, getNameAnswerFormat, isFindStaffVisible, localizedNoteName,
   makeQuestions, matchesFindPosition, naturalNotes, noteColor, noteFormats, noteLabel, positionKey, preferredLanguage, readSettings, samePosition, selectNotePosition, showNoteNames, soundingNoteLabel, strings,
@@ -665,6 +666,10 @@ function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPracti
 
   const lesson = <View style={ui.card}>
     <Text style={styles.lessonText}>{content.body}</Text>
+    {topic === 'clefs' && <>
+      <StaffClefExamples language={settings.language} />
+      <Text style={styles.lessonText}>{clefTheoryText[settings.language].guitar}</Text>
+    </>}
     {positions && <Text style={styles.muted}>{text.theoryTap}</Text>}
   </View>;
 
@@ -698,11 +703,12 @@ function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPracti
     <View style={styles.theoryNavButton}><Button disabled={!next} onPress={() => { if (next) changeTopic(next); }}>{text.theoryNext}</Button></View>
   </View>;
 
+  const lessonAboveBoard = !wide || !positions || topic === 'clefs';
   return <>
     {selector}
-    {(!wide || !positions) && lesson}
+    {lessonAboveBoard && lesson}
     {board}
-    {wide && positions && lesson}
+    {!lessonAboveBoard && lesson}
     {(!isExpanded || topic === 'sevenths') && <Button onPress={onPractice}>
       {topic === 'sevenths' ? seventhText[settings.language].practice : theoryPracticeText[settings.language].start}
     </Button>}

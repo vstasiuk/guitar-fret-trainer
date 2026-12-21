@@ -1,5 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { clefExamples, clefTheoryText } from './clefTheory';
 import { themedStyles, useTheme } from './theme';
 import { measureRows, staffPlacement, writtenDuration } from './staff';
 import type { Meter } from './metronome';
@@ -56,6 +57,41 @@ export function StaffNote({ placement, label, color, compact, range }: Props) {
       </View>
     </View>
   );
+}
+
+const clefGlyphs = {
+  treble: { source: trebleClef, width: 24, height: 52, anchor: 32 },
+  bass: { source: require('../assets/bass-clef.png'), width: 30, height: 28, anchor: 8 },
+  c: { source: require('../assets/c-clef.png'), width: 28, height: 34, anchor: 17 },
+};
+
+export function StaffClefExamples({ language }: { language: Language }) {
+  const styles = useStyles();
+  const text = clefTheoryText[language];
+
+  return <View style={styles.clefExamples}>
+    {clefExamples.map(({ glyph, line }, index) => {
+      const { source, width, height, anchor } = clefGlyphs[glyph];
+      const name = text.names[index];
+      const pitch = text.pitches[glyph];
+      const reference = text.line(line);
+      const referenceTop = 16 + (5 - line) * halfStep * 2;
+      return <View key={name} style={styles.clefExample} accessible accessibilityRole="image"
+        accessibilityLabel={`${name}. ${pitch}, ${reference}.`}>
+        <Text style={styles.clefName}>{name}</Text>
+        <View style={styles.clefStaff}>
+          {staffLines.map(step => {
+            const top = 16 + (8 - step) * halfStep;
+            return <View key={step} style={[styles.clefLine, { top }, top === referenceTop && styles.clefReferenceLine]} />;
+          })}
+          <Image accessible={false} source={source} resizeMode="stretch"
+            style={[styles.clef, { width, height, top: referenceTop - anchor }]} />
+          <View style={[styles.clefReferenceNote, { top: referenceTop - 4 }]} />
+        </View>
+        <Text style={styles.clefCaption}>{pitch} · {reference}</Text>
+      </View>;
+    })}
+  </View>;
 }
 
 export function StaffMeasures({ notes, meter, activeIndex, language }: {
@@ -135,6 +171,16 @@ const useStyles = themedStyles(palette => StyleSheet.create({
     position: 'absolute', left: noteCenter - 7, width: 14, height: 9,
     backgroundColor: palette.surface, borderRadius: 8, borderWidth: 2,
   },
+  clefExamples: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  clefExample: { flexBasis: '46%', flexGrow: 1, minWidth: 136, padding: 8, gap: 4,
+    borderRadius: 10, borderWidth: 1, borderColor: palette.border },
+  clefName: { color: palette.ink, fontSize: 15, fontWeight: '600' },
+  clefStaff: { height: 64 },
+  clefLine: { position: 'absolute', left: 2, right: 2, height: 1, backgroundColor: palette.secondary },
+  clefReferenceLine: { height: 2, backgroundColor: palette.accent },
+  clefReferenceNote: { position: 'absolute', left: '56%', width: 14, height: 9, borderRadius: 5,
+    transform: [{ rotate: '-20deg' }], backgroundColor: palette.ink },
+  clefCaption: { color: palette.secondary, fontSize: 13 },
   systems: { gap: 6 },
   measureSheet: { backgroundColor: palette.surface, borderRadius: 6, position: 'relative' },
   measureLine: { position: 'absolute', height: 1, left: 5, right: 5, backgroundColor: palette.secondary },

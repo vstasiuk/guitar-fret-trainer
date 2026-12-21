@@ -27,6 +27,8 @@ test('theory search finds alternate note names, notation and diagram labels', ()
   assert.deepEqual(find('   ').groups.flat(), theoryTopics);
   assert.ok(find('C (до)').groups[1].includes('notes'));
   assert.ok(find('  8VA ').groups[2].includes('octaveMarks'));
+  assert.ok(find('теноровий ключ').groups[2].includes('clefs'));
+  assert.ok(find('ключ до').groups[2].includes('clefs'));
   assert.ok(find('розетка').groups[0].includes('guitarParts'));
   assert.ok(find('каподастр').matchesCapo);
   assert.ok(find('бібліотека мел').matchesLibrary);
