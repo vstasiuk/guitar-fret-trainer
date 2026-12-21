@@ -12,22 +12,21 @@ import { learningSteps, nextLearningStep } from './learningPath';
 import type { LearningProgress } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
 
-type Tab = 'home' | 'history' | 'settings';
+type Tab = 'home' | 'theory-hub' | 'history' | 'settings';
 type Tool = 'capo' | 'tuner' | 'metronome' | 'map' | 'chords';
-type Destination = Tool | 'practice-settings' | 'chord-practice' | 'theory' | 'learning-path' | 'melody-library';
+type Destination = Tool | 'practice-settings' | 'chord-practice' | 'learning-path';
 type Props = {
   settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
   path?: LearningProgress;
-  libraryLabel: string;
   start: (exercise: Exercise) => void; open: (destination: Destination) => void; tapTitle: () => void;
 };
-function ExerciseTile({ label, guide, symbol, compact, outline, disabled, onPress }: {
-  label: string; guide?: string; symbol: string; compact?: boolean; outline?: boolean; disabled: boolean; onPress: () => void;
+function ExerciseTile({ label, guide, symbol, compact, disabled, onPress }: {
+  label: string; guide?: string; symbol: string; compact?: boolean; disabled: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
     onPress={onPress} style={({ pressed }) => [styles.tile, compact && styles.compactTile,
-      outline && styles.outlineTile, (pressed || disabled) && styles.dim]}>
+      (pressed || disabled) && styles.dim]}>
     <Text accessible={false} style={[styles.tileIcon, compact && styles.compactTileIcon]}>{symbol}</Text>
     <View style={styles.tileCopy}>
       <Text style={styles.tileLabel}>{label}</Text>
@@ -37,7 +36,7 @@ function ExerciseTile({ label, guide, symbol, compact, outline, disabled, onPres
   </Pressable>;
 }
 
-export function PracticeHome({ settings, ready, playable, findExercise, path, libraryLabel, start, open, tapTitle }: Props) {
+export function PracticeHome({ settings, ready, playable, findExercise, path, start, open, tapTitle }: Props) {
   const styles = useStyles();
   const t = translations[settings.language];
   const { width, fontScale } = useWindowDimensions();
@@ -80,8 +79,6 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, li
       <ExerciseTile label={chordPracticeTranslations[settings.language].title} symbol="⇄" compact disabled={!ready}
         onPress={() => open('chord-practice')} />
     </View>
-    <ExerciseTile label={libraryLabel} symbol="♬" compact outline disabled={!ready} onPress={() => open('melody-library')} />
-    <ExerciseTile label={t.theoryShort} guide={learning.theoryGuide} symbol="≡" compact outline disabled={!ready} onPress={() => open('theory')} />
     <Text accessibilityRole="header" style={styles.section}>{t.toolSection}</Text>
     <View style={styles.toolCard}>
       {tools.map((tool, index) => <Pressable key={tool.page} accessibilityRole="button" accessibilityState={{ disabled: !!tool.disabled }}
@@ -101,13 +98,14 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
   const t = translations[language];
   const tabs: { page: Tab; icon: string; label: string }[] = [
     { page: 'home', icon: '♪', label: t.practiceTitle },
+    { page: 'theory-hub', icon: '📖︎', label: t.theoryShort },
     { page: 'history', icon: '▥', label: t.progressTab },
     { page: 'settings', icon: '⚙︎', label: t.settings },
   ];
   return <View style={styles.tabs}>
     {tabs.map(tab => {
       const selected = active === tab.page;
-      const disabled = tab.page === 'settings' && !ready;
+      const disabled = (tab.page === 'settings' || tab.page === 'theory-hub') && !ready;
       return <Pressable key={tab.page} accessibilityRole="tab" accessibilityState={{ selected, disabled }}
         disabled={disabled} onPress={() => onSelect(tab.page)} style={({ pressed }) => [styles.tab, (pressed || disabled) && styles.dim]}>
         <View style={[styles.tabIcon, selected && styles.activeTabIcon]}>
@@ -135,7 +133,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   stackedTiles: { flexDirection: 'column' },
   tile: { flexGrow: 1, flexBasis: 0, minWidth: 0, backgroundColor: palette.tint, borderRadius: radius.lg, minHeight: 120, padding: space.md, gap: space.sm },
   compactTile: { flexGrow: 0, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: space.sm },
-  outlineTile: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
   tileIcon: { color: palette.accent, fontSize: 30, fontWeight: '600' },
   compactTileIcon: { fontSize: 24 },
   tileCopy: { flex: 1, gap: space.xs },

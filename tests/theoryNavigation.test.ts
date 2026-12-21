@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adjacentTheoryTopic, isExpandedTheoryTopic, restoreTheoryTopic, theoryLesson, theoryLessons, theoryTopics } from '../src/theory.ts';
+import { adjacentTheoryTopic, isExpandedTheoryTopic, restoreTheoryTopic, searchTheoryGroups, theoryLesson, theoryLessons, theoryTopics } from '../src/theory.ts';
 import { gradeTheoryAnswer, theoryQuestions } from '../src/theoryPractice.ts';
 import { positionAt, soundingNoteLabel } from '../src/music.ts';
 import { staffPlacement } from '../src/staff.ts';
@@ -20,6 +20,18 @@ test('theory navigation respects topic order and does not wrap at boundaries', (
     assert.equal(adjacentTheoryTopic(topic, 1), theoryTopics[i + 1]);
     assert.equal(adjacentTheoryTopic(theoryTopics[i + 1], -1), topic);
   });
+});
+
+test('theory search finds alternate note names, notation and diagram labels', () => {
+  const find = (query: string) => searchTheoryGroups('uk', query, 'Бібліотека мелодій');
+  assert.deepEqual(find('   ').groups.flat(), theoryTopics);
+  assert.ok(find('C (до)').groups[1].includes('notes'));
+  assert.ok(find('  8VA ').groups[2].includes('octaveMarks'));
+  assert.ok(find('розетка').groups[0].includes('guitarParts'));
+  assert.ok(find('каподастр').matchesCapo);
+  assert.ok(find('бібліотека мел').matchesLibrary);
+  assert.deepEqual(find('zzzzzz').groups.flat(), []);
+  assert.ok(searchTheoryGroups('fr', 'indications octave', 'Bibliothèque').groups[2].includes('octaveMarks'));
 });
 
 test('each fretboard theory lesson has playable questions with the intended musical relationship', () => {

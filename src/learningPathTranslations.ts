@@ -16,7 +16,7 @@ type PathText = {
   listen: string; previewError: string;
   pulse: string; pulseReset: string; beat: string; chordSwitch: string; rhythmCheck: string;
   playChord: (chord: string) => string; chordString: (number: number) => string;
-  staffHint: string; theoryGuide: string; practiceGuides: [string, string, string]; chordGoal: string;
+  staffHint: string; practiceGuides: [string, string, string]; chordGoal: string;
   steps: Record<LearningStep, [title: string, lesson: string]>;
 };
 
@@ -30,7 +30,7 @@ export const learningPathText: Record<Language, PathText> = {
     listen: 'Прослухати ноту', previewError: 'Не вдалося відтворити ноту. Торкнися ще раз.', match: 'Знайди назву для', matchBack: 'Знайди літеру для', matchHint: 'Ця пара ще раз з’явиться наприкінці.',
     pulse: 'Торкнися в ритмі', pulseReset: 'Почни відлік знову. Залишай близько секунди між дотиками.',
     beat: 'Удар', chordSwitch: 'Обери наступний акорд', rhythmCheck: 'Увімкнути пульс',
-    staffHint: 'Показати назву ноти', theoryGuide: 'Гітара, ноти, ритм, гами й акорди.',
+    staffHint: 'Показати назву ноти',
     practiceGuides: ['Нота, позначена на грифі.', 'Нота на вказаній струні.', 'Знайди всі позиції заданої ноти в обраному діапазоні.'],
     playChord: chord => `Зіграй ${chord}`, chordString: number => `Зіграй струну ${number}`,
     chordGoal: 'Спробуй чотири переходи поспіль без зупинки. Після кожного переходу перевір на слух, чи чисто звучать струни.',
@@ -57,7 +57,7 @@ export const learningPathText: Record<Language, PathText> = {
     toMap: 'Back to the map', practice: 'Try it', check: 'Finish step', retry: 'Try again', loading: 'Loading the map…', storageError: 'Could not load or save your path progress.',
     listen: 'Listen to the note', previewError: 'Could not play the note. Tap again to retry.', match: 'Find the name for', matchBack: 'Find the letter for', matchHint: 'You’ll see this pair again at the end.',
     pulse: 'Tap the beat', pulseReset: 'Count again. Leave about one second between taps.', beat: 'Beat',
-    chordSwitch: 'Choose the next chord', rhythmCheck: 'Start the pulse', staffHint: 'Show the note name', theoryGuide: 'Guitar, notation, rhythm, scales and chords.',
+    chordSwitch: 'Choose the next chord', rhythmCheck: 'Start the pulse', staffHint: 'Show the note name',
     practiceGuides: ['Note shown on the fretboard.', 'Note on the indicated string.', 'Find all positions of the given note in the selected range.'],
     playChord: chord => `Play ${chord}`, chordString: number => `Pluck string ${number}`,
     chordGoal: 'Try four changes without stopping. Listen for a clear sound from each string after you switch.',
@@ -84,7 +84,7 @@ export const learningPathText: Record<Language, PathText> = {
     toMap: 'Zur Karte', practice: 'Ausprobieren', check: 'Schritt abschließen', retry: 'Erneut versuchen', loading: 'Karte wird geladen…', storageError: 'Der Fortschritt konnte nicht geladen oder gespeichert werden.',
     listen: 'Note anhören', previewError: 'Die Note konnte nicht abgespielt werden. Tippe erneut.', match: 'Finde die Silbe für', matchBack: 'Finde den Buchstaben für', matchHint: 'Dieses Paar kommt am Ende noch einmal.',
     pulse: 'Tippe den Puls', pulseReset: 'Beginne erneut und lass etwa eine Sekunde zwischen den Schlägen.', beat: 'Schlag',
-    chordSwitch: 'Wähle den nächsten Akkord', rhythmCheck: 'Puls starten', staffHint: 'Notennamen anzeigen', theoryGuide: 'Gitarre, Noten, Rhythmus, Tonleitern und Akkorde.',
+    chordSwitch: 'Wähle den nächsten Akkord', rhythmCheck: 'Puls starten', staffHint: 'Notennamen anzeigen',
     practiceGuides: ['Note auf dem Griffbrett.', 'Note auf der angegebenen Saite.', 'Finde alle Positionen der Note im gewählten Bundbereich.'],
     playChord: chord => `Spiele ${chord}`, chordString: number => `Schlage Saite ${number} an`,
     chordGoal: 'Wechsle viermal ohne Pause. Prüfe nach jedem Wechsel, ob die Saiten sauber klingen.',
@@ -111,7 +111,7 @@ export const learningPathText: Record<Language, PathText> = {
     toMap: 'Retour au parcours', practice: 'Essayer', check: 'Terminer l’étape', retry: 'Réessayer', loading: 'Chargement du parcours…', storageError: 'Impossible de charger ou d’enregistrer ta progression.',
     listen: 'Écouter la note', previewError: 'Impossible de jouer la note. Touche à nouveau.', match: 'Trouve le nom correspondant à', matchBack: 'Trouve la lettre correspondant à', matchHint: 'Tu reverras cette paire à la fin.',
     pulse: 'Tape la pulsation', pulseReset: 'Recommence en laissant environ une seconde entre les frappes.', beat: 'Temps',
-    chordSwitch: 'Choisis l’accord suivant', rhythmCheck: 'Lancer la pulsation', staffHint: 'Afficher le nom de la note', theoryGuide: 'Guitare, notation, rythme, gammes et accords.',
+    chordSwitch: 'Choisis l’accord suivant', rhythmCheck: 'Lancer la pulsation', staffHint: 'Afficher le nom de la note',
     practiceGuides: ['Note affichée sur le manche.', 'Note sur la corde indiquée.', 'Trouve toutes les positions de cette note dans la zone choisie.'],
     playChord: chord => `Joue ${chord}`, chordString: number => `Pince la corde ${number}`,
     chordGoal: 'Essaie quatre changements sans t’arrêter. Vérifie à l’oreille que les cordes sonnent clairement.',
@@ -138,7 +138,7 @@ export const learningPathText: Record<Language, PathText> = {
     toMap: 'Volver al mapa', practice: 'Practicar', check: 'Terminar paso', retry: 'Reintentar', loading: 'Cargando el mapa…', storageError: 'No se pudo cargar o guardar tu progreso en la ruta.',
     listen: 'Escuchar la nota', previewError: 'No se pudo reproducir la nota. Toca de nuevo.', match: 'Encuentra el nombre de', matchBack: 'Encuentra la letra de', matchHint: 'Volverás a ver esta pareja al final.',
     pulse: 'Marca el pulso', pulseReset: 'Empieza de nuevo dejando cerca de un segundo entre toques.', beat: 'Pulso',
-    chordSwitch: 'Elige el siguiente acorde', rhythmCheck: 'Iniciar pulso', staffHint: 'Mostrar el nombre de la nota', theoryGuide: 'Guitarra, notación, ritmo, escalas y acordes.',
+    chordSwitch: 'Elige el siguiente acorde', rhythmCheck: 'Iniciar pulso', staffHint: 'Mostrar el nombre de la nota',
     practiceGuides: ['Nombra la nota señalada en el diapasón.', 'Nota en la cuerda indicada.', 'Encuentra todas las posiciones de la nota en el rango elegido.'],
     playChord: chord => `Toca ${chord}`, chordString: number => `Pulsa la cuerda ${number}`,
     chordGoal: 'Intenta cuatro cambios sin parar. Tras cada cambio, escucha si las cuerdas suenan limpias.',

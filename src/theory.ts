@@ -1,7 +1,8 @@
 import { fingerNotationText } from './fingerNotationContent.ts';
 import { positionAt } from './music.ts';
 import type { Language } from './music.ts';
-import { expandedLesson, expandedTopics } from './expandedTheory.ts';
+import { capoText } from './capoTranslations.ts';
+import { expandedLabels, expandedLesson, expandedTopics } from './expandedTheory.ts';
 import type { ExpandedTopic } from './expandedTheory.ts';
 
 export const theoryGroups = [
@@ -131,4 +132,26 @@ export const theoryLessons = { uk, en, de, fr, es };
 
 export function theoryLesson(language: Language, topic: TheoryTopic): Lesson {
   return isExpandedTheoryTopic(topic) ? expandedLesson(language, topic) : theoryLessons[language][topic];
+}
+
+function theorySearchTokens(value: string) {
+  return value.toLowerCase().replace(/([a-g])([♯♭])/gu, (_, note, accidental) => note + (accidental === '♯' ? '#' : 'b'))
+    .normalize('NFKD').replace(/\p{Mark}/gu, '').match(/[\p{Letter}\p{Number}#]+/gu) ?? [];
+}
+
+export function searchTheoryGroups(language: Language, query: string, libraryLabel: string) {
+  const terms = theorySearchTokens(query);
+  function matches(value: string) {
+    const words = theorySearchTokens(value);
+    return terms.length > 0 && terms.every(term => words.some(word => term.length === 1 ? word === term : word.startsWith(term)));
+  }
+
+  const groups = theoryGroups.map((group, index) => group.filter(topic => {
+    if (!query.trim()) return true;
+    const { title, body } = theoryLesson(language, topic);
+    const labels = expandedLabels[language];
+    const parts = topic === 'guitarParts' ? labels.parts.join(' ') : '';
+    return matches(`${title} ${body} ${parts} ${labels.groups[index]}`);
+  }));
+  return { groups, matchesCapo: matches(capoText[language].title), matchesLibrary: matches(libraryLabel) };
 }
