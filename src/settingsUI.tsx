@@ -1,12 +1,12 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { sectionMotionDuration, useAnimateSection, useReducedSectionMotion } from './sectionMotion';
 import { themedStyles, useTheme } from './theme';
 
-export function SettingsIcon({ symbol }: { symbol: string }) {
+export function SettingsIcon({ symbol }: { symbol: string | ReactElement }) {
   const ui = useSettingsStyles();
-  return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={ui.icon}><Text style={ui.iconText}>{symbol}</Text></View>;
+  return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={ui.icon}>{typeof symbol === 'string' ? <Text style={ui.iconText}>{symbol}</Text> : symbol}</View>;
 }
 export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
   const ui = useSettingsStyles();
@@ -77,7 +77,7 @@ export function SettingsSwitch({ label, icon, value, onChange }: { label: string
   const { palette } = useTheme();
   return <View style={ui.row}><SettingsIcon symbol={icon} /><Text style={ui.label}>{label}</Text><Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ false: palette.switchTrack, true: palette.accent }} thumbColor={palette.switchThumb} ios_backgroundColor="#C5C9BE" /></View>;
 }
-export function SettingsRow({ label, icon, value, onPress, disabled, expanded }: { label: string; icon: string; value?: string; onPress?: () => void; disabled?: boolean; expanded?: boolean }) {
+export function SettingsRow({ label, icon, value, onPress, disabled, expanded }: { label: string; icon: string | ReactElement; value?: string; onPress?: () => void; disabled?: boolean; expanded?: boolean }) {
   const ui = useSettingsStyles();
   const body = <><SettingsIcon symbol={icon} /><View style={{ flex: 1, gap: 3 }}><Text style={ui.label}>{label}</Text>{value !== undefined && <Text style={ui.muted}>{value}</Text>}</View>{onPress && <SettingsChevron expanded={expanded} />}</>;
   return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={value ? label + ', ' + value : label} accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress} style={({ pressed }) => [ui.row, (pressed || disabled) && { opacity: 0.6 }]}>{body}</Pressable> : <View style={ui.row}>{body}</View>;
