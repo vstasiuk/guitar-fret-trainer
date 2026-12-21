@@ -16,6 +16,7 @@ overrides:
   minimatch@>=7 <11.0.10: 11.0.10
   node-forge@1: 1.4.4
   semver@>=6.0.0 <6.3.2: 6.3.2
+  simple-plist>plist: 5.0.1
   terser@5: 5.51.3
   ws@7: 7.5.14
   ws@8: 8.23.0
