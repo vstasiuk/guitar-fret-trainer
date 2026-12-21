@@ -17,7 +17,7 @@ import { learningPathText } from './learningPathTranslations';
 import { metronomeTranslations } from './metronomeTranslations';
 import { positionAt, showNoteNames, soundingNoteLabel, strings } from './music';
 import type { Language, Position, Settings } from './music';
-import { RhythmDurationGuide } from './RhythmDurationGuide';
+import { RhythmDurationGuide, ZoomableRhythmStaff } from './RhythmDurationGuide';
 import { SeventhChordGuide } from './SeventhChordGuide';
 import { StaffMeasures, StaffNote } from './StaffNote';
 import { staffPlacement } from './staff';
@@ -36,7 +36,8 @@ type Beat = { beats: number; sound: number | number[] | null };
 const quarterMs = 700;
 const rhythmNote = positionAt(1, 0);
 const rhythmScore = [
-  { beats: 1, position: rhythmNote }, { beats: 0.5, position: rhythmNote }, { beats: 0.5, position: rhythmNote },
+  { beats: 1, position: rhythmNote }, { beats: 0.5, position: rhythmNote, joinNext: 'beam' as const },
+  { beats: 0.5, position: rhythmNote },
   { beats: 1, position: null }, { beats: 1, position: rhythmNote },
 ];
 const rhythm = rhythmScore.map(({ beats, position }) => ({ beats, sound: position?.pitch ?? null }));
@@ -181,7 +182,7 @@ export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, o
     case 'durations':
       example = <>
         <RhythmDurationGuide language={language} />
-        <StaffMeasures notes={rhythmScore.map((event, index) => ({
+        <ZoomableRhythmStaff notes={rhythmScore.map((event, index) => ({
           ...event, caption: labels.count[index], marked: taps.includes(index),
         }))} meter="4/4" language={language} activeIndex={player.active} />
         {audioAvailable && <PathButton secondary onPress={() => {
