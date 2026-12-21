@@ -434,7 +434,7 @@ function ExerciseStaff({ placement, label, visible }: {
 function ExerciseStringCue({ label, string }: { label: string; string: Position['string'] }) {
   const styles = useStyles();
   return <View style={styles.stringCue} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Text style={styles.stringCueLabel}>{label} <Text style={styles.stringCueNumber}>{'①②③④⑤⑥'[string - 1]}</Text></Text>
+    <Text style={styles.stringCueLabel}>{label} <Text style={styles.stringCueNumber}>{string}</Text></Text>
   </View>;
 }
 
@@ -1748,7 +1748,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
     backgroundColor: palette.warningSurface,
   },
   stringCueLabel: { ...type.body, color: palette.warning, fontWeight: '700', textAlign: 'center' },
-  stringCueNumber: { fontSize: 21 },
+  stringCueNumber: { fontSize: 28, fontWeight: '800' },
   hiddenFindStaff: { opacity: 0 },
   rotateGlyph: { width: 30, height: 30, justifyContent: 'center', alignItems: 'center' },
   phoneOutline: { width: 22, height: 13, borderWidth: 1.8, borderColor: palette.accent, borderRadius: 3 },
