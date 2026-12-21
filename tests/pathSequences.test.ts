@@ -79,8 +79,11 @@ test('notation keeps two measures per row and uses pulse-relative durations', ()
   assert.deepEqual(scaleBars.map(bar => bar.reduce((total, { note }) => total + note.beats, 0)), [4, 4, 4, 4]);
   const sixEighthNotes = Array.from({ length: 6 }, () => ({ beats: 1 / 3 }));
   assert.deepEqual(measureRows(sixEighthNotes, '6/8').map(row => row.map(bar => bar.length)), [[6]]);
-  assert.equal(writtenDuration(1 / 3, '6/8').flagged, true);
-  assert.equal(writtenDuration(0.5, '4/4').flagged, true);
-  assert.equal(writtenDuration(1.5, '4/4').dotted, true);
-  assert.equal(writtenDuration(2, '4/4').hollow, true);
+  assert.equal(writtenDuration(1 / 3, '6/8').flags, 1);
+  assert.equal(writtenDuration(0.5, '4/4').flags, 1);
+  assert.equal(writtenDuration(0.25, '4/4').flags, 2);
+  assert.deepEqual(writtenDuration(4, '4/4'), { hollow: true, stem: false, flags: 0, dotted: false });
+  assert.deepEqual(writtenDuration(2, '4/4'), { hollow: true, stem: true, flags: 0, dotted: false });
+  assert.deepEqual(writtenDuration(3, '4/4'), { hollow: true, stem: true, flags: 0, dotted: true });
+  assert.deepEqual(writtenDuration(1.5, '4/4'), { hollow: false, stem: true, flags: 0, dotted: true });
 });

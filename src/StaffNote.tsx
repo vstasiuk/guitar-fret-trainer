@@ -5,6 +5,7 @@ import { themedStyles, useTheme } from './theme';
 import { measureRows, staffPlacement, writtenDuration } from './staff';
 import type { Meter } from './metronome';
 import { showNoteNames } from './music';
+import { expandedLabels } from './expandedTheory';
 import type { Language, Position } from './music';
 
 const staffLines = [0, 2, 4, 6, 8];
@@ -94,62 +95,96 @@ export function StaffClefExamples({ language }: { language: Language }) {
   </View>;
 }
 
-export function StaffMeasures({ notes, meter, activeIndex, language }: {
-  notes: readonly { position: Position; beats: number }[]; meter: Meter; activeIndex?: number; language: Language;
+type StaffEvent = { position: Position | null; beats: number; caption?: string; marked?: boolean };
+
+const restGlyphs = [
+  require('../assets/quarter-rest.png'),
+  require('../assets/eighth-rest.png'),
+  require('../assets/sixteenth-rest.png'),
+];
+const flagOffsets = [0, 5];
+const restGlyphHeights = [26, 17, 23];
+
+export function StaffMeasures({ notes, meter, activeIndex, language, referenceLabel }: {
+  notes: readonly StaffEvent[]; meter: Meter; activeIndex?: number; language: Language; referenceLabel?: string;
 }) {
   const styles = useStyles();
   const { mode, palette } = useTheme();
-  const placements = notes.map(note => ({
-    ...staffPlacement(note.position.pitch, 'sharp'),
-    beats: note.beats,
+  const events = notes.map(event => ({
+    ...event,
+    placement: event.position ? staffPlacement(event.position.pitch, 'sharp') : null,
   }));
-  const lowest = Math.min(0, ...placements.map(note => note.step));
-  const highest = Math.max(8, ...placements.map(note => note.step));
+  const lowest = Math.min(0, ...events.map(event => event.placement?.step ?? 0));
+  const highest = Math.max(8, ...events.map(event => event.placement?.step ?? 8));
   const top = Math.max(20, (highest - 8) * measureStaffGap / 2 + 20);
   const height = top + 4 * measureStaffGap + Math.max(30, -lowest * measureStaffGap / 2 + 12);
   const stepTop = (step: number) => top + (8 - step) * measureStaffGap / 2;
   const noteInk = mode === 'dark' ? '#FFFFFF' : palette.ink;
   const [meterTop, meterBottom] = meter.split('/');
+  const rows = referenceLabel ? [[events.map((note, index) => ({ note, index }))]] : measureRows(events, meter);
+  const restLabel = expandedLabels[language].rest;
 
   return <View style={styles.systems}>
-    {measureRows(placements, meter).map((row, rowIndex) => (
-      <View key={rowIndex} style={[styles.measureSheet, { height }]} accessibilityRole="image" accessible
-        accessibilityLabel={row.map(measure => measure.map(({ note }) => showNoteNames(note.label, language)).join(', ')).join(' | ')}>
-        {staffLines.map(step => <View key={step} style={[styles.measureLine, { top: stepTop(step) }]} />)}
-        <Image accessible={false} source={trebleClef} style={[styles.measureClef, { top: top - 8 }]} />
-        <Text accessible={false} importantForAccessibility="no" allowFontScaling={false}
-          style={[styles.measureOctave, { top: top + 39 }]}>8</Text>
-        {rowIndex === 0 && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          style={[styles.meterMark, { top }]}>
-          <Text allowFontScaling={false} style={styles.meterNumber}>{meterTop}</Text>
-          <Text allowFontScaling={false} style={styles.meterNumber}>{meterBottom}</Text>
-        </View>}
-        <View style={[styles.measureColumns, { left: rowIndex === 0 ? 49 : 34 }]}
-          accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {row.map(measure => (
-            <View key={measure[0].index} style={styles.measure}>
+    {rows.map((row, rowIndex) => {
+      const showMeter = rowIndex === 0 && !referenceLabel;
+      const left = showMeter ? 49 : 34;
+      const rowLabel = row.map(measure => measure.map(({ note }) => {
+        const symbol = note.placement ? showNoteNames(note.placement.label, language) : restLabel;
+        return note.caption ? `${note.caption}: ${symbol}` : symbol;
+      }).join(', ')).join(' | ');
+      return <View key={rowIndex} style={styles.measureSheet} accessibilityRole="image" accessible
+        accessibilityLabel={referenceLabel ?? rowLabel}>
+        <View style={{ height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {staffLines.map(step => <View key={step} style={[styles.measureLine, { top: stepTop(step) }]} />)}
+          <Image accessible={false} source={trebleClef} style={[styles.measureClef, { top: top - 8 }]} />
+          <Text allowFontScaling={false} style={[styles.measureOctave, { top: top + 39 }]}>8</Text>
+          {showMeter && <View style={[styles.meterMark, { top }]}>
+            <Text allowFontScaling={false} style={styles.meterNumber}>{meterTop}</Text>
+            <Text allowFontScaling={false} style={styles.meterNumber}>{meterBottom}</Text>
+          </View>}
+          <View style={[styles.measureColumns, { left }]}>
+            {row.map(measure => <View key={measure[0].index} style={styles.measure}>
               {measure.map(({ note, index }) => {
-                const y = stepTop(note.step);
-                const down = note.step >= 4;
+                const { placement } = note;
+                const y = stepTop(placement?.step ?? 4);
+                const down = (placement?.step ?? 0) >= 4;
                 const duration = writtenDuration(note.beats, meter);
                 return <View key={index} style={styles.measureColumn}>
-                  {index === activeIndex && <View style={[styles.measureActive, { top: y - 10 }]} />}
-                  {note.ledgerLines.map(step => <View key={step} style={[styles.measureLedger, { top: stepTop(step) }]} />)}
-                  {note.accidental && <Text allowFontScaling={false} style={[styles.measureAccidental, { top: y - 8, color: noteInk }]}>{note.accidental}</Text>}
-                  <View style={[styles.measureHead, { top: y - 3, borderColor: noteInk, backgroundColor: duration.hollow ? palette.surface : noteInk }]} />
-                  {duration.stem && <View style={[styles.measureStem, down && styles.measureStemDown,
-                    { top: y - (down ? 0 : 16), backgroundColor: noteInk }]} />}
-                  {duration.flagged && <View style={[styles.measureFlag, down && styles.measureFlagDown,
-                    { top: y + (down ? 8 : -16), borderColor: noteInk }]} />}
-                  {duration.dotted && <View style={[styles.measureDot, { top: y - 1, backgroundColor: noteInk }]} />}
+                  {(index === activeIndex || note.marked) && <View style={[styles.measureActive,
+                    { top: placement ? y - 10 : y - 15 }, !placement && styles.restActive,
+                    index === activeIndex && styles.measureActiveBorder]} />}
+                  {placement ? <>
+                    {placement.ledgerLines.map(step => <View key={step} style={[styles.measureLedger, { top: stepTop(step) }]} />)}
+                    {placement.accidental && <Text allowFontScaling={false} style={[styles.measureAccidental, { top: y - 8, color: noteInk }]}>{placement.accidental}</Text>}
+                    <View style={[styles.measureHead, !duration.stem && styles.wholeHead,
+                      { top: y - 3, borderColor: noteInk, backgroundColor: duration.hollow ? palette.surface : noteInk }]} />
+                    {duration.stem && <View style={[styles.measureStem, down && styles.measureStemDown,
+                      { top: y - (down ? 0 : 16), backgroundColor: noteInk }]} />}
+                    {flagOffsets.slice(0, duration.flags).map(offset => <View key={offset}
+                      style={[styles.measureFlag, down && styles.measureFlagDown,
+                        { top: y + (down ? 8 - offset : -16 + offset), borderColor: noteInk }]} />)}
+                  </> : duration.hollow
+                    ? <View style={[styles.restBlock, { top: y - (duration.stem ? 3 : measureStaffGap), backgroundColor: noteInk }]} />
+                    : <Image source={restGlyphs[duration.flags]} resizeMode="contain" style={[styles.restGlyph, {
+                      top: y - 13, height: restGlyphHeights[duration.flags], tintColor: noteInk,
+                    }]} />}
+                  {duration.dotted && <View style={[styles.measureDot, { top: y - (placement && placement.step % 2 === 0 ? measureStaffGap / 2 + 1 : 2),
+                    backgroundColor: noteInk }]} />}
                 </View>;
               })}
-              <View style={[styles.barLine, { top, height: 4 * measureStaffGap }]} />
-            </View>
-          ))}
+              {!referenceLabel && <View style={[styles.barLine, { top, height: 4 * measureStaffGap }]} />}
+            </View>)}
+          </View>
         </View>
-      </View>
-    ))}
+        {row.some(measure => measure.some(({ note }) => note.caption)) &&
+          <View style={[styles.measureCaptions, { marginLeft: left }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {row.map(measure => <View key={measure[0].index} style={styles.measure}>
+              {measure.map(({ note, index }) => <Text key={index} style={[styles.measureCaption,
+                (index === activeIndex || note.marked) && styles.measureCaptionActive]}>{note.caption}</Text>)}
+            </View>)}
+          </View>}
+      </View>;
+    })}
   </View>;
 }
 
@@ -192,14 +227,22 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   measure: { flex: 1, flexDirection: 'row', position: 'relative', paddingHorizontal: 3 },
   barLine: { position: 'absolute', right: 0, width: 1, backgroundColor: palette.secondary },
   measureColumn: { flex: 1, alignItems: 'center' },
-  measureActive: { position: 'absolute', width: 17, height: 20, borderRadius: 9, backgroundColor: palette.tint, borderWidth: 1, borderColor: palette.accent },
+  measureActive: { position: 'absolute', width: 17, height: 20, borderRadius: 9, backgroundColor: palette.tint },
+  measureActiveBorder: { borderWidth: 1, borderColor: palette.accent },
+  restActive: { height: 30 },
+  measureCaptions: { flexDirection: 'row', marginRight: 5, paddingBottom: 8 },
+  measureCaption: { flex: 1, textAlign: 'center', color: palette.secondary, fontSize: 14 },
+  measureCaptionActive: { color: palette.accent, fontWeight: '700' },
   measureLedger: { position: 'absolute', width: 13, height: 1, backgroundColor: palette.secondary },
   measureHead: { position: 'absolute', width: 9, height: 6, borderWidth: 1, borderRadius: 4, transform: [{ rotate: '-20deg' }] },
+  wholeHead: { width: 11, transform: [] },
+  restBlock: { position: 'absolute', width: 10, height: 3 },
+  restGlyph: { position: 'absolute', width: 14 },
   measureStem: { position: 'absolute', width: 1, height: 17, transform: [{ translateX: 4 }] },
   measureStemDown: { transform: [{ translateX: -4 }] },
   measureFlag: { position: 'absolute', width: 6, height: 8, borderBottomWidth: 1, borderRightWidth: 1,
     borderBottomRightRadius: 4, transform: [{ translateX: 6 }, { rotate: '-30deg' }] },
   measureFlagDown: { transform: [{ translateX: -2 }, { rotate: '135deg' }] },
-  measureDot: { position: 'absolute', width: 2, height: 2, borderRadius: 1, transform: [{ translateX: 7 }] },
+  measureDot: { position: 'absolute', width: 2, height: 2, borderRadius: 1, transform: [{ translateX: 10 }] },
   measureAccidental: { position: 'absolute', fontSize: 12, lineHeight: 16, transform: [{ translateX: -9 }] },
 }));

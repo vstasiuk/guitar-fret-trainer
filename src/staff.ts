@@ -33,10 +33,11 @@ export function measureRows<Note extends { beats: number }>(notes: readonly Note
 
 export function writtenDuration(pulseBeats: number, meter: Meter) {
   const quarterNotes = pulseBeats * (meter === '6/8' ? 1.5 : 1);
+  const flags = quarterNotes === 0.25 ? 2 : quarterNotes === 0.5 || quarterNotes === 0.75 ? 1 : 0;
   return {
     hollow: quarterNotes >= 2,
     stem: quarterNotes < 4,
-    flagged: quarterNotes === 0.5 || quarterNotes === 0.75,
+    flags,
     dotted: quarterNotes === 0.75 || quarterNotes === 1.5 || quarterNotes === 3,
   };
 }

@@ -15,8 +15,9 @@ import { GuitarPartsGuide } from './GuitarPartsGuide';
 import { PathButton } from './LearningPathButton';
 import { learningPathText } from './learningPathTranslations';
 import { metronomeTranslations } from './metronomeTranslations';
-import { showNoteNames, soundingNoteLabel, strings } from './music';
+import { positionAt, showNoteNames, soundingNoteLabel, strings } from './music';
 import type { Language, Position, Settings } from './music';
+import { RhythmDurationGuide } from './RhythmDurationGuide';
 import { SeventhChordGuide } from './SeventhChordGuide';
 import { StaffMeasures, StaffNote } from './StaffNote';
 import { staffPlacement } from './staff';
@@ -33,10 +34,12 @@ type Audio = {
 type PlaybackRun = { timer?: ReturnType<typeof setTimeout> };
 type Beat = { beats: number; sound: number | number[] | null };
 const quarterMs = 700;
-const rhythm: Beat[] = [
-  { beats: 1, sound: 64 }, { beats: 0.5, sound: 64 }, { beats: 0.5, sound: 64 },
-  { beats: 1, sound: null }, { beats: 1, sound: 64 },
+const rhythmNote = positionAt(1, 0);
+const rhythmScore = [
+  { beats: 1, position: rhythmNote }, { beats: 0.5, position: rhythmNote }, { beats: 0.5, position: rhythmNote },
+  { beats: 1, position: null }, { beats: 1, position: rhythmNote },
 ];
+const rhythm = rhythmScore.map(({ beats, position }) => ({ beats, sound: position?.pitch ?? null }));
 const phrase = tabPhrase.map(({ position, beats }) => ({ sound: position.pitch, beats }));
 const compactF: Shape = { frets: [-1, -1, 3, 2, 1, 1], fingers: [0, 0, 3, 2, 1, 1],
   barre: { fret: 1, from: 4, to: 5 }, score: 0 };
@@ -177,12 +180,10 @@ export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, o
     }
     case 'durations':
       example = <>
-        <View style={styles.choices}>{rhythm.map((beat, index) => <View key={index}
-          accessibilityLabel={beat.sound === null ? labels.rest : labels.count[index]}
-          style={[styles.beat, (player.active === index || taps.includes(index)) && styles.selected]}>
-          <Text style={styles.heading}>{beat.sound === null ? '𝄽' : beat.beats === 0.5 ? '♪' : '♩'}</Text>
-          <Text style={styles.body}>{labels.count[index]}</Text>
-        </View>)}</View>
+        <RhythmDurationGuide language={language} />
+        <StaffMeasures notes={rhythmScore.map((event, index) => ({
+          ...event, caption: labels.count[index], marked: taps.includes(index),
+        }))} meter="4/4" language={language} activeIndex={player.active} />
         {audioAvailable && <PathButton secondary onPress={() => {
           setTapping(false);
           setTaps([]);
