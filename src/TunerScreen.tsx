@@ -9,6 +9,8 @@ import { tunerTranslations } from './tunerTranslations';
 import { SettingsChevron } from './settingsUI';
 import { guitarRecorder as tuner, loadCalibration, requestGuitarPermission, saveCalibration } from './guitarRecording';
 
+// Bundled samples are 880 ms at 440 Hz. Leave time for slower playback and loading.
+const referencePlaybackMs = 1100;
 const isForeground = () => AppState.currentState === 'active';
 const audio = requireOptionalNativeModule<{play(pitch: number): Promise<void>; playCalibrated?(pitch: number, a4: number): Promise<void>; stop(): Promise<void>}>('GuitarAudio');
 
@@ -39,6 +41,8 @@ export function TunerScreen({ language }: { language: Language }) {
   const requesting = useRef(false);
   const starting = useRef(false);
   const wantsListening = useRef(true);
+  const playingReference = useRef(false);
+  const referenceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const reading = tuningReading(frequency, selected, a4);
@@ -46,6 +50,9 @@ export function TunerScreen({ language }: { language: Language }) {
   const stop = async (pause = false) => {
     if (pause) wantsListening.current = false;
     generation.current++;
+    if (referenceTimer.current !== undefined) clearTimeout(referenceTimer.current);
+    referenceTimer.current = undefined;
+    playingReference.current = false;
     listening.current = false;
     stabilizer.current.reset();
     progress.current.resetCandidate();
@@ -53,8 +60,8 @@ export function TunerScreen({ language }: { language: Language }) {
     await Promise.all([tuner?.stop().catch(() => {}), audio?.stop().catch(() => {})]);
   };
   const start = async () => {
-    if (!calibrationLoaded.current || !tuner || starting.current || listening.current || !mounted.current ||
-        !isForeground()) return;
+    if (!calibrationLoaded.current || !tuner || starting.current || listening.current || playingReference.current ||
+        !mounted.current || !isForeground()) return;
     wantsListening.current = true;
     starting.current = true;
     const token = ++generation.current;
@@ -147,12 +154,27 @@ export function TunerScreen({ language }: { language: Language }) {
     void tuner?.setTarget(tuningFor(calibration.current).find(s => s.number === selected)?.frequency ?? 0).catch(() => {});
   }, [selected, a4]);
   const reference = async () => {
-    if (!target) return;
-    await stop(true);
-    if (mounted.current && isForeground() && calibration.current === a4) {
-      const play = a4 === DEFAULT_A4 ? audio?.play(target.openPitch) : audio?.playCalibrated?.(target.openPitch, a4);
-      await play?.catch(() => setError('error'));
-    }
+    if (!target || !audio || playingReference.current) return;
+    const stopped = stop();
+    const token = generation.current;
+    const isCurrent = () => token === generation.current && mounted.current && isForeground();
+    const finish = () => {
+      if (!isCurrent()) return;
+      referenceTimer.current = undefined;
+      playingReference.current = false;
+      setBusy(false);
+      if (wantsListening.current) void start();
+    };
+    playingReference.current = true;
+    setBusy(true);
+    await stopped;
+    if (!isCurrent()) return;
+    if (calibration.current !== a4) { finish(); return; }
+    try {
+      if (a4 === DEFAULT_A4) await audio.play(target.openPitch);
+      else await audio.playCalibrated?.(target.openPitch, a4);
+      if (isCurrent()) referenceTimer.current = setTimeout(finish, referencePlaybackMs);
+    } catch { finish(); }
   };
   const changeCalibration = (next: number) => {
     const value = normalizeA4(next);
@@ -215,6 +237,23 @@ export function TunerScreen({ language }: { language: Language }) {
     <Text style={[styles.status, {color: statusColor}]}>
       {reading ? `${reading.cents > 0 ? '+' : ''}${reading.cents.toFixed(0)} ¢ · ${text[status]}` : text.waiting}
     </Text>
+    <View style={styles.progressRow}>
+      <Text accessibilityLiveRegion="polite" style={[styles.muted, styles.progressText,
+        confirmed.length === tuning.length && styles.confirmedText]}>
+        {confirmed.length === tuning.length ? text.allTuned : text.tunedProgress + ` ${confirmed.length}/${tuning.length}`}
+      </Text>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !confirmed.length }} disabled={!confirmed.length}
+        onPress={() => { progress.current.reset(); setConfirmed([]); }}
+        style={({ pressed }) => [styles.reset, (pressed || !confirmed.length) && styles.disabled]}>
+        <Text style={styles.resetLabel}>{text.resetProgress}</Text>
+      </Pressable>
+    </View>
+    <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}${confirmed.includes(s.number) ? " · " + text.tuned : ""}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected, confirmed.includes(s.number) && styles.confirmedString]}><Text style={[styles.muted, confirmed.includes(s.number) && styles.confirmedText]}>{confirmed.includes(s.number) ? "✓" : s.number}</Text><Text style={[styles.label, confirmed.includes(s.number) && styles.confirmedText]}>{s.name}{s.octave}</Text>{calibrationOpen && <Text style={styles.stringFrequency}>{s.frequency.toFixed(1)}</Text>}</Pressable>)}</View>
+    <Pressable disabled={!target || !referenceAvailable || busy} accessibilityRole="button" onPress={() => void reference()} style={[styles.choice, (!target || !referenceAvailable || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
+    {active && <View style={{gap: 6}}>
+      <Text style={styles.muted}>{text.signal} · {level === null ? '—' : `${Math.round(db)} dBFS`}</Text>
+      <View style={styles.meter}><View style={[styles.meterFill, {width: `${meter}%`}]}/></View>
+    </View>}
     {hint && (
       <View style={[styles.hintPanel, {borderColor: hintColor}, needsAttention && styles.warningHintPanel]}>
         <Text accessibilityLiveRegion="polite" style={[styles.hintText, {color: hintColor}]}>
@@ -222,14 +261,10 @@ export function TunerScreen({ language }: { language: Language }) {
         </Text>
       </View>
     )}
-    <View style={styles.progressRow}><Text accessibilityLiveRegion="polite" style={[styles.muted, styles.progressText, confirmed.length === tuning.length && styles.confirmedText]}>{confirmed.length === tuning.length ? text.allTuned : text.tunedProgress + ` ${confirmed.length}/${tuning.length}`}</Text><Pressable accessibilityRole="button" disabled={!confirmed.length} onPress={() => { progress.current.reset(); setConfirmed([]); }} style={styles.reset}><Text style={[styles.muted, !confirmed.length && {opacity: 0.5}]}>{text.resetProgress}</Text></Pressable></View>
-    <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}${confirmed.includes(s.number) ? " · " + text.tuned : ""}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected, confirmed.includes(s.number) && styles.confirmedString]}><Text style={[styles.muted, confirmed.includes(s.number) && styles.confirmedText]}>{confirmed.includes(s.number) ? "✓" : s.number}</Text><Text style={[styles.label, confirmed.includes(s.number) && styles.confirmedText]}>{s.name}{s.octave}</Text>{calibrationOpen && <Text style={styles.stringFrequency}>{s.frequency.toFixed(1)}</Text>}</Pressable>)}</View>
-    <Pressable disabled={!tuner || busy || !calibrationReady} accessibilityRole="button" onPress={() => void (active ? stop(true) : start())} style={[styles.action, (!tuner || busy || !calibrationReady) && {opacity: 0.5}]}><Text style={[styles.label, styles.actionLabel]}>{active ? text.stop : text.start}</Text></Pressable>
-    <Pressable disabled={!target || !referenceAvailable || busy} accessibilityRole="button" onPress={() => void reference()} style={[styles.choice, (!target || !referenceAvailable || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
-    {active && <View style={{gap: 6}}>
-      <Text style={styles.muted}>{text.signal} · {level === null ? '—' : `${Math.round(db)} dBFS`}</Text>
-      <View style={styles.meter}><View style={[styles.meterFill, {width: `${meter}%`}]}/></View>
-    </View>}
+    {error && tuner && <Pressable disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }}
+      onPress={() => void start()} style={[styles.action, busy && styles.disabled]}>
+      <Text style={[styles.label, styles.actionLabel]}>{text.retry}</Text>
+    </Pressable>}
   </View>;
 }
 const useStyles = themedStyles(palette => StyleSheet.create({
@@ -255,7 +290,10 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   hintPanel:{paddingVertical:10,paddingHorizontal:12,borderRadius:12,borderWidth:1},
   warningHintPanel:{backgroundColor:palette.warningSurface},
   hintText:{fontSize:18,fontWeight:'700',textAlign:'center'},
-  progressRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}, reset:{minHeight:44,justifyContent:"center",paddingHorizontal:8},
+  progressRow:{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8},
+  reset:{minHeight:44,justifyContent:'center',paddingHorizontal:12,paddingVertical:6,borderRadius:10,
+    borderWidth:1,borderColor:palette.accent,backgroundColor:palette.tint,maxWidth:'50%'},
+  resetLabel:{color:palette.accent,fontSize:15,fontWeight:'700',textAlign:'center'},
   progressText:{flex:1,textAlign:'left',fontSize:16},
   confirmedText:{color:palette.success,fontWeight:"700"}, confirmedString:{borderColor:palette.success,borderWidth:1},
   string:{flex:1,minHeight:52,alignItems:'center',justifyContent:'center',backgroundColor:palette.tint,borderRadius:10},
