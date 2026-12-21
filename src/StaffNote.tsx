@@ -108,7 +108,8 @@ const restGlyphs = [
   require('../assets/eighth-rest.png'),
   require('../assets/sixteenth-rest.png'),
 ];
-const flagOffsets = [0, 5];
+const flagOffsets = [0, 6];
+const beamOffsets = [0, 5];
 const noteFlag = require('../assets/note-flag.png');
 const noteTie = require('../assets/note-tie.png');
 const restGlyphHeights = [26, 17, 23];
@@ -170,12 +171,12 @@ export function StaffMeasures({ notes, meter, activeIndex, language, referenceLa
                       { top: y - 3, borderColor: noteInk, backgroundColor: duration.hollow ? palette.surface : noteInk }]} />
                     {duration.stem && <View style={[styles.measureStem, down && styles.measureStemDown,
                       { top: y - (down ? 0 : 16), backgroundColor: noteInk }]} />}
-                    {flagOffsets.slice(0, duration.flags).map(offset => {
+                    {(beam ? beamOffsets : flagOffsets).slice(0, duration.flags).map(offset => {
                       if (beam) return <View key={offset} style={[styles.measureBeam, {
                         top: y + (down ? 15 - offset : -16 + offset), marginLeft: down ? -4 : 4, backgroundColor: noteInk,
                       }]} />;
                       return showFlags && <Image key={offset} source={noteFlag} style={[styles.measureFlag, {
-                        top: y + (down ? 5 - offset : -16 + offset), marginLeft: down ? -4 : 4, tintColor: noteInk,
+                        top: y + (down ? 7 - offset : -16 + offset), marginLeft: down ? -4 : 4, tintColor: noteInk,
                       }, down && styles.measureFlagDown]} />;
                     })}
                     {note.joinNext === 'tie' && <Image source={noteTie} resizeMode="stretch" style={[styles.measureTie, {
@@ -258,7 +259,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   restGlyph: { position: 'absolute', width: 14 },
   measureStem: { position: 'absolute', width: 1, height: 17, transform: [{ translateX: 4 }] },
   measureStemDown: { transform: [{ translateX: -4 }] },
-  measureFlag: { position: 'absolute', left: '50%', width: 8, height: 12 },
+  measureFlag: { position: 'absolute', left: '50%', width: 7, height: 10 },
   measureFlagDown: { transform: [{ scaleY: -1 }] },
   measureBeam: { position: 'absolute', left: '50%', width: '100%', height: 2.5 },
   measureTie: { position: 'absolute', left: '50%', width: '100%', height: 8 },
