@@ -1,0 +1,42 @@
+export const intervalTheoryText = {
+  uk: {
+    intro: 'Музичний інтервал — відстань між двома звуками за висотою. Її описують кількістю ступенів і вимірюють у тонах або півтонах. Якщо звуки йдуть по черзі, інтервал мелодичний. Якщо звучать одночасно — гармонічний.',
+    naming: 'Число в назві показує, скільки ступенів охоплює інтервал, включно з обома крайніми нотами. Від до до мі рахуємо до, ре, мі, тому це терція. Якість інтервалу (чистий, малий, великий, збільшений або зменшений) залежить від кількості півтонів за тієї самої кількості ступенів. До–мі♭ — мала терція (3 півтони), а до–мі — велика (4).',
+    guitar: 'На одній струні один лад дорівнює півтону, два лади — цілому тону.',
+    tritone: 'Збільшена кварта і зменшена квінта мають по 6 півтонів. Обидва інтервали називають тритоном. До–фа♯ охоплює чотири ступені, а до–соль♭ — п’ять.',
+    simple: 'Прості інтервали (у межах октави)',
+    degrees: 'Ступені', name: 'Назва й приклад', semitones: 'Півтони', tones: 'Тони',
+  },
+  en: {
+    intro: 'A musical interval is the distance in pitch between two sounds. It is described by the number of scale degrees it spans and measured in tones or semitones. An interval is melodic when the notes sound in sequence and harmonic when they sound together.',
+    naming: 'Count both endpoints when finding the interval number. C to E spans C, D and E, so it is a third. For a given number of degrees, the semitone count determines the quality: perfect, minor, major, augmented or diminished. C–E♭ is a minor third (3 semitones), and C–E is a major third (4).',
+    guitar: 'On one string, one fret equals a semitone and two frets equal a whole tone.',
+    tritone: 'The augmented fourth and diminished fifth both span 6 semitones and are called tritones. C–F♯ spans four degrees, while C–G♭ spans five.',
+    simple: 'Simple intervals (within an octave)',
+    degrees: 'Degrees', name: 'Name and example', semitones: 'Semitones', tones: 'Tones',
+  },
+  de: {
+    intro: 'Ein musikalisches Intervall ist der Tonhöhenabstand zwischen zwei Tönen. Man beschreibt ihn durch die Anzahl der Stufen und misst ihn in Ganz- oder Halbtönen. Erklingen die Töne nacheinander, ist das Intervall melodisch. Erklingen sie gleichzeitig, ist es harmonisch.',
+    naming: 'Zähle bei der Intervallzahl beide Randtöne mit. C bis E umfasst C, D und E und ist somit eine Terz. Bei gleicher Stufenzahl bestimmt die Anzahl der Halbtöne die Qualität: rein, klein, groß, übermäßig oder vermindert. C–Es ist eine kleine Terz (3 Halbtöne), C–E eine große Terz (4).',
+    guitar: 'Auf derselben Saite entspricht ein Bund einem Halbton, zwei Bünde ergeben einen Ganzton.',
+    tritone: 'Die übermäßige Quarte und die verminderte Quinte umfassen je 6 Halbtöne. Beide heißen Tritonus. C–Fis umfasst vier Stufen, C–Ges fünf.',
+    simple: 'Einfache Intervalle (bis zur Oktave)',
+    degrees: 'Stufen', name: 'Name und Beispiel', semitones: 'Halbtöne', tones: 'Ganztöne',
+  },
+  fr: {
+    intro: 'Un intervalle musical est la distance de hauteur entre deux sons. Il se décrit par le nombre de degrés parcourus et se mesure en tons ou en demi-tons. Il est mélodique si les notes se succèdent et harmonique si elles sonnent ensemble.',
+    naming: 'Compte les deux notes extrêmes. De do à mi, on compte do, ré et mi : c’est une tierce. Pour un même nombre de degrés, les demi-tons déterminent la qualité : juste, mineure, majeure, augmentée ou diminuée. Do–mi♭ est une tierce mineure (3 demi-tons), et do–mi une tierce majeure (4).',
+    guitar: 'Sur une même corde, une case vaut un demi-ton et deux cases valent un ton.',
+    tritone: 'La quarte augmentée et la quinte diminuée font chacune 6 demi-tons. On les appelle des tritons. Do–fa♯ couvre quatre degrés et do–sol♭ en couvre cinq.',
+    simple: 'Intervalles simples (jusqu’à l’octave)',
+    degrees: 'Degrés', name: 'Nom et exemple', semitones: 'Demi-tons', tones: 'Tons',
+  },
+  es: {
+    intro: 'Un intervalo musical es la distancia de altura entre dos sonidos. Se describe por el número de grados y se mide en tonos o semitonos. Es melódico si las notas suenan sucesivamente y armónico si suenan a la vez.',
+    naming: 'Cuenta ambas notas extremas. De do a mi se cuentan do, re y mi, así que es una tercera. Para un mismo número de grados, los semitonos determinan la cualidad: justa, menor, mayor, aumentada o disminuida. Do–mi♭ es una tercera menor (3 semitonos) y do–mi una tercera mayor (4).',
+    guitar: 'En una misma cuerda, un traste equivale a un semitono y dos trastes equivalen a un tono.',
+    tritone: 'La cuarta aumentada y la quinta disminuida abarcan 6 semitonos. Ambas se llaman tritono. Do–fa♯ abarca cuatro grados y do–sol♭ abarca cinco.',
+    simple: 'Intervalos simples (hasta la octava)',
+    degrees: 'Grados', name: 'Nombre y ejemplo', semitones: 'Semitonos', tones: 'Tonos',
+  },
+};

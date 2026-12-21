@@ -7,6 +7,8 @@ import type { ChordSuffix } from './chords';
 import { chordTranslations } from './chordTranslations';
 import { Fretboard } from './Fretboard';
 import { positionsForPitch, practiceChordTypes } from './harmonyPractice';
+import { IntervalTheoryGuide } from './IntervalTheoryGuide';
+import { intervalTheoryText } from './intervalTheoryText';
 import { harmonyText, intervalName } from './harmonyTranslations';
 import { ascendingInterval, degreeSemitones, intervalDegrees, noteAtDegree, spelledPitch } from './intervals';
 import { PathButton } from './LearningPathButton';
@@ -97,12 +99,8 @@ export function HarmonyScreen({ settings, initialTab, lookup, setLookup, audio, 
     {tab === 'theory' ? <>
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.heading}>{t.intervals}</Text>
-        <Text style={styles.body}>{t.intervalLesson}</Text>
-        {intervalDegrees.map(degree => <View key={degree} style={styles.line}>
-          <Text style={styles.body}>{intervalName(degree, language)} · {degree}</Text>
-          <Text style={styles.secondary}>{degreeSemitones(degree)}</Text>
-        </View>)}
-        <Text style={styles.secondary}>{t.semitones}</Text>
+        <Text style={styles.body}>{intervalTheoryText[language].intro}</Text>
+        <IntervalTheoryGuide language={language} />
       </View>
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.heading}>{t.chords}</Text>

@@ -1,5 +1,5 @@
 import type { Language } from './music';
-import { intervalDegrees } from './intervals';
+import { intervalDegrees } from './intervals.ts';
 
 const en = {
   title: 'Intervals and chord formulas', theory: 'Theory', lookup: 'Lookup', practice: 'Practice',
@@ -8,7 +8,6 @@ const en = {
   type: 'Chord type', formula: 'Formula', semitones: 'Semitones', positions: 'Positions on the fretboard',
   pickNotes: 'Select the notes of the chord', noMatch: 'No chord in the library matches these notes.',
   openChord: 'View fingerings', listen: 'Listen',
-  intervalLesson: 'An interval measures the distance between pitches. On one string, each fret adds one semitone. A minor third spans three semitones, a major third four. The note names also matter. C–E♭ is a third, while C–D♯ is a second. Both span three semitones.',
   chordLesson: 'Start with the root (1), then count each degree from it. A major triad uses 1–3–5. Lower the third by one semitone to get 1–♭3–5. A seventh chord adds a fourth note. Compare 7 and ♭7 in the formulas below.',
   practiceIntro: 'Find intervals, build chords one note at a time, and change a single chord tone.',
   intervalTask: 'Find this interval above the marked note',
@@ -28,7 +27,6 @@ export const harmonyText: Record<Language, typeof en> = {
     type: 'Тип акорду', formula: 'Формула', semitones: 'Півтони', positions: 'Позиції на грифі',
     pickNotes: 'Вибери ноти акорду', noMatch: 'У базі немає акорду з таким набором нот.',
     openChord: 'Показати аплікатури', listen: 'Прослухати',
-    intervalLesson: 'Інтервал — відстань між двома звуками. На одній струні кожен лад додає півтон. Мала терція має три півтони, велика — чотири. Назви нот теж важливі. C–E♭ — терція, а C–D♯ — секунда. В обох випадках відстань дорівнює трьом півтонам.',
     chordLesson: 'Почни з основного тону (1) і рахуй кожен ступінь від нього. Формула мажорного тризвуку — 1–3–5. Опусти терцію на півтон, щоб отримати 1–♭3–5. Септакорд додає четверту ноту. Порівняй 7 і ♭7 у формулах нижче.',
     practiceIntro: 'Знайди інтервали, побудуй акорди нота за нотою та зміни одну ноту в акорді.',
     intervalTask: 'Знайди цей інтервал вгору від позначеної ноти',
@@ -46,7 +44,6 @@ export const harmonyText: Record<Language, typeof en> = {
     type: 'Akkordtyp', formula: 'Formel', semitones: 'Halbtöne', positions: 'Positionen auf dem Griffbrett',
     pickNotes: 'Wähle die Akkordtöne', noMatch: 'Kein Akkord in der Bibliothek enthält genau diese Töne.',
     openChord: 'Griffe anzeigen', listen: 'Anhören',
-    intervalLesson: 'Ein Intervall misst den Abstand zwischen zwei Tönen. Auf einer Saite entspricht ein Bund einem Halbton. Eine kleine Terz umfasst drei Halbtöne, eine große vier. Auch die Notennamen zählen. C–E♭ ist eine Terz, C–D♯ eine Sekunde. Beide umfassen drei Halbtöne.',
     chordLesson: 'Zähle die Stufen vom Grundton (1) aus. Ein Dur-Dreiklang hat die Formel 1–3–5. Senke die Terz um einen Halbton ab, um 1–♭3–5 zu erhalten. Ein Septakkord fügt einen vierten Ton hinzu. Vergleiche unten 7 und ♭7.',
     practiceIntro: 'Finde Intervalle, bilde Akkorde Ton für Ton und verändere einen einzelnen Akkordton.',
     intervalTask: 'Finde dieses Intervall über dem markierten Ton',
@@ -64,7 +61,6 @@ export const harmonyText: Record<Language, typeof en> = {
     type: 'Type d’accord', formula: 'Formule', semitones: 'Demi-tons', positions: 'Positions sur le manche',
     pickNotes: 'Sélectionne les notes de l’accord', noMatch: 'Aucun accord de la bibliothèque ne correspond à ces notes.',
     openChord: 'Voir les doigtés', listen: 'Écouter',
-    intervalLesson: 'Un intervalle mesure la distance entre deux notes. Sur une corde, une case ajoute un demi-ton. Une tierce mineure compte trois demi-tons et une tierce majeure quatre. Les noms comptent aussi. C–E♭ est une tierce, C–D♯ une seconde. Les deux comptent trois demi-tons.',
     chordLesson: 'Compte les degrés à partir de la fondamentale (1). Un accord parfait majeur suit 1–3–5. Baisse la tierce d’un demi-ton pour obtenir 1–♭3–5. Un accord de septième ajoute une quatrième note. Compare 7 et ♭7 dans les formules ci-dessous.',
     practiceIntro: 'Trouve des intervalles, construis des accords note par note et change une note d’un accord.',
     intervalTask: 'Trouve cet intervalle au-dessus de la note marquée',
@@ -82,7 +78,6 @@ export const harmonyText: Record<Language, typeof en> = {
     type: 'Tipo de acorde', formula: 'Fórmula', semitones: 'Semitonos', positions: 'Posiciones en el diapasón',
     pickNotes: 'Selecciona las notas del acorde', noMatch: 'Ningún acorde de la biblioteca coincide con estas notas.',
     openChord: 'Ver digitaciones', listen: 'Escuchar',
-    intervalLesson: 'Un intervalo mide la distancia entre dos notas. En una cuerda, cada traste añade un semitono. Una tercera menor tiene tres semitonos y una tercera mayor cuatro. Los nombres también importan. C–E♭ es una tercera y C–D♯ una segunda. Ambos tienen tres semitonos.',
     chordLesson: 'Cuenta los grados desde la fundamental (1). Una tríada mayor tiene la fórmula 1–3–5. Baja la tercera un semitono para obtener 1–♭3–5. Un acorde de séptima añade una cuarta nota. Compara 7 y ♭7 en las fórmulas de abajo.',
     practiceIntro: 'Encuentra intervalos, construye acordes nota a nota y cambia una sola nota del acorde.',
     intervalTask: 'Encuentra este intervalo por encima de la nota marcada',

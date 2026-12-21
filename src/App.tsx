@@ -49,6 +49,7 @@ import { ExpandedTheoryGuide } from './ExpandedTheoryGuide';
 import { FingerNotationGuide, FingerNotationQuiz } from './FingerNotation';
 import { fingerNotationText, fingerQuestions } from './fingerNotationContent';
 import { gradeTheoryAnswer, theoryPracticeText, theoryQuestions } from './theoryPractice';
+import { IntervalTheoryGuide } from './IntervalTheoryGuide';
 import { StaffClefExamples, StaffNote } from './StaffNote';
 import { clefTheoryText } from './clefTheory';
 import {
@@ -670,6 +671,7 @@ function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPracti
       <StaffClefExamples language={settings.language} />
       <Text style={styles.lessonText}>{clefTheoryText[settings.language].guitar}</Text>
     </>}
+    {topic === 'intervals' && <IntervalTheoryGuide language={settings.language} />}
     {positions && <Text style={styles.muted}>{text.theoryTap}</Text>}
   </View>;
 
@@ -704,7 +706,7 @@ function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPracti
     <View style={styles.theoryNavButton}><Button disabled={!next} onPress={() => { if (next) changeTopic(next); }}>{text.theoryNext}</Button></View>
   </View>;
 
-  const lessonAboveBoard = !wide || !positions || topic === 'clefs';
+  const lessonAboveBoard = !wide || !positions || topic === 'clefs' || topic === 'intervals';
   return <>
     {selector}
     {lessonAboveBoard && lesson}
