@@ -20,6 +20,7 @@ type Props = {
   wide?: boolean;
   compact?: boolean;
   hideInactiveStrings?: boolean;
+  hideStringNames?: boolean;
   example?: readonly Position[];
   target?: Position;
   reference?: Position;
@@ -34,7 +35,7 @@ type Props = {
   onSelect?: (position: Position) => void;
 };
 
-export function Fretboard({ settings, map, wide, compact = false, hideInactiveStrings, example, target, reference, tapped, solution, showSolutionLabel = true, found, knowledge, focusFret, labelFor, colorFor, onSelect }: Props) {
+export function Fretboard({ settings, map, wide, compact = false, hideInactiveStrings, hideStringNames, example, target, reference, tapped, solution, showSolutionLabel = true, found, knowledge, focusFret, labelFor, colorFor, onSelect }: Props) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const first = map ? 0 : settings.first;
@@ -66,7 +67,7 @@ export function Fretboard({ settings, map, wide, compact = false, hideInactiveSt
         {visibleStrings.map((string) => (
           <View key={string.number} style={[styles.label, rowSize, target?.string === string.number && styles.targetAxis]}>
             <Text style={[styles.labelNumber, target?.string === string.number && styles.targetAxisText]}>{string.number}</Text>
-            <Text style={styles.labelText}>{string.name}</Text>
+            {!hideStringNames && <Text style={styles.labelText}>{string.name}</Text>}
           </View>
         ))}
         <View style={[styles.footer, compactFooter]} />

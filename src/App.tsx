@@ -1455,6 +1455,7 @@ function Trainer() {
                   settings={{ ...settings, noteDisplay: sessionDisplay }}
                   wide={wide}
                   compact={wide && naming}
+                  hideStringNames={naming && target.fret === 0}
                   target={naming ? target : undefined}
                   tapped={feedback?.guitar ? undefined : feedback?.selected ?? search.mistake}
                   solution={!foundPositions && (feedback || (guitar && session.hintOpen)) ? target : undefined}
