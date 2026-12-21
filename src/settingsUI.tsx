@@ -79,7 +79,7 @@ export function SettingsSwitch({ label, icon, value, onChange }: { label: string
 }
 export function SettingsRow({ label, icon, value, onPress, disabled, expanded }: { label: string; icon: string | ReactElement; value?: string; onPress?: () => void; disabled?: boolean; expanded?: boolean }) {
   const ui = useSettingsStyles();
-  const body = <><SettingsIcon symbol={icon} /><View style={{ flex: 1, gap: 3 }}><Text style={ui.label}>{label}</Text>{value !== undefined && <Text style={ui.muted}>{value}</Text>}</View>{onPress && <SettingsChevron expanded={expanded} />}</>;
+  const body = <><SettingsIcon symbol={icon} /><View style={ui.rowCopy}><Text style={ui.rowLabel}>{label}</Text>{value !== undefined && <Text style={ui.muted}>{value}</Text>}</View>{onPress && <SettingsChevron expanded={expanded} />}</>;
   return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={value ? label + ', ' + value : label} accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress} style={({ pressed }) => [ui.row, (pressed || disabled) && { opacity: 0.6 }]}>{body}</Pressable> : <View style={ui.row}>{body}</View>;
 }
 export function SettingsSegments<T extends string>({ options, value, onChange, vertical }: {
@@ -107,6 +107,8 @@ export const useSettingsStyles = themedStyles(palette => StyleSheet.create({
   icon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.tint },
   iconText: { color: palette.accent, fontSize: 19, fontWeight: '600' },
   label: { color: palette.ink, fontSize: 16, fontWeight: '600', flexShrink: 1, flexGrow: 1 },
+  rowCopy: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 3 },
+  rowLabel: { color: palette.ink, fontSize: 16, fontWeight: '600', includeFontPadding: false },
   muted: { color: palette.secondary, fontSize: 14 },
   chevron: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   chevronStroke: { width: 9, height: 9, borderRightWidth: 1.8, borderBottomWidth: 1.8, borderColor: palette.secondary },

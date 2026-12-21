@@ -4,7 +4,7 @@ import { capoText } from './capoTranslations';
 import { radius, space, type } from './design';
 import { expandedLabels } from './expandedTheory';
 import type { Language } from './music';
-import { CollapsibleSettingsGroup, SettingsDivider, SettingsGroup, SettingsRow } from './settingsUI';
+import { CollapsibleSettingsGroup, SettingsDivider, SettingsGroup, SettingsRow, useSettingsStyles } from './settingsUI';
 import { themedStyles, useTheme } from './theme';
 import { searchTheoryGroups, theoryGroups, theoryLesson } from './theory';
 import type { TheoryTopic } from './theory';
@@ -31,6 +31,7 @@ export function TheoryHome({ language, ready, recent, libraryLabel, query, onQue
   onTopic: (topic: TheoryTopic) => void; onLibrary: () => void; onCapo: () => void; onMap: () => void;
 }) {
   const styles = useStyles();
+  const settingsStyles = useSettingsStyles();
   const { mode, palette } = useTheme();
   const t = labels[language];
   const searching = query.trim().length > 0;
@@ -49,20 +50,20 @@ export function TheoryHome({ language, ready, recent, libraryLabel, query, onQue
     <TextInput accessibilityLabel={t.search} placeholder={t.search} placeholderTextColor={palette.secondary}
       keyboardAppearance={mode} returnKeyType="search" clearButtonMode="while-editing" autoCapitalize="none"
       value={query} onChangeText={onQueryChange} style={styles.search} />
-    {!searching && recent && <View style={styles.card}>
+    {!searching && recent && <View style={settingsStyles.card}>
       <SettingsRow icon="↻" label={t.recent} value={theoryLesson(language, recent).title} onPress={() => onTopic(recent)} />
     </View>}
-    {(!searching || matchesLibrary) && <View style={styles.card}>
+    {(!searching || matchesLibrary) && <View style={settingsStyles.card}>
       <SettingsRow icon="♬" label={libraryLabel} onPress={onLibrary} />
     </View>}
-    {matchesCapo && <View style={styles.card}>
+    {matchesCapo && <View style={settingsStyles.card}>
       <SettingsRow icon="♯" label={capoText[language].title} onPress={onCapo} />
     </View>}
     {hasTopics && <View style={styles.topics}>
       <Text accessibilityRole="header" style={styles.section}>{t.topics}</Text>
       {theoryGroups.map((group, index) => {
         const matches = groups[index];
-        const showMap = (!searching || matchesMap) && group.some(topic => topic === 'frets');
+        const showMap = matchesMap && group.some(topic => topic === 'frets');
         if (!matches.length && !showMap) return null;
         const rows = <>
           {showMap && <SettingsRow icon="▦" label={translations[language].map} onPress={onMap} disabled={!ready} />}
@@ -78,7 +79,8 @@ export function TheoryHome({ language, ready, recent, libraryLabel, query, onQue
     {searching && !matchesCapo && !matchesLibrary && !hasTopics &&
       <Text accessibilityLiveRegion="polite" style={styles.empty}>{t.empty}</Text>}
     {!searching && <SettingsGroup title={t.quick}>
-      {quickTopics.map(({ topic, icon }, index) => topicRow(topic, index, icon))}
+      <SettingsRow icon="▦" label={translations[language].map} onPress={onMap} disabled={!ready} />
+      {quickTopics.map(({ topic, icon }, index) => topicRow(topic, index + 1, icon))}
     </SettingsGroup>}
   </>;
 }
@@ -86,8 +88,6 @@ export function TheoryHome({ language, ready, recent, libraryLabel, query, onQue
 const useStyles = themedStyles(palette => StyleSheet.create({
   search: { ...type.body, color: palette.ink, backgroundColor: palette.surface, borderRadius: radius.md,
     borderWidth: 1, borderColor: palette.border, minHeight: 48, paddingHorizontal: space.md, paddingVertical: space.sm },
-  card: { backgroundColor: palette.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border, overflow: 'hidden' },
   topics: { gap: space.sm },
   section: { ...type.heading, color: palette.ink },
   empty: { ...type.body, color: palette.secondary, paddingVertical: space.sm },
