@@ -18,6 +18,7 @@ import type { ComponentRef, ReactNode } from 'react';
 import { expo as appConfig } from '../app.json';
 import { version } from '../package.json';
 import { openReviewPage, recordFinishedExercise } from './storeReview';
+import { openStorePage } from './storeLinks';
 import { fretboardKnowledge, practiceDay, practiceResult, practiceStreak, practiceWeek, weakPractice } from './practiceHistory';
 import type { PracticeEntry, WeakPractice } from './practiceHistory';
 import { loadLearnedPositions, loadPractice, savePractice, setLearnedPosition } from './practiceStorage';
@@ -1498,6 +1499,7 @@ function Trainer() {
     );
   }
 
+  const storePlatform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : undefined;
   const guitarStartLabel = guitarSetupSource === 'quiz' ? guitarText.resume : guitarText.begin;
   function backFromToolOrHome() {
     setPage(page === theoryTool ? 'theory' : 'home');
@@ -1621,7 +1623,7 @@ function Trainer() {
                   <ProgressBackupSettings language={settings.language} onRestored={onProgressRestored} />
                 )}
                 <SettingsGroup title={text.settingsAbout}>
-                  {(Platform.OS === 'android' || Platform.OS === 'ios') && <>
+                  {storePlatform && <>
                     <SettingsRow icon="↻" label={updates.checking ? text.checkingUpdates : text.checkUpdates} disabled={updates.checking || !ready} onPress={updates.check} />
                     <SettingsDivider />
                     <SettingsRow icon="☆" label={text.rateApp} onPress={() => {
@@ -1630,10 +1632,14 @@ function Trainer() {
                       }).catch(() => Alert.alert(text.rateApp, Platform.OS === 'ios' ? text.storeError.replaceAll('Google Play', 'App Store') : text.storeError));
                     }} />
                     <SettingsDivider />
-                    <ShareAppSettings language={settings.language} platform={Platform.OS} />
+                    <ShareAppSettings language={settings.language} platform={storePlatform} />
                     <SettingsDivider />
                   </>}
-                  <SettingsRow icon="i" label={appConfig.name} value={text.version(version)} />
+                  <SettingsRow icon="i" label={appConfig.name} value={text.version(version)} onPress={storePlatform && (() => {
+                    void openStorePage(storePlatform).catch(() => {
+                      Alert.alert(appConfig.name, storePlatform === 'ios' ? text.storeError.replaceAll('Google Play', 'App Store') : text.storeError);
+                    });
+                  })} />
                 </SettingsGroup>
               </>
             )}

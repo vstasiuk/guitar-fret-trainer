@@ -4,7 +4,7 @@ import { getLocales } from 'expo-localization';
 import { version } from '../package.json';
 import { checkAppStoreUpdate } from './appStoreUpdates';
 import * as StoreReview from 'expo-store-review';
-import { appBundleId, appStoreId, appStoreUrl, playMarketUrl, playStoreUrl } from './storeLinks';
+import { appBundleId, appStoreId, appStoreUrl, openStorePage } from './storeLinks';
 import { canRequestReview } from './reviewPolicy';
 import type { ReviewHistory } from './reviewPolicy';
 
@@ -32,7 +32,7 @@ export async function openReviewPage() {
     if (status === 'unpublished') return 'unpublished';
     await Linking.openURL(appStoreUrl + '?action=write-review');
   } else {
-    await Linking.openURL(playMarketUrl).catch(() => Linking.openURL(playStoreUrl));
+    await openStorePage('android');
   }
   await withHistory(history => save({ ...history, completed: 0, lastVisit: Date.now() }));
   return 'opened';
