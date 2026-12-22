@@ -9,6 +9,11 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.functions.Queues
 
 class GuitarAudioModule : Module() {
+  private companion object {
+    // Keep headroom as more of the bundled samples overlap in a strum.
+    val strumVolumes = floatArrayOf(1f, 1f, 0.77f, 0.62f, 0.53f, 0.45f)
+  }
+
   private var pool: SoundPool? = null
   private val sampleIds = mutableMapOf<Int, Int>()
   private val loaded = mutableSetOf<Int>()
@@ -94,7 +99,7 @@ class GuitarAudioModule : Module() {
     val samples = pending
     pending = emptyList()
     val token = generation
-    val volume = if (samples.size == 1) 1f else 0.8f / kotlin.math.sqrt(samples.size.toFloat())
+    val volume = if (arpeggio) 0.95f else strumVolumes[samples.size - 1]
     samples.forEachIndexed { i, sample ->
       handler.postDelayed({
         if (generation == token && pool === sounds) {

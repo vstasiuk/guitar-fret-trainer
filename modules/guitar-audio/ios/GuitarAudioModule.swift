@@ -2,6 +2,8 @@ import AVFoundation
 import ExpoModulesCore
 
 public final class GuitarAudioModule: Module {
+  // Keep headroom as more of the bundled samples overlap in a strum.
+  private static let strumVolumes: [Float] = [1, 1, 0.77, 0.62, 0.53, 0.45]
   private var player: AVAudioPlayer?
   private var currentPitch: Int?
   private var chordPlayers: [AVAudioPlayer] = []
@@ -74,12 +76,13 @@ public final class GuitarAudioModule: Module {
       guard !pitches.isEmpty, pitches.count <= 6, pitches.allSatisfy({ (36...83).contains($0) }) else { return }
       self.stopChord()
       self.player?.stop()
+      let volume: Float = arpeggio ? 0.95 : Self.strumVolumes[pitches.count - 1]
       self.chordPlayers = try pitches.map { pitch in
         guard let url = self.samples?.url(forResource: "guitar_\(pitch)", withExtension: "wav") else {
           throw NSError(domain: "GuitarAudio", code: 2)
         }
         let voice = try AVAudioPlayer(contentsOf: url)
-        voice.volume = 0.8 / Float(pitches.count).squareRoot()
+        voice.volume = volume
         voice.prepareToPlay()
         return voice
       }
