@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
-import { beatsInBar, exerciseSettings, initialMetronome, maxTapInterval, maxTempo, meters, minTapInterval, minTempo, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
+import { beatSound, beatsInBar, withBeatSound, exerciseSettings, initialMetronome, maxTapInterval, maxTempo, meters, minTapInterval, minTempo, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
 import type { MetronomeSettings, Subdivision } from './metronome';
 import { ThemedSwitch } from './settingsUI';
 import { MetronomePresets } from './MetronomePresets';
 import { metronomeTranslations } from './metronomeTranslations';
 import { useMetronomePlayback } from './useMetronomePlayback';
 import { TempoDial } from './TempoDial';
+import { MetronomeClicks } from './MetronomeClicks';
 
 const key = 'metronome-settings.v1';
 
@@ -110,7 +111,6 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
   const audibleBeat = playing && beat.beat >= 0 ? beat : undefined;
   const displayMeter = audibleBeat?.meter ?? settings.meter;
   const displayDivisions = audibleBeat?.divisions ?? settings.subdivision;
-  const displayAccent = audibleBeat?.accent ?? settings.accent;
   const count = beatsInBar(displayMeter);
   const divisions: Subdivision[] = settings.meter === '6/8' ? [1,3] : [1,2,3,4];
 
@@ -122,7 +122,7 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
     <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.big}>{previewBpm ?? settings.bpm}<Text style={styles.bpmUnit}> BPM</Text></Text>
     <View style={styles.beatRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{Array.from({length:count},(_,i) => {
       const current = audibleBeat?.beat === i;
-      const accented = displayAccent && i === 0;
+      const accented = current && (audibleBeat?.subdivision === 0 ? audibleBeat.sound === 2 : false);
       return <View key={i} style={styles.beatGroup}>
         <View style={[styles.beatCircle, current && (accented ? styles.accent : styles.selected)]}>
           <Text style={[styles.buttonText, current && (accented ? styles.accentText : styles.selectedText)]}>{displayMeter === '6/8' ? i * 3 + 1 : i + 1}</Text>
@@ -158,7 +158,9 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
     <Text style={styles.label}>{t.division}</Text>
     <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
     <Text style={styles.muted}>{t.divisions[settings.subdivision-1]}</Text>
-    <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><ThemedSwitch accessibilityLabel={t.accent} value={settings.accent} disabled={locked} onValueChange={accent=>change({accent})}/></View>
+    <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><ThemedSwitch accessibilityLabel={t.accent} value={beatSound(settings, 0) === 'strong'} disabled={locked}
+      onValueChange={accent => change(withBeatSound(latestSettings.current, 0, accent ? 'strong' : 'normal'))}/></View>
+    <MetronomeClicks language={language} settings={settings} disabled={locked} onChange={change} />
     <View style={styles.tempoActions}>
       <Button label="−1" accessibilityLabel={`${t.speed} −1 BPM`}
         disabled={tempoLocked || adjusting || settings.bpm <= minTempo} onPress={() => commitTempo(latestSettings.current.bpm - 1)} />

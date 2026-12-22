@@ -1,27 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
+import { nativeMetronomeSettings } from './metronome';
 import type { MetronomeSettings } from './metronome';
 
-type Beat = Pick<MetronomeSettings, 'meter' | 'accent'> & {
+type Beat = Pick<MetronomeSettings, 'meter'> & {
   beat: number;
   subdivision: number;
   divisions: number;
   bar: number;
   exercise: number;
+  sound: number;
 };
-const emptyBeat: Beat = { beat: -1, subdivision: -1, bar: 0, meter: '4/4', divisions: 1, accent: true, exercise: -1 };
+const emptyBeat: Beat = { beat: -1, subdivision: -1, bar: 0, meter: '4/4', divisions: 1, sound: 1, exercise: -1 };
 type PlaybackSettings = MetronomeSettings & { exercise: number };
 type PlaybackUpdate = PlaybackSettings & { onBeat: boolean };
-type Configure = (bpm: number, meter: MetronomeSettings['meter'], divisions: number, accent: boolean, exercise: number) => Promise<void>;
 
 const native = requireOptionalNativeModule<{
-  startLive: Configure;
-  update(...args: [...Parameters<Configure>, onBeat: boolean]): Promise<void>;
+  startPattern(settings: string): Promise<void>;
+  updatePattern(settings: string, onBeat: boolean): Promise<void>;
   stop(): Promise<void>;
   addListener<E extends 'onBeat' | 'onPlaybackError'>(event: E, listener: (event: E extends 'onBeat' ? Beat : object) => void): { remove(): void };
 }>('Metronome');
-const available = typeof native?.startLive === 'function' && typeof native.update === 'function';
+const available = typeof native?.startPattern === 'function' && typeof native.updatePattern === 'function';
 
 let operations = Promise.resolve();
 function enqueue(operation: () => Promise<void>) {
@@ -89,7 +90,7 @@ export function useMetronomePlayback() {
       await enqueue(async () => {
         if (token !== generation.current) return;
         active.current = true;
-        await native.startLive(next.bpm, next.meter, next.subdivision, next.accent, next.exercise);
+        await native.startPattern(JSON.stringify(nativeMetronomeSettings(next, next.exercise)));
       });
       if (token === generation.current) setPlaying(true);
     } catch {
@@ -115,7 +116,7 @@ export function useMetronomePlayback() {
       while (token === generation.current && requested.current) {
         const next = requested.current;
         requested.current = undefined;
-        await native.update(next.bpm, next.meter, next.subdivision, next.accent, next.exercise, next.onBeat);
+        await native.updatePattern(JSON.stringify(nativeMetronomeSettings(next, next.exercise)), next.onBeat);
       }
     }).catch(() => {
       if (token === generation.current) {

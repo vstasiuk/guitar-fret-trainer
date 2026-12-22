@@ -5,11 +5,24 @@ private let sampleRate = 48000.0
 private let chunkFrames = 480
 private let lookaheadFrames = 3840
 
-private struct Rhythm: Equatable {
+private struct Rhythm: Decodable {
+  let bpm: Int
   let meter: String
   let divisions: Int
-  let accent: Bool
+  let sounds: [Int]
+  let subdivisionMask: Int
   let exercise: Int
+
+  var isValid: Bool {
+    (10...500).contains(bpm) && ["2/4", "3/4", "4/4", "6/8"].contains(meter)
+      && (1...4).contains(divisions) && sounds.count == 4 && sounds.allSatisfy { (0...3).contains($0) }
+      && (0...14).contains(subdivisionMask)
+  }
+
+  func sound(beat: Int, subdivision: Int) -> Int {
+    if subdivision == 0 { return sounds[beat] }
+    return (subdivisionMask & (1 << subdivision)) == 0 ? 3 : 0
+  }
 
   var beats: Int {
     switch meter {
@@ -26,10 +39,11 @@ private struct Beat {
   let subdivision: Int
   let bar: Int
   let rhythm: Rhythm
+  let sound: Int
 
   var event: [String: Any] {
     ["beat": index, "subdivision": subdivision, "bar": bar, "meter": rhythm.meter,
-     "divisions": rhythm.divisions, "accent": rhythm.accent, "exercise": rhythm.exercise]
+     "divisions": rhythm.divisions, "sound": sound, "exercise": rhythm.exercise]
   }
 }
 
@@ -59,16 +73,16 @@ private final class Playback {
     }
   }
 
-  init(bpm: Int, rhythm: Rhythm) {
-    let step = Double(bpm) / (sampleRate * 60)
+  init(rhythm: Rhythm) {
+    let step = Double(rhythm.bpm) / (sampleRate * 60)
     self.step = step
     self.requestedStep = step
     self.requested = rhythm
     self.rhythm = rhythm
   }
 
-  func update(bpm: Int, rhythm: Rhythm, onBeat: Bool) {
-    requestedStep = Double(bpm) / (sampleRate * 60)
+  func update(rhythm: Rhythm, onBeat: Bool) {
+    requestedStep = Double(rhythm.bpm) / (sampleRate * 60)
     requested = rhythm
     if !onBeat { step = requestedStep }
   }
@@ -98,9 +112,10 @@ private final class Playback {
         let tick = Int(phase * Double(rhythm.divisions))
         if tick != subdivision {
           subdivision = tick
-          click = tick > 0 ? 0 : (rhythm.accent && beat == 0 ? 2 : 1)
-          clickOffset = 0
-          events.append(Beat(frame: written + Int64(offset), index: beat, subdivision: tick, bar: bar, rhythm: rhythm))
+          click = rhythm.sound(beat: beat, subdivision: tick)
+          clickOffset = click == 3 ? 1200 : 0
+          events.append(Beat(frame: written + Int64(offset), index: beat, subdivision: tick, bar: bar,
+                             rhythm: rhythm, sound: click))
         }
         samples[offset] = clickOffset < 1200 ? Self.clicks[click][clickOffset] : 0
         if clickOffset < 1200 { clickOffset += 1 }
@@ -142,8 +157,8 @@ public final class MetronomeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("Metronome")
     Events("onBeat", "onPlaybackError")
-    AsyncFunction("startLive") { (bpm: Int, meter: String, divisions: Int, accent: Bool, exercise: Int) in
-      let rhythm = try self.validate(bpm, meter, divisions, accent, exercise)
+    AsyncFunction("startPattern") { (settings: String) in
+      let rhythm = try self.decodeRhythm(settings)
       self.stop()
       let session = AVAudioSession.sharedInstance()
       do {
@@ -153,7 +168,7 @@ public final class MetronomeModule: Module {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1) else {
           throw NSError(domain: "Metronome", code: 2)
         }
-        let playback = Playback(bpm: bpm, rhythm: rhythm)
+        let playback = Playback(rhythm: rhythm)
         playback.engine.attach(playback.player)
         self.playback = playback
         playback.engine.connect(playback.player, to: playback.engine.mainMixerNode, format: format)
@@ -194,19 +209,18 @@ public final class MetronomeModule: Module {
         throw error
       }
     }.runOnQueue(audioQueue)
-    AsyncFunction("update") { (bpm: Int, meter: String, divisions: Int, accent: Bool, exercise: Int, onBeat: Bool) in
-      let rhythm = try self.validate(bpm, meter, divisions, accent, exercise)
-      self.playback?.update(bpm: bpm, rhythm: rhythm, onBeat: onBeat)
+    AsyncFunction("updatePattern") { (settings: String, onBeat: Bool) in
+      let rhythm = try self.decodeRhythm(settings)
+      self.playback?.update(rhythm: rhythm, onBeat: onBeat)
     }.runOnQueue(audioQueue)
     AsyncFunction("stop") { self.stop() }.runOnQueue(audioQueue)
     OnDestroy { self.audioQueue.async { self.stop() } }
   }
 
-  private func validate(_ bpm: Int, _ meter: String, _ divisions: Int, _ accent: Bool, _ exercise: Int) throws -> Rhythm {
-    guard (10...500).contains(bpm), ["2/4", "3/4", "4/4", "6/8"].contains(meter), (1...4).contains(divisions) else {
-      throw NSError(domain: "Metronome", code: 1)
-    }
-    return Rhythm(meter: meter, divisions: divisions, accent: accent, exercise: exercise)
+  private func decodeRhythm(_ settings: String) throws -> Rhythm {
+    let rhythm = try JSONDecoder().decode(Rhythm.self, from: Data(settings.utf8))
+    guard rhythm.isValid else { throw NSError(domain: "Metronome", code: 1) }
+    return rhythm
   }
 
   private func stop(invalidateRun: Bool = true) {

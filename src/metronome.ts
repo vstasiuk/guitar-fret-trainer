@@ -1,7 +1,17 @@
 export const meters = ['2/4', '3/4', '4/4', '6/8'] as const;
 export type Meter = typeof meters[number];
 export type Subdivision = 1 | 2 | 3 | 4;
-export type MetronomeSettings = { bpm: number; meter: Meter; subdivision: Subdivision; accent: boolean };
+export const beatSounds = ['soft', 'normal', 'strong', 'mute'] as const;
+export type BeatSound = typeof beatSounds[number];
+export const allSubdivisionClicks = 0b1110;
+export type MetronomeSettings = {
+  bpm: number;
+  meter: Meter;
+  subdivision: Subdivision;
+  accent: boolean;
+  beatSounds?: BeatSound[];
+  subdivisionMask?: number;
+};
 export const initialMetronome: MetronomeSettings = { bpm: 60, meter: '4/4', subdivision: 1, accent: true };
 export const minTempo = 10;
 export const maxTempo = 500;
@@ -13,11 +23,34 @@ export const tempo = (value: number) => Number.isFinite(value)
   ? Math.max(minTempo, Math.min(maxTempo, Math.round(value)))
   : initialMetronome.bpm;
 export const beatsInBar = (meter: Meter) => meter === '6/8' ? 2 : Number(meter[0]);
+export function beatSound(settings: MetronomeSettings, beat: number): BeatSound {
+  return settings.beatSounds?.[beat] ?? (beat === 0 && settings.accent ? 'strong' : 'normal');
+}
+
+export function withBeatSound(settings: MetronomeSettings, beat: number, sound: BeatSound): MetronomeSettings {
+  const sounds = Array.from({ length: 4 }, (_, index) => index === beat ? sound : beatSound(settings, index));
+  return { ...settings, accent: sounds[0] === 'strong', beatSounds: sounds };
+}
+
 export function normalizeMetronome(value: unknown): MetronomeSettings {
   const v = (value && typeof value === 'object' ? value : {}) as Partial<MetronomeSettings>;
   const meter = meters.includes(v.meter as Meter) ? v.meter! : '4/4';
   const subdivision = [1,2,3,4].includes(v.subdivision ?? 0) ? v.subdivision! : 1;
-  return { bpm: tempo(v.bpm ?? 60), meter, subdivision: meter === '6/8' && subdivision !== 1 ? 3 : subdivision, accent: typeof v.accent === 'boolean' ? v.accent : true };
+  const settings: MetronomeSettings = {
+    bpm: tempo(v.bpm ?? 60), meter, subdivision: meter === '6/8' && subdivision !== 1 ? 3 : subdivision,
+    accent: typeof v.accent === 'boolean' ? v.accent : true,
+  };
+  if (Array.isArray(v.beatSounds)) {
+    const sounds = v.beatSounds;
+    settings.beatSounds = Array.from({ length: 4 }, (_, index) =>
+      beatSounds.includes(sounds[index]) ? sounds[index] : beatSound(settings, index));
+    settings.accent = settings.beatSounds[0] === 'strong';
+  }
+  if (typeof v.subdivisionMask === 'number' && Number.isInteger(v.subdivisionMask)
+    && v.subdivisionMask >= 0 && v.subdivisionMask <= allSubdivisionClicks) {
+    settings.subdivisionMask = v.subdivisionMask & allSubdivisionClicks;
+  }
+  return settings;
 }
 export function tappedTempo(taps: number[]): number | null {
   if (taps.length < 2) return null;
@@ -36,4 +69,12 @@ export function exerciseSettings(settings: MetronomeSettings, index: number, bpm
   const preset = rhythmPresets[index];
   if (!preset) throw new RangeError('Unknown rhythm exercise');
   return normalizeMetronome({...settings, bpm: bpm ?? preset.bpm, meter:'4/4', subdivision:preset.subdivision});
+}
+
+export function nativeMetronomeSettings(settings: MetronomeSettings, exercise = -1) {
+  return {
+    bpm: settings.bpm, meter: settings.meter, divisions: settings.subdivision, exercise,
+    sounds: Array.from({ length: 4 }, (_, index) => beatSounds.indexOf(beatSound(settings, index))),
+    subdivisionMask: settings.subdivisionMask ?? allSubdivisionClicks,
+  };
 }

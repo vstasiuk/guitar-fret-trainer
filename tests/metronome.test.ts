@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beatsInBar, exerciseSettings, initialMetronome, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from '../src/metronome.ts';
+import { beatSound, beatsInBar, nativeMetronomeSettings, withBeatSound, exerciseSettings, initialMetronome, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from '../src/metronome.ts';
 
 test('tempo range and defaults', () => {
   assert.equal(tempo(9), 10);
@@ -40,4 +40,13 @@ test('exercise tempo can change without losing the rhythm or accent', () => {
     assert.equal(exerciseSettings(applied,index,9).bpm,10);
     assert.equal(exerciseSettings(applied,index,501).bpm,500);
   }
+});
+
+test('custom clicks survive preset normalization and preserve legacy accents', () => {
+  const legacy = normalizeMetronome({ ...initialMetronome, accent: false });
+  const custom = withBeatSound(withBeatSound(legacy, 1, 'strong'), 3, 'mute');
+  const restored = normalizeMetronome(JSON.parse(JSON.stringify({ ...custom, subdivision: 4, subdivisionMask: 4 })));
+  assert.equal(beatSound(legacy, 0), 'normal');
+  assert.deepEqual(nativeMetronomeSettings(restored).sounds, [1, 2, 1, 3]);
+  assert.equal(nativeMetronomeSettings(restored).subdivisionMask, 4);
 });

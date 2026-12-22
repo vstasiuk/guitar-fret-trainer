@@ -9,6 +9,7 @@ import android.os.Looper
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -19,20 +20,40 @@ private const val chunkFrames = 480
 private const val lookaheadFrames = 3840
 private const val positionMask = 0xffffffffL
 
-private data class Rhythm(val meter: String, val divisions: Int, val accent: Boolean, val exercise: Int) {
+private data class Rhythm(val bpm: Int, val meter: String, val divisions: Int, val sounds: List<Int>,
+                          val subdivisionMask: Int, val exercise: Int) {
   val beats = if (meter == "6/8") 2 else meter[0].digitToInt()
+
+  fun sound(beat: Int, subdivision: Int): Int {
+    if (subdivision == 0) return sounds[beat]
+    return if (subdivisionMask and (1 shl subdivision) == 0) 3 else 0
+  }
+
+  companion object {
+    fun decode(json: JSONObject): Rhythm {
+      val bpm = json.getInt("bpm")
+      val meter = json.getString("meter")
+      val divisions = json.getInt("divisions")
+      val sounds = json.getJSONArray("sounds")
+      val mask = json.getInt("subdivisionMask")
+      require(bpm in 10..500 && meter in listOf("2/4", "3/4", "4/4", "6/8") && divisions in 1..4)
+      require(sounds.length() == 4 && mask in 0..14)
+      val clickSounds = List(4) { sounds.getInt(it).also { sound -> require(sound in 0..3) } }
+      return Rhythm(bpm, meter, divisions, clickSounds, mask, json.getInt("exercise"))
+    }
+  }
 }
 
-private data class Beat(val frame: Long, val index: Int, val subdivision: Int, val bar: Int, val rhythm: Rhythm) {
+private data class Beat(val frame: Long, val index: Int, val subdivision: Int, val bar: Int, val rhythm: Rhythm, val sound: Int) {
   fun event() = mapOf(
     "beat" to index, "subdivision" to subdivision, "bar" to bar, "meter" to rhythm.meter,
-    "divisions" to rhythm.divisions, "accent" to rhythm.accent, "exercise" to rhythm.exercise
+    "divisions" to rhythm.divisions, "sound" to sound, "exercise" to rhythm.exercise
   )
 }
 
-private class Playback(val output: AudioTrack, bpm: Int, initialRhythm: Rhythm) {
+private class Playback(val output: AudioTrack, initialRhythm: Rhythm) {
   private var requested = initialRhythm
-  private var step = bpm / (sampleRate * 60.0)
+  private var step = initialRhythm.bpm / (sampleRate * 60.0)
   private var requestedStep = step
   private var rhythm = initialRhythm
   // Keep the fractional beat when BPM changes. Latch the rhythm on primary clicks.
@@ -50,8 +71,8 @@ private class Playback(val output: AudioTrack, bpm: Int, initialRhythm: Rhythm) 
   private var played = 0L
   private val bufferFrames = output.bufferSizeInFrames
 
-  fun update(bpm: Int, rhythm: Rhythm, onBeat: Boolean) {
-    requestedStep = bpm / (sampleRate * 60.0)
+  fun update(rhythm: Rhythm, onBeat: Boolean) {
+    requestedStep = rhythm.bpm / (sampleRate * 60.0)
     requested = rhythm
     if (!onBeat) step = requestedStep
   }
@@ -93,9 +114,9 @@ private class Playback(val output: AudioTrack, bpm: Int, initialRhythm: Rhythm) 
       val tick = (phase * rhythm.divisions).toInt()
       if (tick != subdivision) {
         subdivision = tick
-        click = if (tick > 0) 0 else if (rhythm.accent && beat == 0) 2 else 1
-        clickOffset = 0
-        events.addLast(Beat(written + i, beat, tick, bar, rhythm))
+        click = rhythm.sound(beat, tick)
+        clickOffset = if (click == 3) 1200 else 0
+        events.addLast(Beat(written + i, beat, tick, bar, rhythm, click))
       }
       pcm[i] = if (clickOffset < 1200) clicks[click][clickOffset++] else 0
       phase += step
@@ -140,17 +161,17 @@ class MetronomeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("Metronome")
     Events("onBeat", "onPlaybackError")
-    AsyncFunction("startLive") { bpm: Int, meter: String, divisions: Int, accent: Boolean, exercise: Int, promise: Promise ->
+    AsyncFunction("startPattern") { settings: String, promise: Promise ->
       submit(promise) {
-        val rhythm = validate(bpm, meter, divisions, accent, exercise)
+        val rhythm = Rhythm.decode(JSONObject(settings))
         stop()
-        start(bpm, rhythm)
+        start(rhythm)
       }
     }
-    AsyncFunction("update") { bpm: Int, meter: String, divisions: Int, accent: Boolean, exercise: Int, onBeat: Boolean, promise: Promise ->
+    AsyncFunction("updatePattern") { settings: String, onBeat: Boolean, promise: Promise ->
       submit(promise) {
-        val rhythm = validate(bpm, meter, divisions, accent, exercise)
-        playback?.update(bpm, rhythm, onBeat)
+        val rhythm = Rhythm.decode(JSONObject(settings))
+        playback?.update(rhythm, onBeat)
       }
     }
     AsyncFunction("stop") { promise: Promise -> submit(promise) { stop() } }
@@ -176,12 +197,7 @@ class MetronomeModule : Module() {
     if (!submitted) promise.reject("ERR_METRONOME", "Audio worker is closed", null)
   }
 
-  private fun validate(bpm: Int, meter: String, divisions: Int, accent: Boolean, exercise: Int): Rhythm {
-    require(bpm in 10..500 && meter in listOf("2/4", "3/4", "4/4", "6/8") && divisions in 1..4)
-    return Rhythm(meter, divisions, accent, exercise)
-  }
-
-  private fun start(bpm: Int, rhythm: Rhythm) {
+  private fun start(rhythm: Rhythm) {
     val minimum = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
     check(minimum > 0)
     val output = AudioTrack.Builder()
@@ -192,7 +208,7 @@ class MetronomeModule : Module() {
       .build()
     val playing = try {
       check(output.state == AudioTrack.STATE_INITIALIZED)
-      Playback(output, bpm, rhythm).also {
+      Playback(output, rhythm).also {
         it.fill(0)
         output.play()
       }
