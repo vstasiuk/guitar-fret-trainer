@@ -13,11 +13,11 @@ import { useAnimateSection } from './sectionMotion';
 import { progressKeys } from './progressStorageKeys';
 import { queueProgressOperation, waitForProgressWrites } from './progressStorageQueue';
 
-type Preset = { id: string; name: string; settings: MetronomeSettings };
+export type Preset = { id: string; name: string; settings: MetronomeSettings };
 const storageKey = progressKeys.rhythms;
 const quickTempos = [40, 60, 80, 100, 120];
 
-async function loadPresets(): Promise<Preset[]> {
+export async function loadPresets(): Promise<Preset[]> {
   await waitForProgressWrites();
   const raw = await AsyncStorage.getItem(storageKey);
   const rows: unknown = raw === null ? [] : JSON.parse(raw);

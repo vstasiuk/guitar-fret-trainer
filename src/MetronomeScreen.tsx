@@ -11,13 +11,16 @@ import { metronomeTranslations } from './metronomeTranslations';
 import { useMetronomePlayback } from './useMetronomePlayback';
 import { TempoDial } from './TempoDial';
 import { MetronomeClicks } from './MetronomeClicks';
+import { MetronomeTrackPanel } from './MetronomeTrackPanel';
+import { metronomeTrackTranslations } from './metronomeTrackTranslations';
+import type { MetronomeTrack } from './metronomeTracks';
 
 const key = 'metronome-settings.v1';
 
-function Button({ label, accessibilityLabel, selected, disabled, stopping, onPress }: {label: string; accessibilityLabel?: string; selected?: boolean; disabled?: boolean; stopping?: boolean; onPress(): void}) {
+function Button({ label, accessibilityLabel, selected, disabled, stopping, tab, onPress }: {label: string; accessibilityLabel?: string; selected?: boolean; disabled?: boolean; stopping?: boolean; tab?: boolean; onPress(): void}) {
   const styles = useStyles();
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{selected, disabled}} disabled={disabled} onPress={onPress}
-    style={[styles.button, selected && styles.selected, stopping && styles.stopButton, disabled && styles.disabled]}><Text style={[styles.buttonText, selected && styles.selectedText, stopping && styles.stopText]}>{label}</Text></Pressable>;
+    style={[styles.button, tab && styles.tab, selected && styles.selected, stopping && styles.stopButton, disabled && styles.disabled]}><Text style={[styles.buttonText, selected && styles.selectedText, stopping && styles.stopText]}>{label}</Text></Pressable>;
 }
 
 export function MetronomeScreen({ language, onDialAdjustingChange }: {
@@ -31,10 +34,12 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
   const presetSettings = useRef<MetronomeSettings>(undefined);
   const [previewBpm, setPreviewBpm] = useState<number>();
   const [ready, setReady] = useState(false);
-  const [practice, setPractice] = useState(false);
+  const [tab, setTab] = useState<'regular' | 'practice' | 'tracks'>('regular');
+  const [track, setTrack] = useState<MetronomeTrack>();
+  const trackTab = tab === 'tracks';
   const [exercise, setExercise] = useState<number>();
   const [exerciseTempos, setExerciseTempos] = useState<Record<number, number>>({});
-  const { available, playing, busy, error, beat, active, pending, start: startPlayback, update, stop } = useMetronomePlayback();
+  const { available, tracksAvailable, playing, busy, error, beat, active, pending, start: startPlayback, startTrack, update, stop } = useMetronomePlayback();
   const taps = useRef<number[]>([]);
 
   useEffect(() => {
@@ -54,7 +59,9 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
     }
   }, [exercise, playing, previewBpm, settings, update]);
 
-  const tempoLocked = !ready || busy;
+  const runningTrack = playing || busy ? track : undefined;
+  const transportLocked = !ready || busy;
+  const tempoLocked = transportLocked || !!runningTrack;
   const adjusting = previewBpm !== undefined;
   const locked = tempoLocked || adjusting;
 
@@ -97,7 +104,10 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
     presetSettings.current = next;
     saveSettings(next);
     setExercise(index);
-    if (!active.current) void startPlayback(next, index);
+    if (!active.current) {
+      setTrack(undefined);
+      startPlayback(next, index);
+    }
   }
 
   function commitTempo(value: number) {
@@ -109,100 +119,125 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
   }
 
   const audibleBeat = playing && beat.beat >= 0 ? beat : undefined;
+  const trackBpm = runningTrack ? audibleBeat?.bpm ?? runningTrack.blocks[0].settings.bpm : undefined;
   const displayMeter = audibleBeat?.meter ?? settings.meter;
   const displayDivisions = audibleBeat?.divisions ?? settings.subdivision;
   const count = beatsInBar(displayMeter);
   const divisions: Subdivision[] = settings.meter === '6/8' ? [1,3] : [1,2,3,4];
 
+  function playTrack(next: MetronomeTrack) {
+    if (!tracksAvailable || !ready || active.current || pending.current) return;
+    setTrack(next);
+    startTrack(next);
+  }
+
+  function startRegular() {
+    setTrack(undefined);
+    startPlayback(latestSettings.current, exercise);
+  }
+
   return <View style={styles.panel}>
-    <View style={styles.row}>
-      <Button label={t.regular} selected={!practice} onPress={()=>setPractice(false)}/>
-      <Button label={t.practice} selected={practice} onPress={()=>setPractice(true)}/>
+    <View style={styles.tabs}>
+      <Button tab label={t.regular} selected={tab === 'regular'} onPress={() => setTab('regular')} />
+      <Button tab label={t.practice} selected={tab === 'practice'} onPress={() => setTab('practice')} />
+      <Button tab label={metronomeTrackTranslations[language].tracks} selected={trackTab} onPress={() => setTab('tracks')} />
     </View>
-    <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.big}>{previewBpm ?? settings.bpm}<Text style={styles.bpmUnit}> BPM</Text></Text>
-    <View style={styles.beatRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{Array.from({length:count},(_,i) => {
-      const current = audibleBeat?.beat === i;
-      const accented = current && (audibleBeat?.subdivision === 0 ? audibleBeat.sound === 2 : false);
-      return <View key={i} style={styles.beatGroup}>
-        <View style={[styles.beatCircle, current && (accented ? styles.accent : styles.selected)]}>
-          <Text style={[styles.buttonText, current && (accented ? styles.accentText : styles.selectedText)]}>{displayMeter === '6/8' ? i * 3 + 1 : i + 1}</Text>
-        </View>
-        <View style={styles.dots}>{Array.from({length:displayDivisions},(_,j) =>
-          <View key={j} style={[styles.dot, current && audibleBeat?.subdivision === j && styles.dotOn]}/>)}</View>
-      </View>;
-    })}</View>
-    <TempoDial bpm={settings.bpm} preview={previewBpm} label={t.speed} hint={t.dialHint}
-      disabled={tempoLocked} onPreview={setPreviewBpm} onCommit={commitTempo} onAdjustingChange={onDialAdjustingChange}
-      transport={
-        <Pressable accessibilityRole="button" accessibilityLabel={playing ? t.stop : t.start}
-          accessibilityState={{ disabled: !available || tempoLocked || adjusting }}
-          disabled={!available || tempoLocked || adjusting}
-          onPress={() => { if (playing) void stop(); else void startPlayback(latestSettings.current, exercise); }}
-          style={({ pressed }) => [styles.transport, playing ? styles.stopButton : styles.selected,
-            (!available || tempoLocked || adjusting) && styles.disabled, pressed && styles.transportPressed]}>
-          <View pointerEvents="none" style={playing ? styles.stopIcon : styles.playIcon} />
-        </Pressable>
-      } />
-    <MetronomePresets language={language} settings={settings} canSave={ready && !busy && !adjusting}
-      canPlay={available && ready && !busy && !adjusting} canSetTempo={!locked}
-      onSetTempo={commitTempo} onPlay={next => {
-        if (pending.current || adjusting) return;
-        setPractice(false);
-        apply(next);
-      }} />
-    {!available && <Text style={styles.muted}>{t.unavailable}</Text>}
     {error && <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.error}</Text>}
-    <Text style={styles.label}>{t.meter}</Text>
-    <View style={styles.row}>{meters.map(meter=><Button key={meter} label={meter} selected={settings.meter===meter} disabled={locked} onPress={() => selectMeter(meter)}/>)}</View>
-    <Text style={styles.muted}>{t.meters[meters.indexOf(settings.meter)]}</Text>
-    <Text style={styles.label}>{t.division}</Text>
-    <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
-    <Text style={styles.muted}>{t.divisions[settings.subdivision-1]}</Text>
-    <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><ThemedSwitch accessibilityLabel={t.accent} value={beatSound(settings, 0) === 'strong'} disabled={locked}
-      onValueChange={accent => change(withBeatSound(latestSettings.current, 0, accent ? 'strong' : 'normal'))}/></View>
-    <MetronomeClicks language={language} settings={settings} disabled={locked} onChange={change} />
-    <View style={styles.tempoActions}>
-      <Button label="−1" accessibilityLabel={`${t.speed} −1 BPM`}
-        disabled={tempoLocked || adjusting || settings.bpm <= minTempo} onPress={() => commitTempo(latestSettings.current.bpm - 1)} />
-      <Pressable accessibilityRole="button" accessibilityLabel={t.tap} accessibilityHint={t.tapHint}
-        accessibilityState={{ disabled: locked }} disabled={locked} onPress={tap}
-        style={({ pressed }) => [styles.tapArea, pressed && styles.tapPressed, locked && styles.disabled]}>
-        <Text style={styles.buttonText}>{t.tap}</Text>
-      </Pressable>
-      <Button label="+1" accessibilityLabel={`${t.speed} +1 BPM`}
-        disabled={tempoLocked || adjusting || settings.bpm >= maxTempo} onPress={() => commitTempo(latestSettings.current.bpm + 1)} />
+    <View style={[styles.content, !trackTab && styles.hidden]}>
+      <MetronomeTrackPanel language={language} settings={settings} visible={trackTab} available={tracksAvailable}
+        canPlay={tracksAvailable && ready && !busy && !playing} canStop={playing}
+        activeTrack={runningTrack} position={beat.block >= 0 ? beat : undefined}
+        onPlay={playTrack} onStop={() => void stop()} />
     </View>
-    {practice && <>
-      <Text style={styles.label}>{t.choose}</Text>
-      {rhythmPresets.map((item,i)=><View key={item.id} style={styles.exercise}>
-        <Text style={styles.label}>{t.exercises[i][0]} · {exerciseTempos[i] ?? item.bpm} BPM</Text>
-        <Text style={styles.muted}>{t.exercises[i][1]}</Text>
-        <Text style={styles.muted}>{t.speed}</Text>
-        <View style={styles.row}>
-          <Button label="−5" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) <= minTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-5)}/>
-          <Button label="−1" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) <= minTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-1)}/>
-          <Button label="+1" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) >= maxTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+1)}/>
-          <Button label="+5" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) >= maxTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+5)}/>
-        </View>
-        <View style={styles.row}>{item.pattern.map((stroke,j) => {
-          const audible = audibleBeat?.exercise === i;
-          const current = audible && audibleBeat.beat * audibleBeat.divisions + audibleBeat.subdivision === j;
-          const shownStroke = audible && 'nextPattern' in item && audibleBeat.bar % 2 === 1 ? item.nextPattern[j] : stroke;
-          return <View key={j} style={[styles.stroke, current && styles.selected]}>
-            <Text style={[styles.muted, current && styles.selectedText]}>{j % item.subdivision === 0 ? Math.floor(j / item.subdivision) + 1 : '+'}</Text>
-            <Text style={[styles.buttonText, current && styles.selectedText]}>{shownStroke}</Text>
-          </View>;
-        })}</View>
-        {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
-        <Button label={exercise===i && playing ? t.stop : t.apply} selected={exercise===i} stopping={exercise===i && playing} disabled={tempoLocked || adjusting || !available} onPress={()=>{ if (exercise===i && playing) void stop(); else apply(exerciseSettings(latestSettings.current, i, exerciseTempos[i]), i); }}/>
-      </View>)}
-      <Text style={styles.muted}>{t.count}</Text>
-    </>}
+    <View style={[styles.content, trackTab && styles.hidden]}>
+      <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.big}>{trackBpm ?? previewBpm ?? settings.bpm}<Text style={styles.bpmUnit}> BPM</Text></Text>
+      <View style={styles.beatRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{Array.from({length:count},(_,i) => {
+        const current = audibleBeat?.beat === i;
+        const accented = current && (audibleBeat?.subdivision === 0 ? audibleBeat.sound === 2 : false);
+        return <View key={i} style={styles.beatGroup}>
+          <View style={[styles.beatCircle, current && (accented ? styles.accent : styles.selected)]}>
+            <Text style={[styles.buttonText, current && (accented ? styles.accentText : styles.selectedText)]}>{displayMeter === '6/8' ? i * 3 + 1 : i + 1}</Text>
+          </View>
+          <View style={styles.dots}>{Array.from({length:displayDivisions},(_,j) =>
+            <View key={j} style={[styles.dot, current && audibleBeat?.subdivision === j && styles.dotOn]}/>)}</View>
+        </View>;
+      })}</View>
+      <TempoDial bpm={trackBpm ?? settings.bpm} preview={previewBpm} label={t.speed} hint={t.dialHint}
+        disabled={tempoLocked} onPreview={setPreviewBpm} onCommit={commitTempo} onAdjustingChange={onDialAdjustingChange}
+        transport={
+          <Pressable accessibilityRole="button" accessibilityLabel={playing ? t.stop : t.start}
+            accessibilityState={{ disabled: !available || transportLocked || adjusting }}
+            disabled={!available || transportLocked || adjusting}
+            onPress={() => { if (playing) void stop(); else startRegular(); }}
+            style={({ pressed }) => [styles.transport, playing ? styles.stopButton : styles.selected,
+              (!available || transportLocked || adjusting) && styles.disabled, pressed && styles.transportPressed]}>
+            <View pointerEvents="none" style={playing ? styles.stopIcon : styles.playIcon} />
+          </Pressable>
+        } />
+      <MetronomePresets language={language} settings={settings} canSave={ready && !busy && !adjusting}
+        canPlay={available && !locked} canSetTempo={!locked}
+        onSetTempo={commitTempo} onPlay={next => {
+          if (pending.current || adjusting) return;
+          setTab('regular');
+          apply(next);
+        }} />
+      {!available && <Text style={styles.muted}>{t.unavailable}</Text>}
+      <Text style={styles.label}>{t.meter}</Text>
+      <View style={styles.row}>{meters.map(meter=><Button key={meter} label={meter} selected={settings.meter===meter} disabled={locked} onPress={() => selectMeter(meter)}/>)}</View>
+      <Text style={styles.muted}>{t.meters[meters.indexOf(settings.meter)]}</Text>
+      <Text style={styles.label}>{t.division}</Text>
+      <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
+      <Text style={styles.muted}>{t.divisions[settings.subdivision-1]}</Text>
+      <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><ThemedSwitch accessibilityLabel={t.accent} value={beatSound(settings, 0) === 'strong'} disabled={locked}
+        onValueChange={accent => change(withBeatSound(latestSettings.current, 0, accent ? 'strong' : 'normal'))}/></View>
+      <MetronomeClicks language={language} settings={settings} disabled={locked} onChange={change} />
+      <View style={styles.tempoActions}>
+        <Button label="−1" accessibilityLabel={`${t.speed} −1 BPM`}
+          disabled={tempoLocked || adjusting || settings.bpm <= minTempo} onPress={() => commitTempo(latestSettings.current.bpm - 1)} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t.tap} accessibilityHint={t.tapHint}
+          accessibilityState={{ disabled: locked }} disabled={locked} onPress={tap}
+          style={({ pressed }) => [styles.tapArea, pressed && styles.tapPressed, locked && styles.disabled]}>
+          <Text style={styles.buttonText}>{t.tap}</Text>
+        </Pressable>
+        <Button label="+1" accessibilityLabel={`${t.speed} +1 BPM`}
+          disabled={tempoLocked || adjusting || settings.bpm >= maxTempo} onPress={() => commitTempo(latestSettings.current.bpm + 1)} />
+      </View>
+      {tab === 'practice' && <>
+        <Text style={styles.label}>{t.choose}</Text>
+        {rhythmPresets.map((item,i)=><View key={item.id} style={styles.exercise}>
+          <Text style={styles.label}>{t.exercises[i][0]} · {exerciseTempos[i] ?? item.bpm} BPM</Text>
+          <Text style={styles.muted}>{t.exercises[i][1]}</Text>
+          <Text style={styles.muted}>{t.speed}</Text>
+          <View style={styles.row}>
+            <Button label="−5" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) <= minTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-5)}/>
+            <Button label="−1" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) <= minTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-1)}/>
+            <Button label="+1" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) >= maxTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+1)}/>
+            <Button label="+5" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) >= maxTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+5)}/>
+          </View>
+          <View style={styles.row}>{item.pattern.map((stroke,j) => {
+            const audible = audibleBeat?.exercise === i;
+            const current = audible && audibleBeat.beat * audibleBeat.divisions + audibleBeat.subdivision === j;
+            const shownStroke = audible && 'nextPattern' in item && audibleBeat.bar % 2 === 1 ? item.nextPattern[j] : stroke;
+            return <View key={j} style={[styles.stroke, current && styles.selected]}>
+              <Text style={[styles.muted, current && styles.selectedText]}>{j % item.subdivision === 0 ? Math.floor(j / item.subdivision) + 1 : '+'}</Text>
+              <Text style={[styles.buttonText, current && styles.selectedText]}>{shownStroke}</Text>
+            </View>;
+          })}</View>
+          {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
+          <Button label={exercise===i && playing ? t.stop : t.apply} selected={exercise===i} stopping={exercise===i && playing} disabled={tempoLocked || adjusting || !available} onPress={()=>{ if (exercise===i && playing) void stop(); else apply(exerciseSettings(latestSettings.current, i, exerciseTempos[i]), i); }}/>
+        </View>)}
+        <Text style={styles.muted}>{t.count}</Text>
+      </>}
+    </View>
   </View>;
 }
 
 const useStyles = themedStyles(palette => StyleSheet.create({
   panel:{backgroundColor:palette.surface,borderColor:palette.border,borderWidth:StyleSheet.hairlineWidth,borderRadius:20,padding:16,gap:12},
+  content:{gap:12},
+  hidden:{display:'none'},
+  tabs:{flexDirection:'row',flexWrap:'wrap',gap:6},
+  tab:{flexBasis:'auto',paddingHorizontal:8},
   row:{flexDirection:'row',gap:6,alignItems:'stretch'},
   button:{flexGrow:1,flexBasis:0,minWidth:44,minHeight:46,padding:6,borderRadius:10,backgroundColor:palette.tint,justifyContent:'center',alignItems:'center'},
   transport:{width:64,height:64,borderRadius:32,justifyContent:'center',alignItems:'center'},

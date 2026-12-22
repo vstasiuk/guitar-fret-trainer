@@ -2,6 +2,7 @@ import { normalizeLearningProgress } from './learningPath.ts';
 import { normalizeChordPractice } from './chordPractice.ts';
 import { getCatalog } from './chords.ts';
 import { normalizeMetronome } from './metronome.ts';
+import { readTracks } from './metronomeTracks.ts';
 import { disambiguatePresetNames } from './metronomePresetNames.ts';
 import { positionAt, strings } from './music.ts';
 import { isProgressKey, progressKeys } from './progressStorageKeys.ts';
@@ -91,6 +92,10 @@ function normalizeValue(key: string, value: unknown) {
   }
   if (key === progressKeys.chords) return chordHistory(value);
   if (key === progressKeys.rhythms) return rhythmPresets(value);
+  if (key === progressKeys.tracks) {
+    try { return readTracks(value); }
+    catch { throw new InvalidProgressBackup('Invalid metronome tracks'); }
+  }
   if (key === progressKeys.learningPath) return normalizeLearningProgress(record(value));
   const { chordIds, bpm } = record(value);
   requireValid(Array.isArray(chordIds) && count(bpm));
@@ -154,6 +159,11 @@ export function mergeProgressBackup(existing: Row[], incoming: Row[]): Row[] {
       if (merged.completed.length > local.completed.length || merged.started !== local.started) {
         changes.push([key, merged]);
       }
+    } else if (key === progressKeys.tracks) {
+      const local = readTracks(saved);
+      const ids = new Set(local.map(track => track.id));
+      const added = readTracks(value).filter(track => !ids.has(track.id));
+      if (added.length) changes.push([key, [...local, ...added]]);
     } else if (key === progressKeys.rhythms) {
       const local = rhythmPresets(saved);
       const ids = new Set(local.map(preset => preset.id));

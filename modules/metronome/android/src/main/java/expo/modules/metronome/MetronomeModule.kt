@@ -44,17 +44,54 @@ private data class Rhythm(val bpm: Int, val meter: String, val divisions: Int, v
   }
 }
 
-private data class Beat(val frame: Long, val index: Int, val subdivision: Int, val bar: Int, val rhythm: Rhythm, val sound: Int) {
+private data class Track(val loop: Boolean, val blocks: List<Block>) {
+  data class Block(val rhythm: Rhythm, val bars: Int, val ramp: Ramp?) {
+    data class Ramp(val every: Int, val step: Int, val maxBpm: Int)
+
+    fun bpm(bar: Int): Int {
+      val increase = ramp ?: return rhythm.bpm
+      return minOf(increase.maxBpm.toLong(), rhythm.bpm + (bar / increase.every).toLong() * increase.step).toInt()
+    }
+  }
+
+  companion object {
+    fun decode(json: JSONObject): Track {
+      val blocks = json.getJSONArray("blocks")
+      require(blocks.length() > 0)
+      val decoded = List(blocks.length()) { index ->
+        val block = blocks.getJSONObject(index)
+        val rhythm = Rhythm.decode(block.getJSONObject("rhythm"))
+        val bars = block.getInt("bars")
+        require(bars > 0)
+        val ramp = block.optJSONObject("ramp")?.let {
+          val every = it.getInt("every")
+          val step = it.getInt("step")
+          val maxBpm = it.getInt("maxBpm")
+          require(every > 0 && step in 1..500 && maxBpm in rhythm.bpm..500)
+          Block.Ramp(every, step, maxBpm)
+        }
+        Block(rhythm, bars, ramp)
+      }
+      return Track(json.getBoolean("loop"), decoded)
+    }
+  }
+}
+
+private data class Beat(val frame: Long, val index: Int, val subdivision: Int, val bar: Int,
+                        val rhythm: Rhythm, val sound: Int, val bpm: Int, val block: Int) {
   fun event() = mapOf(
     "beat" to index, "subdivision" to subdivision, "bar" to bar, "meter" to rhythm.meter,
-    "divisions" to rhythm.divisions, "sound" to sound, "exercise" to rhythm.exercise
+    "divisions" to rhythm.divisions, "sound" to sound, "exercise" to rhythm.exercise, "bpm" to bpm, "block" to block
   )
 }
 
-private class Playback(val output: AudioTrack, initialRhythm: Rhythm) {
+private class Playback(val output: AudioTrack, initialRhythm: Rhythm, private val track: Track? = null) {
   private var requested = initialRhythm
   private var step = initialRhythm.bpm / (sampleRate * 60.0)
-  private var requestedStep = step
+  private var bpm = initialRhythm.bpm
+  private var block = 0
+  var finishFrame: Long? = null
+    private set
   private var rhythm = initialRhythm
   // Keep the fractional beat when BPM changes. Latch the rhythm on primary clicks.
   private var phase = 1.0
@@ -72,9 +109,9 @@ private class Playback(val output: AudioTrack, initialRhythm: Rhythm) {
   private val bufferFrames = output.bufferSizeInFrames
 
   fun update(rhythm: Rhythm, onBeat: Boolean) {
-    requestedStep = rhythm.bpm / (sampleRate * 60.0)
+    if (track != null) return
     requested = rhythm
-    if (!onBeat) step = requestedStep
+    if (!onBeat) setTempo(rhythm.bpm)
   }
 
   fun fill(position: Long) {
@@ -95,20 +132,17 @@ private class Playback(val output: AudioTrack, initialRhythm: Rhythm) {
 
   private fun render() {
     for (i in pcm.indices) {
+      if (finishFrame != null) {
+        pcm[i] = 0
+        continue
+      }
       if (phase >= 1) {
         phase -= 1
-        step = requestedStep
-        val newExercise = requested.exercise >= 0 && requested.exercise != rhythm.exercise
-        if (beat < 0 || newExercise) {
-          beat = 0
-          bar = 0
-        } else if (requested.meter != rhythm.meter || beat + 1 == rhythm.beats) {
-          beat = 0
-          bar += 1
-        } else {
-          beat += 1
+        if (!advanceBeat()) {
+          finishFrame = written + i
+          pcm[i] = 0
+          continue
         }
-        rhythm = requested
         subdivision = -1
       }
       val tick = (phase * rhythm.divisions).toInt()
@@ -116,11 +150,49 @@ private class Playback(val output: AudioTrack, initialRhythm: Rhythm) {
         subdivision = tick
         click = rhythm.sound(beat, tick)
         clickOffset = if (click == 3) 1200 else 0
-        events.addLast(Beat(written + i, beat, tick, bar, rhythm, click))
+        events.addLast(Beat(written + i, beat, tick, bar, rhythm, click, bpm, if (track == null) -1 else block))
       }
       pcm[i] = if (clickOffset < 1200) clicks[click][clickOffset++] else 0
       phase += step
     }
+  }
+
+  private fun setTempo(value: Int) {
+    bpm = value
+    step = value / (sampleRate * 60.0)
+  }
+
+  private fun advanceBeat(): Boolean {
+    if (track != null) {
+      beat += 1
+      if (beat == rhythm.beats) {
+        beat = 0
+        bar += 1
+        if (bar == track.blocks[block].bars) {
+          if (block + 1 < track.blocks.size) block += 1
+          else if (track.loop) block = 0
+          else return false
+          bar = 0
+        }
+        val next = track.blocks[block]
+        rhythm = next.rhythm
+        setTempo(next.bpm(bar))
+      }
+      return true
+    }
+    val newExercise = requested.exercise >= 0 && requested.exercise != rhythm.exercise
+    if (beat < 0 || newExercise) {
+      beat = 0
+      bar = 0
+    } else if (requested.meter != rhythm.meter || beat + 1 == rhythm.beats) {
+      beat = 0
+      bar += 1
+    } else {
+      beat += 1
+    }
+    rhythm = requested
+    setTempo(rhythm.bpm)
+    return true
   }
 
   fun position(): Long {
@@ -160,12 +232,17 @@ class MetronomeModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("Metronome")
-    Events("onBeat", "onPlaybackError")
+    Events("onBeat", "onPlaybackError", "onTrackEnd")
     AsyncFunction("startPattern") { settings: String, promise: Promise ->
       submit(promise) {
         val rhythm = Rhythm.decode(JSONObject(settings))
-        stop()
         start(rhythm)
+      }
+    }
+    AsyncFunction("startTrack") { settings: String, promise: Promise ->
+      submit(promise) {
+        val track = Track.decode(JSONObject(settings))
+        start(track.blocks.first().rhythm, track)
       }
     }
     AsyncFunction("updatePattern") { settings: String, onBeat: Boolean, promise: Promise ->
@@ -197,7 +274,8 @@ class MetronomeModule : Module() {
     if (!submitted) promise.reject("ERR_METRONOME", "Audio worker is closed", null)
   }
 
-  private fun start(rhythm: Rhythm) {
+  private fun start(rhythm: Rhythm, track: Track? = null) {
+    stop()
     val minimum = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
     check(minimum > 0)
     val output = AudioTrack.Builder()
@@ -208,7 +286,7 @@ class MetronomeModule : Module() {
       .build()
     val playing = try {
       check(output.state == AudioTrack.STATE_INITIALIZED)
-      Playback(output, rhythm).also {
+      Playback(output, rhythm, track).also {
         it.fill(0)
         output.play()
       }
@@ -224,13 +302,17 @@ class MetronomeModule : Module() {
         if (playback !== playing) return
         try {
           val position = playing.position()
+          val end = playing.finishFrame
+          if (end != null && position >= end) {
+            finish(run, "onTrackEnd")
+            return
+          }
           playing.fill(position)
           playing.latestBeat(position)?.let { beat ->
             main.post { if (activeRun === run) sendEvent("onBeat", beat.event()) }
           }
         } catch (_: Exception) {
-          stop(invalidateRun = false)
-          main.post { if (activeRun === run) sendEvent("onPlaybackError", emptyMap<String, Any>()) }
+          finish(run, "onPlaybackError")
           return
         }
         audio.postDelayed(this, 8)
@@ -238,6 +320,11 @@ class MetronomeModule : Module() {
     }
     ticker = callback
     audio.post(callback)
+  }
+
+  private fun finish(run: Any, event: String) {
+    stop(invalidateRun = false)
+    main.post { if (activeRun === run) sendEvent(event, emptyMap<String, Any>()) }
   }
 
   private fun stop(invalidateRun: Boolean = true) {
