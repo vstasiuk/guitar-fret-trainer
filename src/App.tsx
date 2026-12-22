@@ -63,12 +63,12 @@ import { MetronomeScreen } from './MetronomeScreen';
 import { metronomeTranslations } from './metronomeTranslations';
 import { TunerScreen } from './TunerScreen';
 import { guitarPracticeTranslations } from './guitarPracticeTranslations';
-import { useGuitarAutoAdvance } from './useGuitarAutoAdvance';
+import { useQuestionAutoAdvance } from './useQuestionAutoAdvance';
 import { useGuitarPractice } from './useGuitarPractice';
 import { GuitarPracticeScreenAwake } from './GuitarPracticeScreenAwake';
 import { useQuestionTimer } from './useQuestionTimer';
 import { ProgressBackupSettings } from './ProgressBackupSettings';
-import { createSession, finishQuestion, switchFindInput, updateFindSearchDisplay } from './practiceSession';
+import { autoAdvanceAnswer, createSession, finishQuestion, switchFindInput, updateFindSearchDisplay } from './practiceSession';
 import type { Session } from './practiceSession';
 import { tunerTranslations } from './tunerTranslations';
 import { themeTranslations } from './themeTranslations';
@@ -268,6 +268,17 @@ function NoteSoundSettings({ settings, update }: { settings: Settings; update: (
   }} />;
 }
 
+function AutoAdvanceSettings({ settings, update, guitar = false }: {
+  settings: Settings;
+  update: (settings: Settings) => void;
+  guitar?: boolean;
+}) {
+  const text = guitarPracticeTranslations[settings.language];
+  const key = guitar ? 'guitarAutoAdvance' : 'touchAutoAdvance';
+  return <SettingsSwitch icon="→" label={guitar ? text.autoAdvance : text.touchAutoAdvance} value={settings[key]}
+    onChange={value => update({ ...settings, [key]: value })} />;
+}
+
 function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
   const styles = useStyles();
   const text = translations[settings.language];
@@ -290,6 +301,8 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
     <CollapsibleSettingsGroup title={text.exercises.name} icon="♪" initiallyExpanded={false}
       summary={text.noteFormats[getNameAnswerFormat(settings)]}>
       <NameNoteSettings settings={settings} update={update} />
+      <SettingsDivider />
+      <AutoAdvanceSettings settings={settings} update={update} />
     </CollapsibleSettingsGroup>
     <CollapsibleSettingsGroup title={text.exercises.find} icon="◎" initiallyExpanded={false}
       summary={settings.findMode === 'string' ? text.findOnString : text.findAll}>
@@ -306,8 +319,8 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
         onStaffChange={visible => update(useGuitarInput
           ? { ...settings, guitarStaff: visible } : { ...settings, touchFindStaff: visible })} />
       <SettingsDivider />
-      <SettingsSwitch icon="→" label={guitar.autoAdvance} value={settings.guitarAutoAdvance}
-        onChange={guitarAutoAdvance => update({ ...settings, guitarAutoAdvance })} />
+      <AutoAdvanceSettings settings={settings} update={update} />
+      {settings.findMode === 'string' && <AutoAdvanceSettings settings={settings} update={update} guitar />}
     </CollapsibleSettingsGroup>
     <CollapsibleSettingsGroup title={text.settingsFretboard} icon="≡">
       <SettingsLabel icon="≡" label={text.strings} />
@@ -498,7 +511,7 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   const { index, firstTry, mistake, solvedBy, hint } = progress;
   const question = questions[index];
   const autoAdvance = guitar && solvedBy === 'guitar' && settings.guitarAutoAdvance;
-  useGuitarAutoAdvance(autoAdvance ? question : undefined, advance);
+  useQuestionAutoAdvance(autoAdvance ? question : undefined, advance);
   const guitarPractice = useGuitarPractice(guitar && !!question, () => guitarAudio?.stop(), pitch => {
     if (guitar) submit(pitch);
   });
@@ -1019,9 +1032,8 @@ function Trainer() {
   const [session, setSession] = useState<Session | null>(null);
   const [exerciseSettingsOpen, setExerciseSettingsOpen] = useState(false);
   const sessionDisplay = exerciseAnswerDisplay(settings, session?.exercise ?? 'name');
-  const pendingGuitarAnswer = page === 'quiz' && !exerciseSettingsOpen && session?.guitar && settings.guitarAutoAdvance
-    ? session.answers[session.index] : undefined;
-  useGuitarAutoAdvance(pendingGuitarAnswer?.guitar ? pendingGuitarAnswer : undefined, () => {
+  const automaticAnswer = page === 'quiz' && session ? autoAdvanceAnswer(session, settings) : undefined;
+  useQuestionAutoAdvance(exerciseSettingsOpen ? undefined : automaticAnswer, () => {
     if (session) advanceSession(session);
   });
   const guitarPractice = useGuitarPractice(page === 'quiz' && !exerciseSettingsOpen && !!session?.guitar, () => guitarAudio?.stop(), pitch => {
@@ -1351,11 +1363,11 @@ function Trainer() {
       {(guitarPractice.status === 'error' || guitarPractice.status === 'denied') &&
         <Button onPress={guitarPractice.retry}>{guitarText.retry}</Button>}
     </>;
-    const questionActions = feedback ? (
+    const questionActions = feedback && findingAll && automaticAnswer ? null : feedback ? (
       <>
         {feedback.guitar ? <GuitarAnswerFeedback label={correctFeedback} />
           : !findingAll && <Text accessibilityLiveRegion="polite" style={styles.feedback}>{correctFeedback}</Text>}
-        {!(guitar && settings.guitarAutoAdvance && feedback.guitar) && (
+        {!automaticAnswer && (
           <Button onPress={() => advanceSession(activeSession)}>{index === questions.length - 1 ? text.showResults : text.next}</Button>
         )}
       </>
@@ -1503,8 +1515,7 @@ function Trainer() {
                     }} />
                 )}
                 <NoteSoundSettings settings={settings} update={updateSettings} />
-                {findingOnString && <SettingsSwitch icon="→" label={guitarText.autoAdvance} value={settings.guitarAutoAdvance}
-                  onChange={guitarAutoAdvance => updateSettings({ ...settings, guitarAutoAdvance })} />}
+                <AutoAdvanceSettings settings={settings} update={updateSettings} guitar={guitar} />
                 <Button onPress={() => setExerciseSettingsOpen(false)}>{text.practiceSettingsDone}</Button>
               </View>
             </ScrollView>

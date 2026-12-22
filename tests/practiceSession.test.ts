@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { positionAt } from '../src/music.ts';
-import { createSession, finishQuestion, switchFindInput, updateFindSearchDisplay } from '../src/practiceSession.ts';
+import { positionAt, readSettings } from '../src/music.ts';
+import { autoAdvanceAnswer, createSession, finishQuestion, switchFindInput, updateFindSearchDisplay } from '../src/practiceSession.ts';
 
 const questions = [positionAt(6, 3), positionAt(2, 1), positionAt(1, 5)];
 
@@ -71,4 +71,34 @@ test('switching to exact pitch rechecks the unfinished find-all search and keeps
   assert.deepEqual(updated.search, { found: [], hadMistake: true });
   const answered = { ...session, answers: [...session.answers, { correct: true, display: 'letters' as const }] };
   assert.equal(updateFindSearchDisplay(answered, 'letters', 'staff'), answered);
+});
+
+test('on-screen auto-advance defaults on and can be saved independently of guitar mode', () => {
+  const legacy = readSettings('{"guitarAutoAdvance":false}');
+  assert.equal(legacy.touchAutoAdvance, true);
+  assert.equal(legacy.guitarAutoAdvance, false);
+  assert.equal(readSettings('{"touchAutoAdvance":"false"}').touchAutoAdvance, true);
+  const updated = readSettings(JSON.stringify({ ...legacy, touchAutoAdvance: false, guitarAutoAdvance: true }));
+  assert.equal(updated.touchAutoAdvance, false);
+  assert.equal(updated.guitarAutoAdvance, true);
+});
+
+test('only completed questions auto-advance, using the input that solved them', () => {
+  const touch = { touchAutoAdvance: true, guitarAutoAdvance: false };
+  const guitar = { touchAutoAdvance: false, guitarAutoAdvance: true };
+  for (const exercise of ['name', 'find', 'find-all'] as const) {
+    const session = createSession(exercise, questions, false);
+    assert.equal(autoAdvanceAnswer({ ...session, retrying: true }, touch), undefined);
+    assert.equal(autoAdvanceAnswer({ ...session, answers: [{ correct: false, skipped: true }] }, touch), undefined);
+    const solvedAfterRetry = { correct: false, mistakes: 1 };
+    const completed = { ...session, answers: [solvedAfterRetry] };
+    assert.equal(autoAdvanceAnswer(completed, touch), solvedAfterRetry);
+    assert.equal(autoAdvanceAnswer(completed, guitar), undefined);
+    assert.equal(autoAdvanceAnswer(finishQuestion(completed).session, touch), undefined);
+  }
+  const guitarAnswer = { correct: true, guitar: true };
+  const final = { ...createSession('find', [questions[0]], true), answers: [guitarAnswer] };
+  assert.equal(autoAdvanceAnswer(final, touch), undefined);
+  assert.equal(autoAdvanceAnswer(final, guitar), guitarAnswer);
+  assert.equal(finishQuestion(final).done, true);
 });

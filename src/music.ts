@@ -59,6 +59,7 @@ export type Settings = {
   nameStaff?: boolean;
   guitarStaff: boolean;
   guitarAutoAdvance: boolean;
+  touchAutoAdvance: boolean;
   restartMelodyOnMistake: boolean;
   touchFindStaff?: boolean;
   noteColors: boolean;
@@ -77,6 +78,7 @@ export const defaults: Settings = {
   noteDisplay: 'letters',
   guitarStaff: true,
   guitarAutoAdvance: true,
+  touchAutoAdvance: true,
   restartMelodyOnMistake: false,
   noteColors: false,
   noteSound: true,
@@ -265,6 +267,7 @@ export function readSettings(raw: string | null, fallbackLanguage = defaults.lan
     ...(typeof value.nameStaff === 'boolean' ? { nameStaff: value.nameStaff } : {}),
     guitarStaff: typeof value.guitarStaff === 'boolean' ? value.guitarStaff : defaults.guitarStaff,
     guitarAutoAdvance: typeof value.guitarAutoAdvance === 'boolean' ? value.guitarAutoAdvance : defaults.guitarAutoAdvance,
+    touchAutoAdvance: typeof value.touchAutoAdvance === 'boolean' ? value.touchAutoAdvance : defaults.touchAutoAdvance,
     restartMelodyOnMistake: value.restartMelodyOnMistake === true,
     ...(typeof value.touchFindStaff === 'boolean' ? { touchFindStaff: value.touchFindStaff } : {}),
     noteColors: value.noteColors === true,

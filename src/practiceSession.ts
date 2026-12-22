@@ -1,4 +1,4 @@
-import type { Exercise, NoteDisplay, NoteSearch, Position } from './music';
+import type { Exercise, NoteDisplay, NoteSearch, Position, Settings } from './music';
 
 export type Answer = {
   correct: boolean;
@@ -38,6 +38,13 @@ export function switchFindInput(session: Session, guitar: boolean, setupAccepted
 export function updateFindSearchDisplay(session: Session, previous: NoteDisplay, next: NoteDisplay): Session {
   if (previous === next || session.exercise !== 'find-all' || session.answers[session.index]) return session;
   return { ...session, search: { found: [], hadMistake: session.search.hadMistake }, hintOpen: false };
+}
+
+export function autoAdvanceAnswer(session: Session, settings: Pick<Settings, 'guitarAutoAdvance' | 'touchAutoAdvance'>) {
+  const answer = session.answers[session.index];
+  if (!answer || answer.skipped) return;
+  // An answer solved after a retry still completes the question.
+  if (answer.guitar ? settings.guitarAutoAdvance : settings.touchAutoAdvance) return answer;
 }
 
 export function finishQuestion(session: Session, skipped = false, display?: NoteDisplay) {

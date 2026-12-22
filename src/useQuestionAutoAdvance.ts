@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 
 const feedbackDurationMs = 800;
 
-export function useGuitarAutoAdvance(answeredQuestion: object | undefined, advance: () => void) {
+export function useQuestionAutoAdvance(answeredQuestion: object | undefined, advance: () => void) {
   const advanceCurrent = useEffectEvent(advance);
 
   useLayoutEffect(() => {

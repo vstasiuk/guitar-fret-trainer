@@ -18,7 +18,7 @@ import type { Position, Settings } from './music';
 import { SettingsSegments } from './settingsUI';
 import { translations } from './translations';
 import { TunerScreen } from './TunerScreen';
-import { useGuitarAutoAdvance } from './useGuitarAutoAdvance';
+import { useQuestionAutoAdvance } from './useQuestionAutoAdvance';
 import { useGuitarPractice } from './useGuitarPractice';
 
 type Attempt = {
@@ -94,7 +94,7 @@ export function HarmonyExercise({ exercise = 'harmony', settings, play, stopRefe
   const input = useGuitarPractice(guitar && !!task && !tuning, stopReference, pitch => {
     if (guitar && !tuning) submit(pitch);
   });
-  useGuitarAutoAdvance(complete && guitar && !tuning && settings.guitarAutoAdvance ? task : undefined, advance);
+  useQuestionAutoAdvance(complete && guitar && !tuning && settings.guitarAutoAdvance ? task : undefined, advance);
 
   if (!task) return <View style={styles.card}>
     <Text accessibilityLiveRegion="polite" style={styles.heading}>{t.done}</Text>
