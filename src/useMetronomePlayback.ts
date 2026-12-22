@@ -1,22 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
-import { beatsInBar } from './metronome';
 import type { MetronomeSettings } from './metronome';
 
-type Beat = { beat: number; subdivision: number; bar: number };
-const emptyBeat: Beat = { beat: -1, subdivision: -1, bar: 0 };
+type Beat = Pick<MetronomeSettings, 'meter' | 'accent'> & {
+  beat: number;
+  subdivision: number;
+  divisions: number;
+  bar: number;
+  exercise: number;
+};
+const emptyBeat: Beat = { beat: -1, subdivision: -1, bar: 0, meter: '4/4', divisions: 1, accent: true, exercise: -1 };
+type PlaybackSettings = MetronomeSettings & { exercise: number };
+type PlaybackUpdate = PlaybackSettings & { onBeat: boolean };
+type Configure = (bpm: number, meter: MetronomeSettings['meter'], divisions: number, accent: boolean, exercise: number) => Promise<void>;
+
 const native = requireOptionalNativeModule<{
-  start(bpm: number, beats: number, subdivision: number, accent: boolean): Promise<void>;
+  startLive: Configure;
+  update(...args: [...Parameters<Configure>, onBeat: boolean]): Promise<void>;
   stop(): Promise<void>;
-  addListener(event: 'onBeat', listener: (beat: Beat) => void): { remove(): void };
+  addListener<E extends 'onBeat' | 'onPlaybackError'>(event: E, listener: (event: E extends 'onBeat' ? Beat : object) => void): { remove(): void };
 }>('Metronome');
+const available = typeof native?.startLive === 'function' && typeof native.update === 'function';
 
 let operations = Promise.resolve();
 function enqueue(operation: () => Promise<void>) {
   const result = operations.then(operation);
   operations = result.catch(() => {});
   return result;
+}
+
+function playbackSettings(settings: MetronomeSettings, exercise?: number): PlaybackSettings {
+  return { ...settings, exercise: exercise ?? -1 };
 }
 
 export function useMetronomePlayback() {
@@ -28,12 +43,15 @@ export function useMetronomePlayback() {
   const generation = useRef(0);
   const active = useRef(false);
   const pending = useRef(false);
+  const requested = useRef<PlaybackUpdate>(undefined);
+  const updating = useRef(false);
 
   const stop = useCallback(async () => {
     const needsStop = active.current || pending.current;
     generation.current++;
     active.current = false;
     pending.current = false;
+    requested.current = undefined;
     if (mounted.current) {
       setPlaying(false);
       setBusy(false);
@@ -44,30 +62,34 @@ export function useMetronomePlayback() {
 
   useEffect(() => {
     mounted.current = true;
-    const beats = native?.addListener('onBeat', value => { if (active.current) setBeat(value); });
+    const beats = available ? native?.addListener('onBeat', value => { if (active.current) setBeat(value); }) : undefined;
+    const failures = available ? native?.addListener('onPlaybackError', () => {
+      if (!active.current) return;
+      setError(true);
+      void stop();
+    }) : undefined;
     const lifecycle = AppState.addEventListener('change', state => { if (state !== 'active') void stop(); });
     return () => {
       mounted.current = false;
       beats?.remove();
+      failures?.remove();
       lifecycle.remove();
       void stop();
     };
   }, [stop]);
 
-  async function start(settings: MetronomeSettings, restart = false) {
-    if (!native || !mounted.current || pending.current || (!restart && active.current)) return;
+  async function start(settings: MetronomeSettings, exercise?: number) {
+    if (!native || !available || !mounted.current || pending.current || active.current) return;
     const token = ++generation.current;
+    const next = playbackSettings(settings, exercise);
     pending.current = true;
-    active.current = false;
     setBusy(true);
     setError(false);
-    setPlaying(false);
-    setBeat(emptyBeat);
     try {
       await enqueue(async () => {
         if (token !== generation.current) return;
         active.current = true;
-        await native.start(settings.bpm, beatsInBar(settings.meter), settings.subdivision, settings.accent);
+        await native.startLive(next.bpm, next.meter, next.subdivision, next.accent, next.exercise);
       });
       if (token === generation.current) setPlaying(true);
     } catch {
@@ -83,5 +105,29 @@ export function useMetronomePlayback() {
     }
   }
 
-  return { available: !!native, playing, busy, error, beat, active, pending, start, stop };
+  const update = useCallback((settings: MetronomeSettings, exercise?: number, onBeat = false) => {
+    if (!available || !native || !active.current || pending.current) return;
+    requested.current = { ...playbackSettings(settings, exercise), onBeat };
+    if (updating.current) return;
+    updating.current = true;
+    const token = generation.current;
+    void enqueue(async () => {
+      while (token === generation.current && requested.current) {
+        const next = requested.current;
+        requested.current = undefined;
+        await native.update(next.bpm, next.meter, next.subdivision, next.accent, next.exercise, next.onBeat);
+      }
+    }).catch(() => {
+      if (token === generation.current) {
+        setError(true);
+        void stop();
+      }
+    }).finally(() => {
+      updating.current = false;
+      const next = requested.current;
+      if (next) update(next, next.exercise, next.onBeat);
+    });
+  }, [stop]);
+
+  return { available, playing, busy, error, beat, active, pending, start, update, stop };
 }
