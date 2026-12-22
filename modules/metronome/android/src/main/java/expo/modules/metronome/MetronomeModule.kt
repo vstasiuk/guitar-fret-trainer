@@ -17,6 +17,9 @@ import kotlin.math.sin
 
 private const val sampleRate = 48000
 private const val chunkFrames = 480
+// Leave a gap even at 500 BPM with four subdivisions (30 ms between clicks).
+private const val clickFrames = sampleRate * 28 / 1000
+private const val releaseFrames = sampleRate * 0.006
 private const val lookaheadFrames = 3840
 private const val positionMask = 0xffffffffL
 
@@ -99,7 +102,7 @@ private class Playback(val output: AudioTrack, initialRhythm: Rhythm, private va
   private var subdivision = -1
   private var bar = 0
   private var click = 0
-  private var clickOffset = 1200
+  private var clickOffset = clickFrames
   private val events = ArrayDeque<Beat>()
   private val pcm = ShortArray(chunkFrames)
   private var offset = chunkFrames
@@ -149,10 +152,10 @@ private class Playback(val output: AudioTrack, initialRhythm: Rhythm, private va
       if (tick != subdivision) {
         subdivision = tick
         click = rhythm.sound(beat, tick)
-        clickOffset = if (click == 3) 1200 else 0
+        clickOffset = if (click == 3) clickFrames else 0
         events.addLast(Beat(written + i, beat, tick, bar, rhythm, click, bpm, if (track == null) -1 else block))
       }
-      pcm[i] = if (clickOffset < 1200) clicks[click][clickOffset++] else 0
+      pcm[i] = if (clickOffset < clickFrames) clicks[click][clickOffset++] else 0
       phase += step
     }
   }
@@ -209,9 +212,11 @@ private class Playback(val output: AudioTrack, initialRhythm: Rhythm, private va
   }
 
   private companion object {
-    val clicks = listOf(750.0 to 0.40, 1100.0 to 0.65, 1760.0 to 0.95).map { (hz, volume) ->
-      ShortArray(1200) { i ->
-        val envelope = minOf(1.0, i / 48.0) * exp(-i / (sampleRate * 0.006))
+    val clicks = listOf(750.0 to 0.54, 1100.0 to 0.80, 1760.0 to 0.97).map { (hz, volume) ->
+      ShortArray(clickFrames) { i ->
+        val attack = minOf(1.0, i / 48.0)
+        val release = minOf(1.0, (clickFrames - 1 - i) / releaseFrames)
+        val envelope = attack * exp(-i / (sampleRate * 0.010)) * release
         (32767 * volume * envelope * sin(2 * PI * hz * i / sampleRate)).roundToInt().toShort()
       }
     }

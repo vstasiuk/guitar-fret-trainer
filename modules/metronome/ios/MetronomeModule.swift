@@ -3,6 +3,9 @@ import ExpoModulesCore
 
 private let sampleRate = 48000.0
 private let chunkFrames = 480
+// Leave a gap even at 500 BPM with four subdivisions (30 ms between clicks).
+private let clickFrames = Int(sampleRate * 0.028)
+private let releaseFrames = sampleRate * 0.006
 private let lookaheadFrames = 3840
 
 private struct Rhythm: Decodable {
@@ -97,14 +100,16 @@ private final class Playback {
   private var subdivision = -1
   private var bar = 0
   private var click = 0
-  private var clickOffset = 1200
+  private var clickOffset = clickFrames
   private var events: [Beat] = []
   private(set) var written: Int64 = 0
 
-  private static let clicks = [(750.0, 0.40), (1100.0, 0.65), (1760.0, 0.95)].map { hz, volume in
-    (0..<1200).map { i -> Float in
+  private static let clicks = [(750.0, 0.54), (1100.0, 0.80), (1760.0, 0.97)].map { hz, volume in
+    (0..<clickFrames).map { i -> Float in
       let frame = Double(i)
-      let envelope = min(1, frame / 48) * exp(-frame / (sampleRate * 0.006))
+      let attack = min(1, frame / 48)
+      let release = min(1, Double(clickFrames - 1 - i) / releaseFrames)
+      let envelope = attack * exp(-frame / (sampleRate * 0.010)) * release
       return Float(volume * envelope * sin(2 * Double.pi * hz * frame / sampleRate))
     }
   }
@@ -147,12 +152,12 @@ private final class Playback {
         if tick != subdivision {
           subdivision = tick
           click = rhythm.sound(beat: beat, subdivision: tick)
-          clickOffset = click == 3 ? 1200 : 0
+          clickOffset = click == 3 ? clickFrames : 0
           events.append(Beat(frame: written + Int64(offset), index: beat, subdivision: tick, bar: bar,
                              rhythm: rhythm, sound: click, bpm: bpm, block: track == nil ? -1 : block))
         }
-        samples[offset] = clickOffset < 1200 ? Self.clicks[click][clickOffset] : 0
-        if clickOffset < 1200 { clickOffset += 1 }
+        samples[offset] = clickOffset < clickFrames ? Self.clicks[click][clickOffset] : 0
+        if clickOffset < clickFrames { clickOffset += 1 }
         phase += step
       }
       player.scheduleBuffer(buffer, completionHandler: nil)
