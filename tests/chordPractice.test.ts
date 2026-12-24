@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chordPracticeTurn, chordShapePositions, initialChordPractice, maxPracticeChords, movePracticeChord, normalizeChordPractice } from '../src/chordPractice.ts';
+import { chordPracticeRhythm, chordPracticeTurn, chordShapePositions, initialChordPractice, maxPracticeChords, movePracticeChord, normalizeChordPractice } from '../src/chordPractice.ts';
+import { nativeMetronomeSettings, rhythmPresets } from '../src/metronome.ts';
 import { getCatalog } from '../src/chords.ts';
 
 test('a chord advances with each metronome bar and repeats the sequence in order', () => {
@@ -35,4 +36,24 @@ test('reordering moves only the chosen occurrence and leaves the original sequen
   assert.deepEqual(movePracticeChord(ids, 2, 1), ['Am', 'Dm', 'E', 'Am']);
   assert.equal(movePracticeChord(ids, 0, -1), ids);
   assert.deepEqual(ids, ['Am', 'Dm', 'Am', 'E']);
+});
+
+test('chord transitions use each strum preset subdivision at the chord practice tempo', () => {
+  for (const [index, preset] of rhythmPresets.entries()) {
+    if (!('strumming' in preset)) continue;
+    const draft = normalizeChordPractice({ chordIds: ['Am', 'Dm'], bpm: 85, strum: preset.id });
+    assert.equal(draft.strum, preset.id);
+    const { settings, exercise } = chordPracticeRhythm(draft);
+    const native = nativeMetronomeSettings(settings, exercise);
+    assert.equal(native.exercise, index);
+    assert.equal(native.meter, '4/4');
+    assert.equal(native.divisions, preset.subdivision);
+    assert.equal(native.bpm, 85);
+  }
+
+  const draft = normalizeChordPractice({ chordIds: ['Am', 'Dm'], bpm: 85, strum: 'alternate' });
+  assert.equal(draft.strum, undefined);
+  assert.deepEqual(chordPracticeRhythm(draft), {
+    settings: { bpm: 85, meter: '4/4', subdivision: 1, accent: true }, exercise: undefined,
+  });
 });

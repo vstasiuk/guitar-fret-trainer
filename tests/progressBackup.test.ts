@@ -38,7 +38,7 @@ test('merging preserves the current chord sequence, combines favorites and keeps
     [progressKeys.rhythms, [{ id: 'one', name: 'Practice', settings: initialMetronome }]],
   ];
   const imported = parseProgressBackup(createProgressBackup([
-    [progressKeys.chordPractice, { chordIds: ['E', 'C'], bpm: 70 }],
+    [progressKeys.chordPractice, { chordIds: ['E', 'C'], bpm: 70, strum: 'strum-six' }],
     [progressKeys.chords, { favorites: ['Am', 'G'], recent: ['C', 'E'] }],
     [progressKeys.rhythms, [
       { id: 'one', name: 'Older name', settings: initialMetronome },
@@ -52,7 +52,8 @@ test('merging preserves the current chord sequence, combines favorites and keeps
       { id: 'two', name: 'Practice (2)', settings: { ...initialMetronome, bpm: 75 } },
     ]],
   ]);
-  assert.deepEqual(mergeProgressBackup([], imported).find(([key]) => key === progressKeys.chordPractice), imported[0]);
+  assert.deepEqual(mergeProgressBackup([], imported).find(([key]) => key === progressKeys.chordPractice),
+    [progressKeys.chordPractice, { chordIds: ['E', 'C'], bpm: 70, strum: 'strum-six' }]);
 });
 
 test('rejects unsupported versions, unapproved keys, duplicate records and damaged history', () => {

@@ -97,9 +97,9 @@ function normalizeValue(key: string, value: unknown) {
     catch { throw new InvalidProgressBackup('Invalid metronome tracks'); }
   }
   if (key === progressKeys.learningPath) return normalizeLearningProgress(record(value));
-  const { chordIds, bpm } = record(value);
-  requireValid(Array.isArray(chordIds) && count(bpm));
-  return normalizeChordPractice({ chordIds, bpm });
+  const draft = record(value);
+  requireValid(Array.isArray(draft.chordIds) && count(draft.bpm));
+  return normalizeChordPractice(draft);
 }
 
 function normalizeRows(value: unknown): Row[] {

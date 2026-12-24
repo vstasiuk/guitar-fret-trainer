@@ -6,13 +6,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ChordDiagram } from './ChordDiagram';
 import { chordName, getCatalog, popular, searchChords } from './chords';
 import type { Chord } from './chords';
-import { chordPracticeBeats, chordPracticeTurn, initialChordPractice, maxPracticeChords,
+import { chordPracticeBeats, chordPracticeRhythm, chordPracticeTurn, initialChordPractice, maxPracticeChords,
   minPracticeChords, movePracticeChord, normalizeChordPractice } from './chordPractice';
 import type { ChordPracticeSettings } from './chordPractice';
 import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { chordTranslations } from './chordTranslations';
-import { initialMetronome, maxTempo, minTempo, tempo } from './metronome';
-import { metronomeTranslations } from './metronomeTranslations';
+import { maxTempo, minTempo, rhythmPresets, tempo } from './metronome';
+import { metronomeExerciseText, metronomeTranslations } from './metronomeTranslations';
+import { RhythmPattern } from './RhythmPattern';
+import type { StrummingExerciseId } from './metronome';
 import type { Settings } from './music';
 import { radius, space, type } from './design';
 import { themedStyles, useTheme } from './theme';
@@ -23,14 +25,15 @@ import { queueProgressOperation, waitForProgressWrites } from './progressStorage
 
 const storageKey = progressKeys.chordPractice;
 
-function Action({ label, accessibilityLabel, disabled, primary, onPress }: {
-  label: string; accessibilityLabel?: string; disabled?: boolean; primary?: boolean; onPress: () => void;
+function Action({ label, accessibilityLabel, disabled, primary, selected, expanded, onPress }: {
+  label: string; accessibilityLabel?: string; disabled?: boolean; primary?: boolean;
+  selected?: boolean; expanded?: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}
-    accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.action, primary && styles.primary, (disabled || pressed) && styles.dim]}>
-    <Text style={[styles.actionText, primary && styles.primaryText]}>{label}</Text>
+    accessibilityState={{ disabled, selected, expanded }} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => [styles.action, (primary || selected) && styles.primary, (disabled || pressed) && styles.dim]}>
+    <Text style={[styles.actionText, (primary || selected) && styles.primaryText]}>{label}</Text>
   </Pressable>;
 }
 
@@ -45,6 +48,7 @@ export function ChordPracticeScreen({ settings, sequence }: { settings: Settings
   const [draft, setDraft] = useState(() => sequence
     ? { ...initialChordPractice, chordIds: sequence.map(({ id }) => id) } : initialChordPractice);
   const [query, setQuery] = useState('');
+  const [showStrumming, setShowStrumming] = useState(false);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const currentDraft = useRef(draft);
@@ -86,6 +90,11 @@ export function ChordPracticeScreen({ settings, sequence }: { settings: Settings
     return chord ? [chord] : [];
   });
   const turn = playback.playing ? chordPracticeTurn(chords, playback.beat.bar) : undefined;
+  const { exercise } = chordPracticeRhythm(draft);
+  const rhythm = exercise === undefined ? undefined : rhythmPresets[exercise];
+  const rhythmLabel = exercise === undefined ? t.metronomeOnly : metronomeExerciseText(settings.language, exercise)[0];
+  const { beat, subdivision, divisions } = playback.beat;
+  const activeStep = beat >= 0 ? beat * divisions + subdivision : undefined;
   if (turn) return <View style={styles.card}>
     <View style={styles.now} accessibilityLiveRegion="polite">
       <View style={styles.chordHeader}>
@@ -98,12 +107,15 @@ export function ChordPracticeScreen({ settings, sequence }: { settings: Settings
       </View>
     </View>
     <ChordDiagram shape={turn.current.shapes[0]} fretLabel={chordText.fret} />
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.beats}>
+    {rhythm ? <>
+      <Text accessibilityRole="header" style={styles.heading}>{rhythmLabel}</Text>
+      <RhythmPattern pattern={rhythm.pattern} subdivision={rhythm.subdivision} activeStep={activeStep} />
+    </> : <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.beats}>
       {Array.from({ length: chordPracticeBeats }, (_, index) => <View key={index}
         style={[styles.beat, playback.beat.beat === index && styles.primary]}>
         <Text style={[styles.actionText, playback.beat.beat === index && styles.primaryText]}>{index + 1}</Text>
       </View>)}
-    </View>
+    </View>}
     <Action label={metronome.stop} primary onPress={() => void playback.stop()} />
   </View>;
 
@@ -111,9 +123,14 @@ export function ChordPracticeScreen({ settings, sequence }: { settings: Settings
   const full = chords.length >= maxPracticeChords;
   const candidates = full ? [] : query.trim() ? searchChords(query).filter(chord => catalog.has(chord.id)).slice(0, 18)
     : popular.flatMap(id => { const chord = catalog.get(id); return chord ? [chord] : []; }).slice(0, 8);
+  function chooseStrum(strum?: StrummingExerciseId) {
+    edit(previous => previous.strum === strum ? previous : { ...previous, strum });
+    setShowStrumming(false);
+  }
+
   return <>
     <View style={styles.card}>
-      <Text style={styles.secondary}>{t.hint}</Text>
+      <Text style={styles.secondary}>{rhythm ? t.strumHint : t.hint}</Text>
       <Text style={styles.secondary}>{learningPathText[settings.language].chordGoal}</Text>
       <View style={styles.tempoRow}>
         <Action label="−5" accessibilityLabel={`${metronome.speed} −5 BPM`} disabled={!editing || draft.bpm <= minTempo}
@@ -122,11 +139,21 @@ export function ChordPracticeScreen({ settings, sequence }: { settings: Settings
         <Action label="+5" accessibilityLabel={`${metronome.speed} +5 BPM`} disabled={!editing || draft.bpm >= maxTempo}
           onPress={() => edit(previous => ({ ...previous, bpm: tempo(previous.bpm + 5) }))} />
       </View>
+      <Text accessibilityRole="header" style={styles.heading}>{metronome.strumming}</Text>
+      <Action label={`${rhythmLabel} ${showStrumming ? '▴' : '▾'}`} accessibilityLabel={`${metronome.strumming}, ${rhythmLabel}`}
+        expanded={showStrumming} disabled={!editing} onPress={() => setShowStrumming(open => !open)} />
+      {showStrumming && <>
+        <Action label={t.metronomeOnly} selected={!rhythm} disabled={!editing} onPress={() => chooseStrum()} />
+        {rhythmPresets.map((preset, index) => 'strumming' in preset && <Action key={preset.id}
+          label={metronomeExerciseText(settings.language, index)[0]} selected={preset.id === draft.strum}
+          disabled={!editing} onPress={() => chooseStrum(preset.id)} />)}
+      </>}
       <Action label={metronome.start} primary disabled={!editing || !playback.available || chords.length < minPracticeChords}
         onPress={() => {
           if (currentDraft.current.chordIds.length < minPracticeChords) return;
           Keyboard.dismiss();
-          void playback.start({ ...initialMetronome, bpm: currentDraft.current.bpm });
+          const rhythm = chordPracticeRhythm(currentDraft.current);
+          playback.start(rhythm.settings, rhythm.exercise);
         }} />
       {chords.length < minPracticeChords && <Text style={styles.secondary}>{t.needTwo}</Text>}
       {!playback.available && <Text style={styles.secondary}>{metronome.unavailable}</Text>}
