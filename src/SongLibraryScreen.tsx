@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { bundledSongs } from './bundledSongs';
 import type { BundledSong } from './bundledSongs';
@@ -9,7 +9,8 @@ import { maxChordProBytes, parseChordPro, songChordNotes, transposeSongChord } f
 import type { ChordProSong } from './chordPro';
 import { getCatalog } from './chords';
 import { radius, space, type } from './design';
-import { listImportedSongs, listRepertoire, saveImportedSong, setSongInRepertoire } from './importedSongStorage';
+import { listImportedSongs, listMyChordsBookmarks, listRepertoire, removeMyChordsBookmark,
+  saveImportedSong, saveMyChordsBookmark, setSongInRepertoire } from './importedSongStorage';
 import type { SavedSong } from './importedSongStorage';
 import { PathButton } from './LearningPathButton';
 import { rhythmPresets } from './metronome';
@@ -17,6 +18,8 @@ import type { StrummingExerciseId } from './metronome';
 import { MetronomeScreen } from './MetronomeScreen';
 import { metronomeExerciseText } from './metronomeTranslations';
 import type { Language } from './music';
+import { myChordsSearchUrl, parseMyChordsBookmark } from './myChords';
+import type { MyChordsBookmark } from './myChords';
 import { themedStyles } from './theme';
 
 const strumIds = rhythmPresets.flatMap(item => 'strumming' in item ? [item.id] : []).join(', ');
@@ -26,6 +29,10 @@ const songText = {
     songs: 'Пісні', catalog: 'Каталог', mySongs: 'Мої пісні', import: 'Імпортувати ChordPro',
     addSong: 'Додати до моїх пісень', removeSong: 'Прибрати з моїх пісень',
     empty: 'Додай пісню з каталогу або імпортуй файл ChordPro.',
+    findOnSite: 'Знайти на MyChords', bookmark: 'Зберегти посилання MyChords',
+    link: 'Посилання на пісню', linkTitle: 'Назва пісні (необов’язково)',
+    saveLink: 'Зберегти посилання', invalidLink: 'Встав посилання на сторінку пісні з mychords.net.',
+    linkError: 'Не вдалося відкрити MyChords.', bookmarkHint: 'Скопіюй адресу сторінки пісні в браузері та встав її сюди.',
     fileHint: 'Файли .cho, .chordpro або .pro у кодуванні UTF-8.',
     preview: 'Попередній перегляд', save: 'Зберегти пісню', invalid: 'Не вдалося прочитати файл ChordPro.',
     error: 'Не вдалося відкрити або зберегти пісні.', all: 'Уся пісня', transpose: 'Транспонування',
@@ -38,6 +45,10 @@ const songText = {
     songs: 'Songs', catalog: 'Catalog', mySongs: 'My songs', import: 'Import ChordPro',
     addSong: 'Add to my songs', removeSong: 'Remove from my songs',
     empty: 'Add a song from the catalog or import a ChordPro file.',
+    findOnSite: 'Find on MyChords', bookmark: 'Save a MyChords link',
+    link: 'Song link', linkTitle: 'Song title (optional)',
+    saveLink: 'Save link', invalidLink: 'Paste a song page link from mychords.net.',
+    linkError: 'Could not open MyChords.', bookmarkHint: 'Copy the song page address from your browser and paste it here.',
     fileHint: 'Use a UTF-8 .cho, .chordpro, or .pro file.',
     preview: 'Preview', save: 'Save song', invalid: 'Could not read the ChordPro file.',
     error: 'Could not load or save songs.', all: 'Whole song', transpose: 'Transpose',
@@ -50,6 +61,10 @@ const songText = {
     songs: 'Songs', catalog: 'Katalog', mySongs: 'Meine Songs', import: 'ChordPro importieren',
     addSong: 'Zu meinen Songs hinzufügen', removeSong: 'Aus meinen Songs entfernen',
     empty: 'Füge einen Song aus dem Katalog hinzu oder importiere eine ChordPro-Datei.',
+    findOnSite: 'Auf MyChords suchen', bookmark: 'MyChords-Link speichern',
+    link: 'Link zum Song', linkTitle: 'Songtitel (optional)',
+    saveLink: 'Link speichern', invalidLink: 'Füge einen Link zu einem Song auf mychords.net ein.',
+    linkError: 'MyChords konnte nicht geöffnet werden.', bookmarkHint: 'Kopiere die Adresse der Songseite aus deinem Browser und füge sie hier ein.',
     fileHint: 'Verwende eine UTF-8-Datei mit .cho, .chordpro oder .pro.',
     preview: 'Vorschau', save: 'Song speichern', invalid: 'Die ChordPro-Datei konnte nicht gelesen werden.',
     error: 'Songs konnten nicht geladen oder gespeichert werden.', all: 'Ganzer Song', transpose: 'Transponieren',
@@ -62,6 +77,10 @@ const songText = {
     songs: 'Chansons', catalog: 'Catalogue', mySongs: 'Mes chansons', import: 'Importer un fichier ChordPro',
     addSong: 'Ajouter à mes chansons', removeSong: 'Retirer de mes chansons',
     empty: 'Ajoute une chanson du catalogue ou importe un fichier ChordPro.',
+    findOnSite: 'Chercher sur MyChords', bookmark: 'Enregistrer un lien MyChords',
+    link: 'Lien vers la chanson', linkTitle: 'Titre de la chanson (facultatif)',
+    saveLink: 'Enregistrer le lien', invalidLink: 'Colle le lien d’une chanson sur mychords.net.',
+    linkError: 'Impossible d’ouvrir MyChords.', bookmarkHint: 'Copie l’adresse de la chanson dans ton navigateur et colle-la ici.',
     fileHint: 'Utilisez un fichier UTF-8 .cho, .chordpro ou .pro.',
     preview: 'Aperçu', save: 'Enregistrer la chanson', invalid: 'Impossible de lire le fichier ChordPro.',
     error: 'Impossible de charger ou d’enregistrer les chansons.', all: 'Chanson entière', transpose: 'Transposition',
@@ -74,6 +93,10 @@ const songText = {
     songs: 'Canciones', catalog: 'Catálogo', mySongs: 'Mis canciones', import: 'Importar ChordPro',
     addSong: 'Añadir a mis canciones', removeSong: 'Quitar de mis canciones',
     empty: 'Añade una canción del catálogo o importa un archivo ChordPro.',
+    findOnSite: 'Buscar en MyChords', bookmark: 'Guardar un enlace de MyChords',
+    link: 'Enlace a la canción', linkTitle: 'Título de la canción (opcional)',
+    saveLink: 'Guardar enlace', invalidLink: 'Pega un enlace a una canción de mychords.net.',
+    linkError: 'No se pudo abrir MyChords.', bookmarkHint: 'Copia la dirección de la canción en el navegador y pégala aquí.',
     fileHint: 'Usa un archivo UTF-8 .cho, .chordpro o .pro.',
     preview: 'Vista previa', save: 'Guardar canción', invalid: 'No se pudo leer el archivo ChordPro.',
     error: 'No se pudieron cargar o guardar las canciones.', all: 'Canción completa', transpose: 'Transposición',
@@ -100,7 +123,13 @@ export function SongLibrary({ language, selection, open }: {
   const [personal, setPersonal] = useState(false);
   const [repertoire, setRepertoire] = useState<string[]>();
   const [savingRepertoire, setSavingRepertoire] = useState(false);
-  const [feedback, setFeedback] = useState<'invalid' | 'error'>();
+  const [bookmarks, setBookmarks] = useState<MyChordsBookmark[]>();
+  const [showBookmarkForm, setShowBookmarkForm] = useState(false);
+  const [bookmarkUrl, setBookmarkUrl] = useState('');
+  const [bookmarkTitle, setBookmarkTitle] = useState('');
+  const [bookmarkError, setBookmarkError] = useState(false);
+  const [savingBookmark, setSavingBookmark] = useState(false);
+  const [feedback, setFeedback] = useState<'invalid' | 'error' | 'linkError'>();
   const [busy, setBusy] = useState(false);
   const action = useRef(false);
   const activeSelection = useRef<SongSelection | undefined>(undefined);
@@ -110,6 +139,9 @@ export function SongLibrary({ language, selection, open }: {
     mounted.current = true;
     listRepertoire()
       .then(ids => { if (mounted.current) setRepertoire(ids); })
+      .catch(() => { if (mounted.current) setFeedback('error'); });
+    listMyChordsBookmarks()
+      .then(items => { if (mounted.current) setBookmarks(items); })
       .catch(() => { if (mounted.current) setFeedback('error'); });
     return () => { mounted.current = false; };
   }, []);
@@ -182,6 +214,44 @@ export function SongLibrary({ language, selection, open }: {
     }
   }
 
+  function openMyChords(url: string) {
+    setFeedback(undefined);
+    void Linking.openURL(url).catch(() => setFeedback('linkError'));
+  }
+
+  async function saveBookmark() {
+    if (!bookmarks || savingBookmark) return;
+    const bookmark = parseMyChordsBookmark(bookmarkUrl, bookmarkTitle);
+    setBookmarkError(!bookmark);
+    if (!bookmark) return;
+    setSavingBookmark(true);
+    setFeedback(undefined);
+    try {
+      setBookmarks(await saveMyChordsBookmark(bookmark));
+      setBookmarkUrl('');
+      setBookmarkTitle('');
+      setShowBookmarkForm(false);
+      setPersonal(true);
+    } catch {
+      setFeedback('error');
+    } finally {
+      setSavingBookmark(false);
+    }
+  }
+
+  async function removeBookmark(url: string) {
+    if (savingBookmark) return;
+    setSavingBookmark(true);
+    setFeedback(undefined);
+    try {
+      setBookmarks(await removeMyChordsBookmark(url));
+    } catch {
+      setFeedback('error');
+    } finally {
+      setSavingBookmark(false);
+    }
+  }
+
   function songRow(song: SavedSong | BundledSong) {
     const id = song.id;
     const inRepertoire = typeof id === 'string' && repertoire?.includes(id);
@@ -218,10 +288,35 @@ export function SongLibrary({ language, selection, open }: {
       <SongButton label={t.mySongs} selected={personal} onPress={() => setPersonal(true)} />
     </View>
     {message}
+    <View style={styles.controls}>
+      <SongButton label={t.findOnSite} onPress={() => openMyChords(myChordsSearchUrl(language))} />
+      <SongButton label={t.bookmark} expanded={showBookmarkForm}
+        onPress={() => setShowBookmarkForm(value => !value)} />
+    </View>
+    {showBookmarkForm && <View style={styles.card}>
+      <Text style={styles.detail}>{t.bookmarkHint}</Text>
+      <TextInput accessibilityLabel={t.link} placeholder={t.link} placeholderTextColor={styles.placeholder.color}
+        value={bookmarkUrl} onChangeText={value => { setBookmarkUrl(value); setBookmarkError(false); }}
+        autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={2048} style={styles.input} />
+      <TextInput accessibilityLabel={t.linkTitle} placeholder={t.linkTitle} placeholderTextColor={styles.placeholder.color}
+        value={bookmarkTitle} onChangeText={setBookmarkTitle} maxLength={160} style={styles.input} />
+      {bookmarkError && <Text style={styles.detail} accessibilityLiveRegion="polite">{t.invalidLink}</Text>}
+      <PathButton disabled={!bookmarks || savingBookmark || !bookmarkUrl.trim()}
+        onPress={() => { void saveBookmark(); }}>{t.saveLink}</PathButton>
+    </View>}
     {personal ? <>
       {savedCatalogSongs.map(songRow)}
       {songs.map(songRow)}
-      {repertoire && savedCatalogSongs.length === 0 && songs.length === 0 && <Text style={styles.detail}>{t.empty}</Text>}
+      {bookmarks?.map(bookmark => <View key={bookmark.url} style={styles.songRow}>
+        <Pressable accessibilityRole="link" style={styles.songLink} onPress={() => openMyChords(bookmark.url)}>
+          <Text style={styles.heading}>{bookmark.title}</Text>
+          <Text style={styles.detail}>MyChords ↗</Text>
+        </Pressable>
+        <SongButton label="×" description={`${t.removeSong}, ${bookmark.title}`} disabled={savingBookmark}
+          onPress={() => { void removeBookmark(bookmark.url); }} />
+      </View>)}
+      {repertoire && bookmarks?.length === 0 && savedCatalogSongs.length === 0 && songs.length === 0 &&
+        <Text style={styles.detail}>{t.empty}</Text>}
       <PathButton onPress={() => { void pickSong(); }} disabled={busy}>{t.import}</PathButton>
       <Text style={styles.detail}>{t.fileHint}</Text>
       <Text style={styles.detail}>{t.strumHint}{"\n"}{strumIds}</Text>
@@ -311,11 +406,11 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
   </View>;
 }
 
-export function SongButton({ label, description, selected, disabled, onPress }: {
-  label: string; description?: string; selected?: boolean; disabled?: boolean; onPress: () => void;
+export function SongButton({ label, description, selected, expanded, disabled, onPress }: {
+  label: string; description?: string; selected?: boolean; expanded?: boolean; disabled?: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
-  return <Pressable accessibilityRole="button" accessibilityLabel={description} accessibilityState={{ selected, disabled }}
+  return <Pressable accessibilityRole="button" accessibilityLabel={description} accessibilityState={{ selected, expanded, disabled }}
     disabled={disabled} onPress={onPress} style={[styles.button, selected && styles.selected, disabled && styles.disabled]}>
     <Text style={[styles.buttonText, selected && styles.selectedText]}>{label}</Text>
   </Pressable>;
@@ -338,6 +433,9 @@ const useStyles = themedStyles(p => StyleSheet.create({
   songRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingRight: space.sm,
     borderRadius: radius.md, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border },
   songLink: { flex: 1, padding: space.md, gap: space.xs },
+  input: { ...type.body, color: p.ink, minHeight: 48, paddingHorizontal: space.sm,
+    borderWidth: 1, borderColor: p.border, borderRadius: radius.md },
+  placeholder: { color: p.secondary },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: space.xs, rowGap: space.xs },
   blankLine: { height: space.xs },
   word: { flexDirection: 'row', maxWidth: '100%', flexShrink: 1 },

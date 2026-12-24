@@ -1,12 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { parseChordPro } from './chordPro';
 import type { ChordProSong } from './chordPro';
+import { parseMyChordsBookmark } from './myChords';
+import type { MyChordsBookmark } from './myChords';
 
 type SongSource = { id: number; filename: string; source: string };
 export type SavedSong = ChordProSong & { id: number };
 
 const storageKey = 'imported-songs.v1';
 const repertoireKey = 'song-repertoire.v1';
+const bookmarksKey = 'mychords-bookmarks.v1';
 let writes = Promise.resolve();
 
 async function listSources(): Promise<SongSource[]> {
@@ -35,6 +38,38 @@ export function setSongInRepertoire(id: string, included: boolean) {
   });
   writes = saving.then(() => undefined, () => undefined);
   return saving;
+}
+
+export async function listMyChordsBookmarks(): Promise<MyChordsBookmark[]> {
+  const raw = await AsyncStorage.getItem(bookmarksKey);
+  const entries = raw ? JSON.parse(raw) : [];
+  if (!Array.isArray(entries)) throw new Error('Invalid MyChords bookmarks');
+  return entries.map(entry => {
+    const parsed = typeof entry?.url === 'string' && typeof entry.title === 'string'
+      ? parseMyChordsBookmark(entry.url, entry.title) : undefined;
+    if (!parsed) throw new Error('Invalid MyChords bookmark');
+    return parsed;
+  });
+}
+
+function writeMyChordsBookmarks(update: (previous: MyChordsBookmark[]) => MyChordsBookmark[]) {
+  const saving = writes.then(async () => {
+    const previous = await listMyChordsBookmarks();
+    const next = update(previous);
+    if (next !== previous) await AsyncStorage.setItem(bookmarksKey, JSON.stringify(next));
+    return next;
+  });
+  writes = saving.then(() => undefined, () => undefined);
+  return saving;
+}
+
+export function saveMyChordsBookmark(bookmark: MyChordsBookmark) {
+  return writeMyChordsBookmarks(previous => previous.some(item => item.url === bookmark.url)
+    ? previous.map(item => item.url === bookmark.url ? bookmark : item) : [...previous, bookmark]);
+}
+
+export function removeMyChordsBookmark(url: string) {
+  return writeMyChordsBookmarks(previous => previous.filter(item => item.url !== url));
 }
 
 export function saveImportedSong(filename: string, source: string) {
