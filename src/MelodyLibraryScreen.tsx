@@ -13,19 +13,22 @@ import { musicXmlText } from './musicXmlTranslations';
 import { PathSequencePractice } from './PathSequencePractice';
 import type { SequencePhrase, SequenceWork } from './pathSequences';
 import { pathSequenceText } from './pathSequenceTranslations';
+import { SongButton, SongLibrary, songLibraryTitle } from './SongLibraryScreen';
+import type { SongSelection } from './SongLibraryScreen';
 import { themedStyles } from './theme';
 
 type LibraryText = {
   title: string;
   melodies: string;
+  scores: string;
 };
 
 export const melodyLibraryText: Record<Language, LibraryText> = {
-  uk: { title: 'Бібліотека мелодій', melodies: 'Мелодії' },
-  en: { title: 'Melody library', melodies: 'Melodies' },
-  de: { title: 'Melodiebibliothek', melodies: 'Melodien' },
-  fr: { title: 'Bibliothèque de mélodies', melodies: 'Mélodies' },
-  es: { title: 'Biblioteca de melodías', melodies: 'Melodías' },
+  uk: { title: 'Бібліотека мелодій', melodies: 'Мелодії', scores: 'Мелодії й етюди' },
+  en: { title: 'Melody library', melodies: 'Melodies', scores: 'Melodies and études' },
+  de: { title: 'Melodiebibliothek', melodies: 'Melodien', scores: 'Melodien und Etüden' },
+  fr: { title: 'Bibliothèque de mélodies', melodies: 'Mélodies', scores: 'Mélodies et études' },
+  es: { title: 'Biblioteca de melodías', melodies: 'Melodías', scores: 'Melodías y estudios' },
 };
 
 type Playback = {
@@ -36,9 +39,10 @@ type Playback = {
   onRestartOnMistakeChange: (enabled: boolean) => void;
 };
 
-export type MelodySelection = SequenceWork | (ImportedMelody & { key: number });
+export type MelodySelection = SequenceWork | (ImportedMelody & { key: number }) | SongSelection;
 
 export function libraryWorkTitle(work: MelodySelection, language: Language) {
+  if ('kind' in work) return work.song.title;
   return 'title' in work ? work.title : pathSequenceText[language].pieces[work.id][0];
 }
 
@@ -48,6 +52,7 @@ export function MelodyLibraryScreen({ selection, open, ...playback }: Playback &
 }) {
   const language = playback.settings.language;
   const t = melodyLibraryText[language];
+  const [songsTab, setSongsTab] = useState(false);
   const sequenceText = pathSequenceText[language];
   const styles = useStyles();
   const tImport = musicXmlText[language];
@@ -89,12 +94,21 @@ export function MelodyLibraryScreen({ selection, open, ...playback }: Playback &
     }
   }
 
+  const tabs = <View style={styles.tabs}>
+    <SongButton label={t.scores} selected={!songsTab} onPress={() => setSongsTab(false)} />
+    <SongButton label={songLibraryTitle(language)} selected={songsTab} onPress={() => setSongsTab(true)} />
+  </View>;
+  if (songsTab || (selection && 'kind' in selection)) return <>
+    {!selection && tabs}
+    <SongLibrary language={language} selection={selection && 'kind' in selection ? selection : undefined} open={open} />
+  </>;
   if (selection) return <MelodyPractice key={'key' in selection ? `imported-${selection.key}` : selection.id} phrases={selection.phrases} {...playback} />;
   const groups = [
     { title: t.melodies, works: melodyLibrary.melodies },
     { title: sequenceText.steps.etudes[0], works: melodyLibrary.etudes },
   ];
   return <>
+    {tabs}
     <View style={styles.group}>
       <PathButton onPress={() => { void pickScore(); }} disabled={busy}>{tImport.action}</PathButton>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: showHelp }}
@@ -148,6 +162,7 @@ function LibraryRow({ title, detail, onPress }: { title: string; detail?: string
 }
 
 const useStyles = themedStyles(p => StyleSheet.create({
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   group: { gap: space.sm },
   heading: { ...type.heading, color: p.ink },
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, minHeight: 52,
