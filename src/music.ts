@@ -239,7 +239,12 @@ export function makeQuestions(
 }
 
 export function preferredLanguage(languageCodes: readonly (string | null)[]): Language {
-  return languageCodes.find(isLanguage) ?? defaults.language;
+  for (const locale of languageCodes) {
+    const language = locale?.trim().toLowerCase().split(/[-_]/u)[0];
+    if (language === 'ru') return 'uk';
+    if (isLanguage(language)) return language;
+  }
+  return defaults.language;
 }
 
 export function readSettings(raw: string | null, fallbackLanguage = defaults.language): Settings {

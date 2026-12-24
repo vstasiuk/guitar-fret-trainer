@@ -154,6 +154,18 @@ test('new settings select the first supported device language with English as fa
   assert.equal(readSettings('{"language":"uk"}', 'en').language, 'uk');
 });
 
+test('Russian device locales default to Ukrainian and preserve any saved app language', () => {
+  assert.equal(preferredLanguage(['ru']), 'uk');
+  assert.equal(preferredLanguage(['ru-RU', 'en-US']), 'uk');
+  assert.equal(preferredLanguage(['RU_ua', 'de']), 'uk');
+  assert.equal(preferredLanguage(['en-GB', 'ru-RU']), 'en');
+  assert.equal(preferredLanguage(['uk-UA', 'en-US']), 'uk');
+  const deviceLanguage = preferredLanguage(['ru-RU', 'en-US']);
+  assert.equal(readSettings(null, deviceLanguage).language, 'uk');
+  assert.equal(readSettings('{"noteSound":false}', deviceLanguage).language, 'uk');
+  assert.equal(readSettings('{"language":"en"}', deviceLanguage).language, 'en');
+});
+
 test('note colors distinguish all seven natural notes and leave accidentals neutral', () => {
   const palette = naturalNotes.map(noteColor);
   assert.ok(palette.every((color) => typeof color === 'string'));

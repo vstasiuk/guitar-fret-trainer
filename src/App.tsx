@@ -871,7 +871,8 @@ function Trainer() {
   const [page, setPage] = useState<Page>('home');
   const exerciseOrigin = useRef<'home' | 'history'>('home');
   const [guitarSetupSource, setGuitarSetupSource] = useState<'home' | 'quiz' | 'result' | 'history'>('home');
-  const [deviceLanguage] = useState(() => preferredLanguage(getLocales().map(({ languageCode }) => languageCode)));
+  const [deviceLanguage] = useState(() =>
+    preferredLanguage(getLocales().map(({ languageCode, languageTag }) => languageCode ?? languageTag)));
   const [settings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
   const [ready, setReady] = useState(false);
   const [preferLandscape, setPreferLandscape] = useState(false);
