@@ -3,9 +3,9 @@ import { themedStyles } from './theme';
 import {chordDegreeColor,chordDiagramFretCount,chordDiagramStart} from './chords';
 import type {Shape} from './chords';
 import type { StringNumber } from './music';
-export function ChordDiagram({shape,fretLabel,activeString,degrees}:{shape:Shape;fretLabel:string;activeString?:StringNumber;degrees?:readonly (string | undefined)[]}) {
+export function ChordDiagram({shape,fretLabel,activeString,degrees,startFret}:{shape:Shape;fretLabel:string;activeString?:StringNumber;degrees?:readonly (string | undefined)[];startFret?:number}) {
  const styles = useStyles();
- const base=chordDiagramStart(shape.frets);
+ const base=startFret ?? chordDiagramStart(shape.frets);
  const width=Math.max(120,Math.min(216,useWindowDimensions().width-128)), step=width/5, height=152, row=height/chordDiagramFretCount;
  return <View accessible accessibilityLabel={shape.frets.map((f,i)=>`${['E','A','D','G','B','E'][i]}: ${f<0?'×':f}, ${shape.fingers[i]||''}${degrees?.[i] ? ', ' + degrees[i] : ''}`).join('; ')} style={styles.container}>
    <View style={{width,height:24,position:'relative'}}>

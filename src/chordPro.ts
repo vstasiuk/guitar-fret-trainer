@@ -1,11 +1,11 @@
-import { chordName } from './chords.ts';
+import { chordName, getCatalog } from './chords.ts';
 import { pitchClass, spelledPitch } from './intervals.ts';
 import { strummingExercise } from './metronome.ts';
 import type { StrummingExerciseId } from './metronome.ts';
 
 export const maxChordProBytes = 64_000;
 
-export type SongPart = { text: string; chord?: string };
+export type SongPart = { text: string; chord?: string; fret?: number };
 export type SongWord = SongPart[];
 export type SongLine = SongWord[];
 export type SongSectionKind = 'intro' | 'verse' | 'chorus' | 'bridge' | 'outro' | 'section';
@@ -34,6 +34,49 @@ export function transposeSongChord(symbol: string, semitones: number, preferFlat
     (chord.bass === undefined ? '' : '/' + transpose(chord.bass, chord.bassAccidental ?? ''));
 }
 
+function validFret(fret: number) {
+  return Number.isInteger(fret) && fret >= 1 && fret <= 24;
+}
+
+export function transposeSongChordFret(fret: number | undefined, semitones: number) {
+  if (fret === undefined) return;
+  const position = fret + semitones;
+  return validFret(position) ? position : undefined;
+}
+
+export function songChordFingerings(symbol: string, fret?: number) {
+  const chord = songChordNotes(symbol);
+  const shapes = chord && chord.bass === undefined
+    ? getCatalog().find(item => item.root === chord.root && item.suffix === chord.suffix)?.shapes ?? []
+    : [];
+  const preferred = fret === undefined ? undefined
+    : shapes.find(shape => Math.min(...shape.frets.filter(value => value > 0)) === fret);
+  return { shapes: preferred ? [preferred, ...shapes.filter(shape => shape !== preferred)] : shapes,
+    matchedFret: preferred ? fret : undefined };
+}
+
+function songPart(text: string, chord?: string): SongPart {
+  const tagged = chord && /^(.*?)\s*@\s*(\d+)$/u.exec(chord);
+  if (!tagged || !songChordNotes(tagged[1])) return { text, chord };
+  const fret = Number(tagged[2]);
+  return { text, chord: tagged[1], ...(validFret(fret) ? { fret } : {}) };
+}
+
+const romanFrets = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII',
+  'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV'];
+
+function positionNotes(line: string) {
+  const positions = new Map<string, number>();
+  for (const item of line.split(',')) {
+    const match = /^([^()]+?)\s*\(([IVX]+|\d+)\s+лад\)$/iu.exec(item.trim());
+    if (!match || !songChordNotes(match[1])) return;
+    const fret = /^\d+$/u.test(match[2]) ? Number(match[2]) : romanFrets.indexOf(match[2].toUpperCase()) + 1;
+    if (!validFret(fret)) return;
+    positions.set(match[1], fret);
+  }
+  return positions;
+}
+
 function parseLine(line: string): SongLine {
   const words: SongLine = [];
   let word: SongWord = [];
@@ -42,22 +85,22 @@ function parseLine(line: string): SongLine {
     const text = match[0];
     if (match[1] !== undefined) {
       if (chord) {
-        word.push({ text: '', chord });
+        word.push(songPart('', chord));
         words.push(word);
         word = [];
       }
       chord = match[1].trim() || undefined;
     } else if (/^\s/u.test(text)) {
-      if (chord) word.push({ text: '', chord });
+      if (chord) word.push(songPart('', chord));
       if (word.length) words.push(word);
       word = [];
       chord = undefined;
     } else {
-      word.push({ text, chord });
+      word.push(songPart(text, chord));
       chord = undefined;
     }
   }
-  if (chord) word.push({ text: '', chord });
+  if (chord) word.push(songPart('', chord));
   if (word.length) words.push(word);
   return words;
 }
@@ -70,6 +113,7 @@ const sectionStarts: Record<string, SongSectionKind> = {
 export function parseChordPro(source: string, filename: string): ChordProSong {
   if (source.length > maxChordProBytes || /\u0000|\uFFFD/u.test(source)) throw new Error('Invalid ChordPro text');
   const sections: SongSection[] = [];
+  const sectionPositions = new Map<SongSection, Map<string, number>>();
   let section: SongSection | undefined;
   let chorus: SongSection | undefined;
   let title = filename.replace(/\.(?:cho|crd|chopro|chordpro|pro)$/i, '');
@@ -108,7 +152,17 @@ export function parseChordPro(source: string, filename: string): ChordProSong {
       section = { kind: 'section', lines: [] };
       sections.push(section);
     }
-    section.lines.push(parseLine(line));
+    const positions = line.includes('(') ? positionNotes(line) : undefined;
+    if (positions) sectionPositions.set(section, new Map([...(sectionPositions.get(section) ?? []), ...positions]));
+    else section.lines.push(parseLine(line));
+  }
+  for (const [annotated, positions] of sectionPositions) {
+    for (const part of annotated.lines.flat(2)) {
+      if (part.chord && part.fret === undefined) {
+        const fret = positions.get(part.chord);
+        if (fret !== undefined) part.fret = fret;
+      }
+    }
   }
   const populated = sections.filter(item => item.lines.some(line => line.length));
   if (!populated.some(item => item.lines.some(line => line.some(word =>

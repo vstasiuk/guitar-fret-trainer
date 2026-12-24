@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseChordPro, transposeSongChord } from '../src/chordPro.ts';
+import { parseChordPro, songChordFingerings, transposeSongChord, transposeSongChordFret } from '../src/chordPro.ts';
+import { bundledSongs } from '../src/bundledSongs.ts';
 
 test('keeps ChordPro chords attached to a syllable, an adjacent chord, or a chord-only line', () => {
   const song = parseChordPro('\uFEFF{title: Test}\r\n{artist: Artist}\r\n{key: Dm}\r\n{sov: Verse 1}\r\n[Dm]По[G]чни [A][C]грати\r\n[G] [Am]\r\n{eov}\r\n', 'test.cho');
@@ -39,4 +40,32 @@ test('song and section strum links resolve known exercises and carry over to a r
   assert.equal(song.sections[0].strum, undefined);
   assert.equal(song.sections[1].strum, 'strum-eight');
   assert.equal(song.sections[2].strum, 'strum-eight');
+});
+
+test('reads per-chord fret tags and legacy position notes without affecting the next section', () => {
+  const song = parseChordPro(
+    '{start_of_intro}\n[Am@5] [Dm] [Em@99]\nDm (V лад)\n{end_of_intro}\n{sov}\n[Dm]Line\n{eov}',
+    'test.cho',
+  );
+  assert.deepEqual(song.sections[0].lines.flat(2).map(({ chord, fret }) => [chord, fret]),
+    [['Am', 5], ['Dm', 5], ['Em', undefined]]);
+  assert.equal(song.sections[1].lines[0][0][0].fret, undefined);
+  assert.equal(transposeSongChordFret(5, 2), 7);
+  assert.equal(transposeSongChordFret(5, -5), undefined);
+});
+
+test('opens the requested intro fingerings for Kvitka and keeps the other variants available', () => {
+  const song = bundledSongs.find(item => item.id === 'okean-elzy-kvitka')!;
+  const intro = song.sections[0].lines.flat(2);
+  assert.deepEqual(intro.map(({ chord, fret }) => [chord, fret]),
+    [['Am', 5], ['Em', 7], ['Dm', 5], ['Em', 7]]);
+  for (const { chord, fret } of intro) {
+    const standard = songChordFingerings(chord!);
+    const atPosition = songChordFingerings(chord!, fret);
+    assert.equal(atPosition.matchedFret, fret);
+    assert.equal(Math.min(...atPosition.shapes[0].frets.filter(value => value > 0)), fret);
+    assert.equal(atPosition.shapes.length, standard.shapes.length);
+    assert.ok(standard.shapes.every(shape => atPosition.shapes.includes(shape)));
+  }
+  assert.equal(songChordFingerings('Am', 24).matchedFret, undefined);
 });

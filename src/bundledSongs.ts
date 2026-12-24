@@ -73,8 +73,7 @@ const sources = [
 {artist: Океан Ельзи}
 
 {start_of_intro: Вступ}
-[Am] [Em] [Dm] [Em]
-Am (V лад), Em (VII лад), Dm (V лад)
+[Am@5] [Em@7] [Dm@5] [Em@7]
 {end_of_intro}
 
 {start_of_verse: Куплет 1}

@@ -5,9 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { bundledSongs } from './bundledSongs';
 import type { BundledSong } from './bundledSongs';
 import { ChordDiagram } from './ChordDiagram';
-import { maxChordProBytes, parseChordPro, songChordNotes, transposeSongChord } from './chordPro';
+import { maxChordProBytes, parseChordPro, songChordFingerings, songChordNotes, transposeSongChord,
+  transposeSongChordFret } from './chordPro';
 import type { ChordProSong } from './chordPro';
-import { getCatalog } from './chords';
+import { chordTranslations } from './chordTranslations';
 import { radius, space, type } from './design';
 import { listImportedSongs, listMyChordsBookmarks, listRepertoire, removeMyChordsBookmark,
   saveImportedSong, saveMyChordsBookmark, setSongInRepertoire } from './importedSongStorage';
@@ -38,7 +39,8 @@ const songText = {
     error: 'Не вдалося відкрити або зберегти пісні.', all: 'Уся пісня', transpose: 'Транспонування',
     down: 'На півтон нижче', up: 'На півтон вище', reset: 'Початкова тональність', fret: 'лад',
     close: 'Закрити', unavailable: 'Для цього акорду немає аплікатури.',
-    practice: 'Тренувати', back: 'До пісні', strumHint: 'Щоб додати посилання на бій, використай {strum: ID}.',
+    positionUnavailable: (fret: number) => `На ${fret}-му ладу немає аплікатури для цього акорду.`,
+    practice: 'Тренувати', back: 'До пісні', strumHint: 'Щоб додати посилання на бій, використай {strum: ID}. Лад акорду можна вказати як [Am@5].',
     sections: { intro: 'Вступ', verse: 'Куплет', chorus: 'Приспів', bridge: 'Бридж', outro: 'Закінчення', section: 'Частина' },
   },
   en: {
@@ -54,7 +56,8 @@ const songText = {
     error: 'Could not load or save songs.', all: 'Whole song', transpose: 'Transpose',
     down: 'Down a semitone', up: 'Up a semitone', reset: 'Original key', fret: 'fret',
     close: 'Close', unavailable: 'No fingering is available for this chord.',
-    practice: 'Practice', back: 'Back to song', strumHint: 'To link to an exercise, use {strum: ID}.',
+    positionUnavailable: (fret: number) => `No fingering is available at fret ${fret}.`,
+    practice: 'Practice', back: 'Back to song', strumHint: 'To link to an exercise, use {strum: ID}. To specify a chord position, use [Am@5].',
     sections: { intro: 'Intro', verse: 'Verse', chorus: 'Chorus', bridge: 'Bridge', outro: 'Outro', section: 'Section' },
   },
   de: {
@@ -70,7 +73,8 @@ const songText = {
     error: 'Songs konnten nicht geladen oder gespeichert werden.', all: 'Ganzer Song', transpose: 'Transponieren',
     down: 'Einen Halbton tiefer', up: 'Einen Halbton höher', reset: 'Originaltonart', fret: 'Bund',
     close: 'Schließen', unavailable: 'Für diesen Akkord ist kein Griff verfügbar.',
-    practice: 'Üben', back: 'Zum Song', strumHint: 'Verknüpfe eine Übung mit {strum: ID}.',
+    positionUnavailable: (fret: number) => `Für diesen Akkord ist am ${fret}. Bund kein Griff verfügbar.`,
+    practice: 'Üben', back: 'Zum Song', strumHint: 'Verknüpfe eine Übung mit {strum: ID}. Gib die Akkordposition mit [Am@5] an.',
     sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', bridge: 'Bridge', outro: 'Outro', section: 'Abschnitt' },
   },
   fr: {
@@ -86,7 +90,8 @@ const songText = {
     error: 'Impossible de charger ou d’enregistrer les chansons.', all: 'Chanson entière', transpose: 'Transposition',
     down: 'Baisser d’un demi-ton', up: 'Monter d’un demi-ton', reset: 'Tonalité d’origine', fret: 'case',
     close: 'Fermer', unavailable: 'Aucun doigté disponible pour cet accord.',
-    practice: 'S’entraîner', back: 'Retour à la chanson', strumHint: 'Utilise {strum: ID} pour créer un lien.',
+    positionUnavailable: (fret: number) => `Aucun doigté disponible à la case ${fret}.`,
+    practice: 'S’entraîner', back: 'Retour à la chanson', strumHint: 'Utilise {strum: ID} pour créer un lien. Indique la position de l’accord avec [Am@5].',
     sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', bridge: 'Pont', outro: 'Fin', section: 'Partie' },
   },
   es: {
@@ -102,7 +107,8 @@ const songText = {
     error: 'No se pudieron cargar o guardar las canciones.', all: 'Canción completa', transpose: 'Transposición',
     down: 'Bajar un semitono', up: 'Subir un semitono', reset: 'Tonalidad original', fret: 'traste',
     close: 'Cerrar', unavailable: 'No hay digitación disponible para este acorde.',
-    practice: 'Practicar', back: 'Volver a la canción', strumHint: 'Usa {strum: ID} para enlazar un ejercicio.',
+    positionUnavailable: (fret: number) => `No hay digitación disponible en el traste ${fret}.`,
+    practice: 'Practicar', back: 'Volver a la canción', strumHint: 'Usa {strum: ID} para enlazar un ejercicio. Indica la posición del acorde con [Am@5].',
     sections: { intro: 'Intro', verse: 'Estrofa', chorus: 'Estribillo', bridge: 'Puente', outro: 'Final', section: 'Sección' },
   },
 };
@@ -326,18 +332,25 @@ export function SongLibrary({ language, selection, open }: {
 
 function SongReader({ song, language }: { song: ChordProSong; language: Language }) {
   const t = songText[language];
+  const chordText = chordTranslations[language];
   const styles = useStyles();
   const [shift, setShift] = useState(0);
   const [part, setPart] = useState<number>();
-  const [selectedChord, setSelectedChord] = useState<string>();
+  const [selectedChord, setSelectedChord] = useState<{ label: string; fret?: number }>();
+  const [fingeringIndex, setFingeringIndex] = useState(0);
   const [strumPractice, setStrumPractice] = useState<StrummingExerciseId>();
   const key = song.key && songChordNotes(song.key);
   const preferFlats = !!key && (key.accidental === 'b' || (key.root === 5 && key.suffix === ''));
   const transpose = (label: string) => transposeSongChord(label, shift, preferFlats);
-  const chord = selectedChord && songChordNotes(selectedChord);
-  const shape = chord && chord.bass === undefined
-    ? getCatalog().find(item => item.root === chord.root && item.suffix === chord.suffix)?.shapes[0]
-    : undefined;
+  const fingerings = selectedChord && songChordFingerings(selectedChord.label, selectedChord.fret);
+  const shape = fingerings?.shapes[fingeringIndex];
+  const fingeringCount = fingerings?.shapes.length ?? 0;
+  const chordLabel = (label: string, fret?: number) => fret === undefined ? label : `${label} · ${fret} ${t.fret}`;
+
+  function openChord(label: string, fret?: number) {
+    setFingeringIndex(0);
+    setSelectedChord({ label, fret });
+  }
   const names = song.sections.map(section => section.label || t.sections[section.kind]);
   const labels = names.map((name, index) => names.indexOf(name) === names.lastIndexOf(name) ? name
     : `${name} ${names.slice(0, index + 1).filter(item => item === name).length}`);
@@ -370,12 +383,13 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
         const hasChords = line.some(word => word.some(token => token.chord));
         return <View key={lineIndex} style={line.length ? styles.line : styles.blankLine}>
           {line.map((word, wordIndex) => <View key={wordIndex} style={styles.word}>
-            {word.map(({ chord: symbol, text }, tokenIndex) => {
+            {word.map(({ chord: symbol, text, fret }, tokenIndex) => {
               const label = symbol && transpose(symbol);
+              const position = transposeSongChordFret(fret, shift);
               return <View key={tokenIndex} style={styles.token}>
-                {label ? <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
-                  onPress={() => setSelectedChord(label)} style={styles.chordTouch}>
-                  <Text style={styles.chord}>{label}</Text>
+                {label ? <Pressable accessibilityRole="button" accessibilityLabel={chordLabel(label, position)} hitSlop={4}
+                  onPress={() => openChord(label, position)} style={styles.chordTouch}>
+                  <Text style={styles.chord}>{chordLabel(label, position)}</Text>
                 </Pressable> : hasChords && <Text accessible={false} style={styles.chordPlaceholder}> </Text>}
                 {!!text && <Text style={styles.lyric}>{text}</Text>}
               </View>;
@@ -396,8 +410,21 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
       <View style={styles.backdrop}>
         <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalContent}>
           <View accessibilityViewIsModal style={styles.card}>
-            <Text accessibilityRole="header" style={styles.heading}>{selectedChord}</Text>
-            {shape ? <ChordDiagram shape={shape} fretLabel={t.fret} /> : <Text style={styles.detail}>{t.unavailable}</Text>}
+            <Text accessibilityRole="header" style={styles.heading}>{selectedChord?.label}</Text>
+            {selectedChord?.fret !== undefined && fingerings?.matchedFret === undefined &&
+              <Text style={styles.detail}>{t.positionUnavailable(selectedChord.fret)}</Text>}
+            {shape ? <ChordDiagram shape={shape} fretLabel={t.fret}
+              startFret={fingeringIndex === 0 ? fingerings?.matchedFret : undefined} />
+              : <Text style={styles.detail}>{t.unavailable}</Text>}
+            {fingeringCount > 1 && <View style={styles.fingerings}>
+              <SongButton label="‹" description={chordText.previous} disabled={fingeringIndex === 0}
+                onPress={() => setFingeringIndex(index => Math.max(0, index - 1))} />
+              <Text accessibilityLiveRegion="polite" style={styles.detail}>
+                {chordText.shapes} {fingeringIndex + 1} / {fingeringCount}
+              </Text>
+              <SongButton label="›" description={chordText.next} disabled={fingeringIndex === fingeringCount - 1}
+                onPress={() => setFingeringIndex(index => Math.min(fingeringCount - 1, index + 1))} />
+            </View>}
             <PathButton onPress={() => setSelectedChord(undefined)}>{t.close}</PathButton>
           </View>
         </ScrollView>
@@ -447,6 +474,7 @@ const useStyles = themedStyles(p => StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', backgroundColor: '#0009', padding: space.md },
   modalScroll: { flexGrow: 0 },
   modalContent: { alignItems: 'center' },
+  fingerings: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
   practiceModal: { flex: 1, backgroundColor: p.surface },
   practiceContent: { gap: space.md, padding: space.md },
 }));
