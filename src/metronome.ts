@@ -69,9 +69,21 @@ export const rhythmPresets = [
   { id: 'strum-six', bpm: 70, subdivision: 2, strumming: true,
     tutorialUrl: 'https://www.youtube.com/watch?v=wHZ3RQbAYWw&t=83s',
     pattern: ['↓','—','↓','↑','—','↑','↓','↑'] },
-  { id: 'strum-eight', bpm: 60, subdivision: 4, strumming: true,
+  { id: 'strum-eight', bpm: 60, subdivision: 4, strumming: true, variant: 1,
     tutorialUrl: 'https://www.youtube.com/watch?v=wHZ3RQbAYWw&t=125s', pattern: [
     '↓','—','—','—', '↓','—','—','↑', '—','↑','—','↑', '↓','—','↓','↑',
+  ] },
+  { id: 'strum-eight-2', bpm: 60, subdivision: 4, strumming: true, variant: 2,
+    tutorialUrl: 'https://www.youtube.com/watch?v=wHZ3RQbAYWw&t=192s', pattern: [
+    '↓','—','—','—', '↓','—','—','↑', '—','↑','—','↑', '↓','↑','↓','↑',
+  ] },
+  { id: 'strum-eight-3', bpm: 60, subdivision: 4, strumming: true, variant: 3,
+    tutorialUrl: 'https://www.youtube.com/watch?v=wHZ3RQbAYWw&t=259s', pattern: [
+    '↓','—','—','—', '↓','—','—','↑', '—','↑','↓','—', '↓','—','↓','↑',
+  ] },
+  { id: 'strum-eight-4', bpm: 60, subdivision: 4, strumming: true, variant: 4,
+    tutorialUrl: 'https://www.youtube.com/watch?v=wHZ3RQbAYWw&t=327s', pattern: [
+    '↓','—','↓','—', '↓','—','—','↑', '—','↑','—','↑', '↓','—','↓','↑',
   ] },
 ] as const;
 

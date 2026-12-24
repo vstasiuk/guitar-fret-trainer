@@ -60,3 +60,15 @@ test('six- and eight-stroke drills keep their count and reach the native metrono
     assert.equal(native.exercise, index);
   }
 });
+
+test('eight-stroke variants preserve independent patterns and video chapters', () => {
+  const variants = rhythmPresets.filter(item => 'variant' in item);
+  assert.deepEqual(variants.map(item => item.variant), [1, 2, 3, 4]);
+  assert.equal(new Set(variants.map(item => item.pattern.join(''))).size, 4);
+  assert.deepEqual(variants.map(item => new URL(item.tutorialUrl).searchParams.get('t')),
+    ['125s', '192s', '259s', '327s']);
+  for (const variant of variants) {
+    assert.equal(variant.pattern.length, 16);
+    assert.ok(variant.pattern.every((stroke, step) => stroke === '—' || stroke === (step % 2 ? '↑' : '↓')));
+  }
+});

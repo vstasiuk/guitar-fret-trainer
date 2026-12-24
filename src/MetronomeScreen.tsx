@@ -7,7 +7,7 @@ import { beatSound, beatsInBar, withBeatSound, exerciseSettings, initialMetronom
 import type { MetronomeSettings, StrummingExerciseId, Subdivision } from './metronome';
 import { ThemedSwitch } from './settingsUI';
 import { MetronomePresets } from './MetronomePresets';
-import { metronomeTranslations } from './metronomeTranslations';
+import { metronomeExerciseText, metronomeTranslations } from './metronomeTranslations';
 import { useMetronomePlayback } from './useMetronomePlayback';
 import { TempoDial } from './TempoDial';
 import { MetronomeClicks } from './MetronomeClicks';
@@ -151,10 +151,11 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
     const rows = Array.from({ length: pattern.length / perRow },
       (_, row) => pattern.slice(row * perRow, (row + 1) * perRow));
     const tutorialUrl = 'tutorialUrl' in item ? item.tutorialUrl : undefined;
+    const [title, hint] = metronomeExerciseText(language, index);
 
     return <View key={item.id} style={styles.exercise}>
-      <Text accessibilityRole="header" style={styles.label}>{t.exercises[index][0]} · {bpm} BPM</Text>
-      <Text style={styles.muted}>{t.exercises[index][1]}</Text>
+      <Text accessibilityRole="header" style={styles.label}>{title} · {bpm} BPM</Text>
+      <Text style={styles.muted}>{hint}</Text>
       <View style={styles.row}>
         {[-5, -1, 1, 5].map(delta => {
           const label = delta < 0 ? '−' + -delta : '+' + delta;
