@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.functions.Queues
@@ -21,6 +22,7 @@ class GuitarAudioModule : Module() {
   private val streams = mutableListOf<Int>()
   private val handler = Handler(Looper.getMainLooper())
   private var pending: List<Int> = emptyList()
+  private var pendingConfirmation: Promise? = null
   private var rate = 1f
   private var arpeggio = false
   private var generation = 0
@@ -30,7 +32,13 @@ class GuitarAudioModule : Module() {
     AsyncFunction("play") { pitch: Int ->
       if (pitch in 36..83) play(listOf(pitch))
     }.runOnQueue(Queues.MAIN)
-    AsyncFunction("playTuningConfirmation") { play(listOf(tuningConfirmationSample)) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("playTuningConfirmation") { promise: Promise ->
+      try {
+        play(listOf(tuningConfirmationSample), confirmation = promise)
+      } catch (error: Exception) {
+        promise.reject("ERR_TUNER_CONFIRMATION", error.message, error)
+      }
+    }.runOnQueue(Queues.MAIN)
     AsyncFunction("playCalibrated") { pitch: Int, a4: Int ->
       if (pitch in 36..83 && a4 in 415..466) play(listOf(pitch), a4 / 440f)
     }.runOnQueue(Queues.MAIN)
@@ -52,13 +60,25 @@ class GuitarAudioModule : Module() {
   private fun stop() {
     generation++
     pending = emptyList()
+    settleConfirmation(false)
     handler.removeCallbacksAndMessages(null)
     streams.forEach { pool?.stop(it) }
     streams.clear()
   }
 
-  private fun play(samples: List<Int>, rate: Float = 1f, sequential: Boolean = false) {
-    val context = appContext.reactContext ?: return
+  private fun settleConfirmation(started: Boolean) {
+    val confirmation = pendingConfirmation ?: return
+    pendingConfirmation = null
+    if (started) confirmation.resolve()
+    else confirmation.reject("ERR_TUNER_CONFIRMATION", "The confirmation sound did not start", null)
+  }
+
+  private fun play(samples: List<Int>, rate: Float = 1f, sequential: Boolean = false, confirmation: Promise? = null) {
+    val context = appContext.reactContext
+    if (context == null) {
+      confirmation?.reject("ERR_TUNER_CONFIRMATION", "Audio context is unavailable", null)
+      return
+    }
     stop()
     val sounds = pool ?: SoundPool.Builder()
       .setMaxStreams(6)
@@ -89,10 +109,17 @@ class GuitarAudioModule : Module() {
         context.assets.openFd(filename).use { sounds.load(it, 1) }
       }
     }
+    pendingConfirmation = confirmation
     if (pending.contains(0)) {
       sampleIds.entries.removeAll { it.value == 0 }
       stop()
       return
+    }
+    if (confirmation != null) {
+      val token = generation
+      handler.postDelayed({
+        if (generation == token && pendingConfirmation != null) stop()
+      }, 1200L)
     }
     startWhenReady(sounds)
   }
@@ -108,6 +135,8 @@ class GuitarAudioModule : Module() {
         if (generation == token && pool === sounds) {
           val stream = sounds.play(sample, volume, volume, 1, 0, rate)
           if (stream != 0) streams.add(stream)
+          // The tuner resumes listening after this promise resolves and the cue has had time to play.
+          settleConfirmation(stream != 0)
         }
       }, i * if (arpeggio) 160L else 12L)
     }
