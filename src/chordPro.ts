@@ -1,5 +1,7 @@
 import { chordName } from './chords.ts';
 import { pitchClass, spelledPitch } from './intervals.ts';
+import { strummingExercise } from './metronome.ts';
+import type { StrummingExerciseId } from './metronome.ts';
 
 export const maxChordProBytes = 64_000;
 
@@ -7,8 +9,8 @@ export type SongPart = { text: string; chord?: string };
 export type SongWord = SongPart[];
 export type SongLine = SongWord[];
 export type SongSectionKind = 'intro' | 'verse' | 'chorus' | 'bridge' | 'outro' | 'section';
-export type SongSection = { kind: SongSectionKind; label?: string; lines: SongLine[] };
-export type ChordProSong = { title: string; artist?: string; key?: string; sections: SongSection[] };
+export type SongSection = { kind: SongSectionKind; label?: string; lines: SongLine[]; strum?: StrummingExerciseId };
+export type ChordProSong = { title: string; artist?: string; key?: string; sections: SongSection[]; strum?: StrummingExerciseId };
 
 export function songChordNotes(symbol: string) {
   const normalized = symbol.replaceAll('♯', '#').replaceAll('♭', 'b');
@@ -73,6 +75,7 @@ export function parseChordPro(source: string, filename: string): ChordProSong {
   let title = filename.replace(/\.(?:cho|crd|chopro|chordpro|pro)$/i, '');
   let artist: string | undefined;
   let key: string | undefined;
+  let strum: StrummingExerciseId | undefined;
   for (const raw of source.replace(/^\uFEFF/u, '').split(/\r\n?|\n/u)) {
     const line = raw.trim();
     if (line.startsWith('#')) continue;
@@ -83,6 +86,11 @@ export function parseChordPro(source: string, filename: string): ChordProSong {
       if (name === 'title' || name === 't') title = value || title;
       else if (name === 'artist' || name === 'subtitle' || name === 'st') artist = value || artist;
       else if (name === 'key') key = value || key;
+      else if (name === 'strum') {
+        const exercise = strummingExercise(value?.toLowerCase());
+        if (exercise && section) section.strum = exercise;
+        else if (exercise) strum = exercise;
+      }
       else if (name === 'chorus' && chorus?.lines.length) {
         sections.push({ ...chorus, label: value || chorus.label });
         section = undefined;
@@ -105,5 +113,5 @@ export function parseChordPro(source: string, filename: string): ChordProSong {
   const populated = sections.filter(item => item.lines.some(line => line.length));
   if (!populated.some(item => item.lines.some(line => line.some(word =>
     word.some(part => part.chord && songChordNotes(part.chord)))))) throw new Error('No chord symbols found');
-  return { title: title.trim() || 'ChordPro', artist, key, sections: populated };
+  return { title: title.trim() || 'ChordPro', artist, key, sections: populated, strum };
 }

@@ -1,6 +1,7 @@
 import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChordDiagram } from './ChordDiagram';
 import { maxChordProBytes, parseChordPro, songChordNotes, transposeSongChord } from './chordPro';
 import type { ChordProSong } from './chordPro';
@@ -9,6 +10,10 @@ import { radius, space, type } from './design';
 import { listImportedSongs, saveImportedSong } from './importedSongStorage';
 import type { SavedSong } from './importedSongStorage';
 import { PathButton } from './LearningPathButton';
+import { rhythmPresets } from './metronome';
+import type { StrummingExerciseId } from './metronome';
+import { MetronomeScreen } from './MetronomeScreen';
+import { metronomeTranslations } from './metronomeTranslations';
 import type { Language } from './music';
 import { themedStyles } from './theme';
 
@@ -19,6 +24,7 @@ const songText = {
     error: 'Не вдалося відкрити або зберегти пісні.', all: 'Уся пісня', transpose: 'Транспонування',
     down: 'На півтон нижче', up: 'На півтон вище', reset: 'Початкова тональність', fret: 'лад',
     close: 'Закрити', unavailable: 'Для цього акорду немає аплікатури.',
+    practice: 'Тренувати', back: 'До пісні', strumHint: 'Для посилання на бій додай {strum: strum-six} або {strum: strum-eight}.',
     sections: { intro: 'Вступ', verse: 'Куплет', chorus: 'Приспів', bridge: 'Бридж', outro: 'Закінчення', section: 'Частина' },
   },
   en: {
@@ -27,6 +33,7 @@ const songText = {
     error: 'Could not load or save songs.', all: 'Whole song', transpose: 'Transpose',
     down: 'Down a semitone', up: 'Up a semitone', reset: 'Original key', fret: 'fret',
     close: 'Close', unavailable: 'No fingering is available for this chord.',
+    practice: 'Practice', back: 'Back to song', strumHint: 'Add {strum: strum-six} or {strum: strum-eight} to link to an exercise.',
     sections: { intro: 'Intro', verse: 'Verse', chorus: 'Chorus', bridge: 'Bridge', outro: 'Outro', section: 'Section' },
   },
   de: {
@@ -35,6 +42,7 @@ const songText = {
     error: 'Songs konnten nicht geladen oder gespeichert werden.', all: 'Ganzer Song', transpose: 'Transponieren',
     down: 'Einen Halbton tiefer', up: 'Einen Halbton höher', reset: 'Originaltonart', fret: 'Bund',
     close: 'Schließen', unavailable: 'Für diesen Akkord ist kein Griff verfügbar.',
+    practice: 'Üben', back: 'Zum Song', strumHint: 'Mit {strum: strum-six} oder {strum: strum-eight} kannst du eine Übung verknüpfen.',
     sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', bridge: 'Bridge', outro: 'Outro', section: 'Abschnitt' },
   },
   fr: {
@@ -43,6 +51,7 @@ const songText = {
     error: 'Impossible de charger ou d’enregistrer les chansons.', all: 'Chanson entière', transpose: 'Transposition',
     down: 'Baisser d’un demi-ton', up: 'Monter d’un demi-ton', reset: 'Tonalité d’origine', fret: 'case',
     close: 'Fermer', unavailable: 'Aucun doigté disponible pour cet accord.',
+    practice: 'S’entraîner', back: 'Retour à la chanson', strumHint: 'Ajoute {strum: strum-six} ou {strum: strum-eight} pour ajouter un lien vers un exercice.',
     sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', bridge: 'Pont', outro: 'Fin', section: 'Partie' },
   },
   es: {
@@ -51,6 +60,7 @@ const songText = {
     error: 'No se pudieron cargar o guardar las canciones.', all: 'Canción completa', transpose: 'Transposición',
     down: 'Bajar un semitono', up: 'Subir un semitono', reset: 'Tonalidad original', fret: 'traste',
     close: 'Cerrar', unavailable: 'No hay digitación disponible para este acorde.',
+    practice: 'Practicar', back: 'Volver a la canción', strumHint: 'Añade {strum: strum-six} o {strum: strum-eight} para enlazar un ejercicio.',
     sections: { intro: 'Intro', verse: 'Estrofa', chorus: 'Estribillo', bridge: 'Puente', outro: 'Final', section: 'Sección' },
   },
 };
@@ -145,6 +155,7 @@ export function SongLibrary({ language, selection, open }: {
   return <View style={styles.stack}>
     <PathButton onPress={() => { void pickSong(); }} disabled={busy}>{t.import}</PathButton>
     <Text style={styles.detail}>{t.fileHint}</Text>
+    <Text style={styles.detail}>{t.strumHint}</Text>
     {message}
     {songs.map(song => <Pressable key={song.id} accessibilityRole="button"
       onPress={() => { setFeedback(undefined); open({ kind: 'song', song }); }} style={styles.card}>
@@ -160,6 +171,7 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
   const [shift, setShift] = useState(0);
   const [part, setPart] = useState<number>();
   const [selectedChord, setSelectedChord] = useState<string>();
+  const [strumPractice, setStrumPractice] = useState<StrummingExerciseId>();
   const key = song.key && songChordNotes(song.key);
   const preferFlats = !!key && (key.accidental === 'b' || (key.root === 5 && key.suffix === ''));
   const transpose = (label: string) => transposeSongChord(label, shift, preferFlats);
@@ -170,6 +182,12 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
   const names = song.sections.map(section => section.label || t.sections[section.kind]);
   const labels = names.map((name, index) => names.indexOf(name) === names.lastIndexOf(name) ? name
     : `${name} ${names.slice(0, index + 1).filter(item => item === name).length}`);
+
+  function practiceLink(id: StrummingExerciseId) {
+    const exercise = rhythmPresets.findIndex(item => item.id === id);
+    const label = metronomeTranslations[language].exercises[exercise][0];
+    return <PathButton onPress={() => setStrumPractice(id)}>{t.practice} · {label}</PathButton>;
+  }
 
   return <View style={styles.stack}>
     {!!song.artist && <Text style={styles.detail}>{song.artist}</Text>}
@@ -184,9 +202,11 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
       <SongButton label={t.all} selected={part === undefined} onPress={() => setPart(undefined)} />
       {labels.map((label, index) => <SongButton key={index} label={label} selected={part === index} onPress={() => setPart(index)} />)}
     </View>}
+    {song.strum && practiceLink(song.strum)}
     {song.sections.map((section, index) => (part === undefined || part === index) && <View key={index} style={styles.section}>
       {(section.label || section.kind !== 'section' || song.sections.length > 1) &&
         <Text accessibilityRole="header" style={styles.heading}>{labels[index]}</Text>}
+      {section.strum && section.strum !== song.strum && practiceLink(section.strum)}
       {section.lines.map((line, lineIndex) => {
         const hasChords = line.some(word => word.some(token => token.chord));
         return <View key={lineIndex} style={line.length ? styles.line : styles.blankLine}>
@@ -205,6 +225,14 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
         </View>;
       })}
     </View>)}
+    {strumPractice && <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setStrumPractice(undefined)}>
+      <SafeAreaView style={styles.practiceModal} accessibilityViewIsModal>
+        <ScrollView contentContainerStyle={styles.practiceContent}>
+          <PathButton onPress={() => setStrumPractice(undefined)}>{t.back}</PathButton>
+          <MetronomeScreen language={language} focusedExercise={strumPractice} />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>}
     <Modal visible={!!selectedChord} transparent animationType="fade" onRequestClose={() => setSelectedChord(undefined)}>
       <View style={styles.backdrop}>
         <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalContent}>
@@ -254,4 +282,6 @@ const useStyles = themedStyles(p => StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', backgroundColor: '#0009', padding: space.md },
   modalScroll: { flexGrow: 0 },
   modalContent: { alignItems: 'center' },
+  practiceModal: { flex: 1, backgroundColor: p.surface },
+  practiceContent: { gap: space.md, padding: space.md },
 }));

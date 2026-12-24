@@ -28,3 +28,15 @@ test('transposes the root and slash bass while preserving the chord quality', ()
   assert.equal(transposeSongChord('C', 1, true), 'Db');
   assert.equal(transposeSongChord('N.C.', 4), 'N.C.');
 });
+
+test('song and section strum links resolve known exercises and carry over to a repeated chorus', () => {
+  const song = parseChordPro(
+    '{strum: strum-six}\n{sov}\n{strum: missing}\n[C]Verse\n{eov}\n'
+      + '{soc}\n{strum: STRUM-EIGHT}\n[G]Chorus\n{eoc}\n{chorus}',
+    'test.cho',
+  );
+  assert.equal(song.strum, 'strum-six');
+  assert.equal(song.sections[0].strum, undefined);
+  assert.equal(song.sections[1].strum, 'strum-eight');
+  assert.equal(song.sections[2].strum, 'strum-eight');
+});
