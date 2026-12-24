@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AccessibilityInfo, Alert, Animated, AppState, BackHandler, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, AppState, BackHandler, Modal, Platform, ScrollView, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ComponentRef, ReactNode } from 'react';
 
@@ -26,6 +26,8 @@ import { useStoreUpdates } from './useStoreUpdates';
 import { Fretboard, knowledgeSymbols } from './Fretboard';
 import { radius, space, type } from './design';
 import { SectionMotionProvider, useAnimateSection } from './sectionMotion';
+import { MotionPressable } from './MotionPressable';
+import { ScreenBackButton } from './ScreenBackButton';
 import { ThemeProvider, themedStyles, useTheme } from './theme';
 import { ChordsScreen } from './ChordsScreen';
 import { ChordPracticeScreen } from './ChordPracticeScreen';
@@ -118,6 +120,7 @@ const languages = [
   { value: 'es', label: 'Español' },
 ] as const;
 const notationChoices = ['sharp', 'flat', 'both'] as const;
+const screenBackLabels = { uk: 'Назад', en: 'Back', de: 'Zurück', fr: 'Retour', es: 'Atrás' };
 
 type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory-hub' | 'theory' | 'theory-practice'
   | 'capo' | 'harmony' | 'learning-path' | 'melody-library' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
@@ -131,7 +134,7 @@ function Button({ children, onPress, secondary, disabled, selected }: {
 }) {
   const styles = useStyles();
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityState={selected === undefined ? undefined : { selected, disabled }}
       disabled={disabled}
@@ -142,7 +145,7 @@ function Button({ children, onPress, secondary, disabled, selected }: {
       ]}
     >
       <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{children}</Text>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -167,7 +170,7 @@ function Choice({ label, selected, onPress, color, gridWidth, noteTile }: {
 }) {
   const styles = useStyles();
   return (
-    <Pressable
+    <MotionPressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={noteTile?.accessibilityLabel}
@@ -186,7 +189,7 @@ function Choice({ label, selected, onPress, color, gridWidth, noteTile }: {
       {noteTile?.caption && <Text style={[styles.choiceText, styles.noteChoiceCaption, color && styles.noteColorText]}>
         {noteTile.caption}
       </Text>}
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -203,9 +206,9 @@ function LanguageSettings({ settings, update }: { settings: Settings; update: (v
         setLanguageExpanded(value => !value);
       }} />
       {languageExpanded && <View>{languages.map(({ value, label }) => (
-        <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: settings.language === value }} onPress={() => { update({ ...settings, language: value }); setLanguageExpanded(false); }} style={styles.languageOption}>
+        <MotionPressable key={value} accessibilityRole="radio" accessibilityState={{ checked: settings.language === value }} onPress={() => { update({ ...settings, language: value }); setLanguageExpanded(false); }} style={styles.languageOption}>
           <Text style={ui.label}>{label}</Text><Text style={styles.languageCheck}>{settings.language === value ? '✓' : '○'}</Text>
-        </Pressable>
+        </MotionPressable>
       ))}</View>}
     </SettingsGroup>;
 }
@@ -393,14 +396,6 @@ function FretboardMap({ settings, wide, learned, learnedSaving, onMarkLearned }:
   );
 }
 
-function ExerciseBackButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const styles = useStyles();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-    style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
-    <Text accessible={false} style={styles.backGlyph}>‹</Text>
-  </Pressable>;
-}
-
 function ExerciseInput({ language, guitar, vertical, onChange }: {
   language: Settings['language']; guitar: boolean; vertical: boolean; onChange: (guitar: boolean) => void;
 }) {
@@ -426,14 +421,14 @@ function ExerciseStaffToggle({ language, visible, onChange }: {
 }) {
   const styles = useStyles();
   const text = guitarPracticeTranslations[language];
-  return <Pressable accessibilityRole="button" accessibilityLabel={visible ? text.hideStaff : text.showStaff}
+  return <MotionPressable accessibilityRole="button" accessibilityLabel={visible ? text.hideStaff : text.showStaff}
     onPress={() => onChange(!visible)}
     style={({ pressed }) => [styles.rotateButton, visible && styles.staffToggleOn, pressed && styles.pressed]}>
     <View accessible={false} style={styles.staffToggleIcon}>
       <Text allowFontScaling={false} style={[styles.staffToggleNote, visible && styles.staffToggleNoteOn]}>♪</Text>
       {visible && <View style={styles.staffToggleSlash} />}
     </View>
-  </Pressable>;
+  </MotionPressable>;
 }
 
 function ExerciseStaff({ placement, label, visible }: {
@@ -515,9 +510,9 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   const guitarPractice = useGuitarPractice(guitar && !!question, () => guitarAudio?.stop(), pitch => {
     if (guitar) submit(pitch);
   });
-  const back = <Button secondary onPress={onClose}>{practiceText.back}</Button>;
   if (!question) return <ScrollView contentContainerStyle={wide ? styles.wideScroll : styles.exerciseScroll}>
     <View style={styles.content}>
+      <ScreenBackButton label={practiceText.back} onPress={onClose} />
       <View style={styles.result}>
         <Text style={styles.score}>{firstTry} / {questions.length}</Text>
         <Text style={styles.muted}>{text.firstTry}</Text>
@@ -526,7 +521,6 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
         if (topic === 'intervals') setQuestions(makeIntervalPracticeQuestions(questions));
         setProgress({ index: 0, firstTry: 0 });
       }}>{text.newExercise}</Button>
-      {back}
     </View>
   </ScrollView>;
 
@@ -603,7 +597,7 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
     <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={wide ? styles.wideScroll : styles.exerciseScroll}>
       <View style={[styles.content, wide ? styles.wideContent : styles.quizContent]}>
         <View style={styles.quizHeader}>
-          <ExerciseBackButton label={practiceText.back} onPress={onClose} />
+          <ScreenBackButton label={practiceText.back} onPress={onClose} />
           {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
           <Text style={[styles.muted, styles.questionCount, wide && styles.wideQuestionCount]}>{text.question(index + 1, questions.length)}</Text>
           <ExerciseStaffToggle language={settings.language} visible={staffEnabled}
@@ -666,22 +660,22 @@ function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPracti
   }
 
   const selector = <View style={ui.card}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={ui.row}>
+    <MotionPressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={ui.row}>
       <View style={styles.theoryTopicLabel}>
         <Text style={styles.muted}>{text.theoryTopic} · {text.question(index + 1, theoryTopics.length)}</Text>
         <Text style={ui.label}>{content.title}</Text>
       </View>
       <SettingsChevron expanded={expanded} />
-    </Pressable>
+    </MotionPressable>
     {expanded && <>
       <SettingsDivider />
       {theoryGroups.map((group, groupIndex) => <View key={group[0]}>
         <Text accessibilityRole="header" style={styles.theoryGroupLabel}>{labels.groups[groupIndex]}</Text>
-        {group.map(item => <Pressable key={item} accessibilityRole="radio" accessibilityState={{ checked: topic === item }}
+        {group.map(item => <MotionPressable key={item} accessibilityRole="radio" accessibilityState={{ checked: topic === item }}
           onPress={() => changeTopic(item)} style={({ pressed }) => [styles.theoryOption, topic === item && styles.theoryOptionSelected, pressed && styles.pressed]}>
           <Text style={ui.label}>{theoryLesson(settings.language, item).title}</Text>
           {topic === item && <Text style={styles.languageCheck}>✓</Text>}
-        </Pressable>)}
+        </MotionPressable>)}
       </View>)}
     </>}
   </View>;
@@ -747,7 +741,7 @@ function FingerTheoryPractice({ language, onClose }: { language: Settings['langu
   const [attempt, setAttempt] = useState(0);
   return <ScrollView contentContainerStyle={styles.exerciseScroll}>
     <View style={styles.content}>
-      <ExerciseBackButton label={theoryPracticeText[language].back} onPress={onClose} />
+      <ScreenBackButton label={theoryPracticeText[language].back} onPress={onClose} />
       <Text accessibilityRole="header" style={styles.title}>{fingerNotationText[language].title}</Text>
       <ExerciseProgress completed={completed} total={fingerQuestions.length} />
       <FingerNotationQuiz key={attempt} language={language} onProgress={setCompleted} />
@@ -875,6 +869,7 @@ function Trainer() {
   const theme = useTheme();
   const styles = useStyles();
   const [page, setPage] = useState<Page>('home');
+  const exerciseOrigin = useRef<'home' | 'history'>('home');
   const [guitarSetupSource, setGuitarSetupSource] = useState<'home' | 'quiz' | 'result' | 'history'>('home');
   const [deviceLanguage] = useState(() => preferredLanguage(getLocales().map(({ languageCode }) => languageCode)));
   const [settings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
@@ -950,6 +945,7 @@ function Trainer() {
   const updates = useStoreUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
+  const learningStepOrigin = useRef<'learning-path' | 'theory' | 'harmony'>('learning-path');
   const [fifthsSelection, setFifthsSelection] = useState<FifthsSelection>({ mode: 'major', sector: 0 });
   const [fifthsSequence, setFifthsSequence] = useState<readonly NamedChord[]>();
   const backFromFifthsPractice = useCallback(() => {
@@ -962,6 +958,8 @@ function Trainer() {
   const [harmonyOriginChord, setHarmonyOriginChord] = useState<string>();
   const [chordFromHarmony, setChordFromHarmony] = useState(false);
   const [melodySelection, setMelodySelection] = useState<MelodySelection>();
+  const melodyListOffset = useRef(0);
+  const melodyReturnOffset = useRef<number | undefined>(undefined);
   const [melodyOrigin, setMelodyOrigin] = useState<'theory-hub' | 'theory'>('theory-hub');
   const [capoOrigin, setCapoOrigin] = useState<'home' | 'theory-hub'>('home');
   const [mapOrigin, setMapOrigin] = useState<'home' | 'theory-hub'>('home');
@@ -969,7 +967,8 @@ function Trainer() {
   const scrollPath = useCallback((y: number, animated: boolean) => {
     pageScroll.current?.scrollTo({ y, animated });
   }, []);
-  function openLearningStep(step?: LearningStep) {
+  function openLearningStep(step?: LearningStep, origin: typeof learningStepOrigin.current = 'learning-path') {
+    learningStepOrigin.current = origin;
     setLearningStep(step);
     scrollPath(0, false);
   }
@@ -1010,15 +1009,31 @@ function Trainer() {
     setShowTheoryIndex(false);
   }, [theoryOrigin]);
   function openMelodyLibrary(origin: 'theory-hub' | 'theory') {
+    melodyListOffset.current = 0;
+    melodyReturnOffset.current = undefined;
     setMelodyOrigin(origin);
     setMelodySelection(undefined);
     setPage('melody-library');
   }
   const backFromMelodyLibrary = useCallback(() => {
-    if (melodySelection) setMelodySelection(undefined);
-    else setPage(melodyOrigin);
-    scrollPath(0, false);
-  }, [melodyOrigin, melodySelection, scrollPath]);
+    if (melodySelection) {
+      melodyReturnOffset.current = melodyListOffset.current;
+      setMelodySelection(undefined);
+    } else setPage(melodyOrigin);
+  }, [melodyOrigin, melodySelection]);
+
+  const restoreMelodyScroll = useCallback(() => {
+    if (melodyReturnOffset.current === undefined) return;
+    const offset = melodyReturnOffset.current;
+    melodyReturnOffset.current = undefined;
+    scrollPath(offset, false);
+  }, [scrollPath]);
+
+  useEffect(() => {
+    if (page !== 'melody-library' || melodySelection || melodyReturnOffset.current === undefined) return;
+    const frame = requestAnimationFrame(restoreMelodyScroll);
+    return () => cancelAnimationFrame(frame);
+  }, [melodySelection, page, restoreMelodyScroll]);
   const reminders = usePracticeReminders(settings.language, ready, practiceRevision, () => setPage('home'));
   const [storageError, setStorageError] = useState(false);
   const [learned, setLearned] = useState<ReadonlySet<string>>();
@@ -1082,50 +1097,36 @@ function Trainer() {
     return () => { active = false; };
   }, [deviceLanguage]);
 
+  const goBack = useCallback(() => {
+    if (page === 'home') return false;
+    if (page === theoryTool) {
+      setTheoryTool(undefined);
+      setPage('theory');
+    } else if (page === 'theory') backFromTheory();
+    else if (page === 'chord-practice' && fifthsSequence) backFromFifthsPractice();
+    else if (page === 'chords') backFromChord();
+    else if (page === 'harmony') backFromHarmony();
+    else if (page === 'melody-library') backFromMelodyLibrary();
+    else if (page === 'capo') setPage(capoOrigin);
+    else if (page === 'map') setPage(mapOrigin);
+    else if (page === 'learning-path' && learningStep) {
+      setLearningStep(undefined);
+      if (learningStepOrigin.current === 'learning-path') scrollPath(0, false);
+      else setPage(learningStepOrigin.current);
+      learningStepOrigin.current = 'learning-path';
+    } else if (page === 'guitar-tuning') setPage('guitar-setup');
+    else if (page === 'guitar-setup') setPage(guitarSetupSource);
+    else if (page === 'theory-practice') setPage('theory');
+    else if (page === 'quiz' || page === 'result') setPage(exerciseOrigin.current);
+    else setPage('home');
+    return true;
+  }, [backFromChord, backFromFifthsPractice, backFromHarmony, backFromMelodyLibrary, backFromTheory,
+    capoOrigin, fifthsSequence, guitarSetupSource, learningStep, mapOrigin, page, scrollPath, theoryTool]);
+
   useEffect(() => {
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (page === 'home') return false;
-      if (page === theoryTool) {
-        setTheoryTool(undefined);
-        setPage('theory');
-        return true;
-      }
-      if (page === 'theory') {
-        backFromTheory();
-        return true;
-      }
-      if (page === 'chord-practice' && fifthsSequence) {
-        backFromFifthsPractice();
-        return true;
-      }
-      if (page === 'chords' || page === 'harmony') {
-        if (page === 'chords') backFromChord();
-        else backFromHarmony();
-        return true;
-      }
-      if (page === 'melody-library') {
-        backFromMelodyLibrary();
-        return true;
-      }
-      if (page === 'capo') {
-        setPage(capoOrigin);
-        return true;
-      }
-      if (page === 'map') {
-        setPage(mapOrigin);
-        return true;
-      }
-      if (page === 'learning-path' && learningStep) {
-        setLearningStep(undefined);
-        scrollPath(0, false);
-        return true;
-      }
-      setPage(page === 'guitar-tuning' ? 'guitar-setup' : page === 'guitar-setup' ? guitarSetupSource
-        : page === 'theory-practice' ? 'theory' : 'home');
-      return true;
-    });
+    const listener = BackHandler.addEventListener('hardwareBackPress', goBack);
     return () => listener.remove();
-  }, [backFromChord, backFromFifthsPractice, backFromHarmony, backFromMelodyLibrary, backFromTheory, capoOrigin, fifthsSequence, guitarSetupSource, learningStep, mapOrigin, page, scrollPath, theoryTool]);
+  }, [goBack]);
 
   useEffect(() => {
     if (!orientationPage && page !== 'learning-path' && page !== 'melody-library') return;
@@ -1142,9 +1143,11 @@ function Trainer() {
       .catch(() => setStorageError(true));
   }
 
-  function start(exercise: Exercise, questions?: Position[], guitar = false) {
+  function start(exercise: Exercise, questions?: Position[], guitar = false,
+    origin = page === 'history' ? 'history' : page === 'result' ? exerciseOrigin.current : 'home') {
     const items = questions ?? makeQuestions({ ...settings, findInput: guitar ? 'guitar' : 'touch' }, exercise);
     if (items.length === 0) return;
+    exerciseOrigin.current = origin;
     setQuizLandscape(false);
     setSession(createSession(exercise, items, guitar));
     setPage('quiz');
@@ -1210,7 +1213,8 @@ function Trainer() {
       setSession(current => current && switchFindInput(current, true, true).session);
       setPage('quiz');
     } else {
-      start('find', guitarSetupSource === 'history' ? session?.questions : undefined, true);
+      const origin = guitarSetupSource === 'history' ? 'history' : guitarSetupSource === 'result' ? exerciseOrigin.current : 'home';
+      start('find', guitarSetupSource === 'history' ? session?.questions : undefined, true, origin);
     }
   }
 
@@ -1252,17 +1256,17 @@ function Trainer() {
   const text = translations[settings.language];
   const guitarText = guitarPracticeTranslations[settings.language];
   const orientationButton = hasFretboardOrientation && (
-    <Pressable accessibilityRole="button" accessibilityLabel={desiredLandscape ? text.portrait : text.landscape}
+    <MotionPressable accessibilityRole="button" accessibilityLabel={desiredLandscape ? text.portrait : text.landscape}
       onPress={toggleOrientation} style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
       <View accessible={false} style={styles.rotateGlyph}>
         <View style={[styles.phoneOutline, desiredLandscape && styles.portraitOutline]} />
         <Text style={styles.rotateIcon}>↻</Text>
       </View>
-    </Pressable>
+    </MotionPressable>
   );
   const orientationHint = page !== 'theory' && !wide && !desiredLandscape && hasFretboardOrientation &&
     shouldSuggestLandscape(page === 'map' ? 0 : settings.first, page === 'map' ? 12 : settings.last) &&
-    <Pressable accessibilityRole="button" onPress={toggleOrientation} style={styles.orientationHint}><Text style={styles.orientationHintText}>{text.landscapeHint} · {text.landscape} ›</Text></Pressable>;
+    <MotionPressable accessibilityRole="button" onPress={toggleOrientation} style={styles.orientationHint}><Text style={styles.orientationHintText}>{text.landscapeHint} · {text.landscape} ›</Text></MotionPressable>;
   const orientationError = orientationFailed && <Text style={styles.incorrect}>{text.orientationError}</Text>;
   const melodyText = melodyLibraryText[settings.language];
   const melodyTitle = melodySelection ? libraryWorkTitle(melodySelection, settings.language) : melodyText.title;
@@ -1409,11 +1413,11 @@ function Trainer() {
           const pitch = octaveStart + note;
           const placement = placements[choiceIndex];
           if (placement) {
-            return <Pressable key={note} accessibilityRole="button" accessibilityLabel={label(placement.label)}
+            return <MotionPressable key={note} accessibilityRole="button" accessibilityLabel={label(placement.label)}
               style={({ pressed }) => [styles.staffChoice, pressed && styles.pressed]}
               onPress={() => answer(pitch, pitch)}>
               <StaffNote placement={placement} color={color} compact={wide || grid.cardWidth < 92} range={range} />
-            </Pressable>;
+            </MotionPressable>;
           }
           const letters = noteLabel(note, notation);
           return <Choice key={note} label={letters} selected={false} color={color}
@@ -1432,7 +1436,7 @@ function Trainer() {
         <ScrollView key={index} style={styles.quizScroll} contentContainerStyle={wide ? styles.wideScroll : styles.exerciseScroll}>
           <View style={[styles.content, !wide && styles.quizContent, wide && styles.wideContent]}>
             <View style={styles.quizHeader}>
-              {compactHomeButton}
+              {screenBack}
               {wide && <Text accessibilityRole="header" style={styles.widePrompt}>{prompt}</Text>}
               <Text style={[styles.muted, styles.questionCount, wide && styles.wideQuestionCount]}>{text.question(index + 1, questions.length)}</Text>
               {naming && !usingStaff && <ExerciseStaffToggle language={settings.language} visible={nameStaffEnabled}
@@ -1441,11 +1445,11 @@ function Trainer() {
                 <ExerciseStaffToggle language={settings.language} visible={findStaffEnabled}
                   onChange={visible => updateSettings(guitar
                     ? { ...settings, guitarStaff: visible } : { ...settings, touchFindStaff: visible })} />}
-              <Pressable accessibilityRole="button" accessibilityLabel={naming ? text.nameAnswerSettings : text.findSettings}
+              <MotionPressable accessibilityRole="button" accessibilityLabel={naming ? text.nameAnswerSettings : text.findSettings}
                 onPress={() => setExerciseSettingsOpen(true)}
                 style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
                 <Text accessible={false} style={styles.findSettingsGlyph}>⚙︎</Text>
-              </Pressable>
+              </MotionPressable>
               {orientationButton}
             </View>
             <ExerciseProgress completed={index + Number(!!feedback)} total={questions.length} />
@@ -1536,31 +1540,16 @@ function Trainer() {
 
   const storePlatform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : undefined;
   const guitarStartLabel = guitarSetupSource === 'quiz' ? guitarText.resume : guitarText.begin;
-  function backFromToolOrHome() {
-    setPage(page === theoryTool ? 'theory' : 'home');
-    setTheoryTool(undefined);
-  }
-  const homeButton = (
-    <Pressable accessibilityRole="button" onPress={backFromToolOrHome} hitSlop={8} style={styles.back}>
-      <Text style={styles.backText}>{page === theoryTool ? theoryPracticeText[settings.language].back : text.home}</Text>
-    </Pressable>
-  );
-
   const pathText = learningPathText[settings.language];
   const onPathMap = page === 'learning-path' && !learningStep;
-  const theoryBackLabel = theoryOrigin === 'learning-path'
-    ? learningStep ? pathText.steps[learningStep][0] : pathText.title
-    : theoryOrigin === 'chords' ? chordTranslations[settings.language].title : text.theory;
-  const compactHomeButton = page === 'theory'
-    ? <ExerciseBackButton label={theoryBackLabel} onPress={backFromTheory} />
-    : <ExerciseBackButton label={mapOrigin === 'theory-hub' ? text.theory : text.home} onPress={() => setPage(mapOrigin)} />;
+  const screenBack = <ScreenBackButton label={screenBackLabels[settings.language]} onPress={goBack} />;
 
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} hidden={wide} />
       {page === 'quiz' && session?.guitar && <GuitarPracticeScreenAwake />}
       {onPathMap && <View style={[styles.content, styles.pathMapHeader]}>
-        <ExerciseBackButton label={text.home} onPress={backFromToolOrHome} />
+        {screenBack}
         <Text accessibilityRole="header" style={styles.title}>{pathText.title}</Text>
         <View style={styles.pathMapLinks}>
           <View style={styles.theoryNavButton}>
@@ -1574,53 +1563,34 @@ function Trainer() {
         </View>
       </View>}
       {page === 'quiz' ? renderSession() : page === 'theory-practice' && theoryTopic === 'fingers' ? (
-        <FingerTheoryPractice language={settings.language} onClose={() => setPage('theory')} />
+        <FingerTheoryPractice language={settings.language} onClose={goBack} />
       ) : page === 'theory-practice' && theoryTopic !== 'fingers' && !isExpandedTheoryTopic(theoryTopic) ? (
         <TheoryPractice key={theoryTopic} settings={settings} wide={wide} topic={theoryTopic}
           orientationButton={orientationButton} orientationError={orientationError}
-          onClose={() => setPage('theory')} onUpdate={updateSettings} />
+          onClose={goBack} onUpdate={updateSettings} />
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={page !== 'metronome' || !metronomeDialActive} ref={pageScroll} key={page} contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
+        <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={page !== 'metronome' || !metronomeDialActive}
+          ref={pageScroll} key={page}
+          onScroll={page === 'melody-library' && !melodySelection ? event => {
+            if (melodyReturnOffset.current === undefined) melodyListOffset.current = event.nativeEvent.contentOffset.y;
+          } : undefined}
+          scrollEventThrottle={16}
+          onContentSizeChange={page === 'melody-library' && !melodySelection ? restoreMelodyScroll : undefined}
+          contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
           <View style={[styles.content, page === 'home' && styles.homeContent, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
-            {(page === 'metronome' || page === 'tuner' || page === 'guitar-tuning') ? <View style={styles.toolHeader}>
-              {page === 'metronome' ? homeButton : page === 'guitar-tuning'
-                ? <ExerciseBackButton label={guitarText.setup} onPress={() => setPage('guitar-setup')} />
-                : <ExerciseBackButton label={page === theoryTool ? text.theory : text.home} onPress={backFromToolOrHome} />}
-              <Text accessibilityRole="header" numberOfLines={page === 'metronome' ? 1 : undefined} style={styles.toolTitle}>{title}</Text>
-            </View> : page === 'map' || page === 'theory' ? <View style={styles.quizHeader}>
-              {compactHomeButton}
-              <Text accessibilityRole="header" style={[styles.widePrompt, !wide && styles.mapTitle]}>{title}</Text>
-              {orientationButton}
-            </View> : page !== 'home' && !onPathMap && <>
-              {page === 'guitar-setup' && guitarSetupSource !== 'home' ? (
-                <Pressable accessibilityRole="button" onPress={() => setPage(guitarSetupSource)} hitSlop={8} style={styles.back}>
-                  <Text style={styles.backText}>‹ {guitarSetupSource === 'quiz' ? guitarText.touch
-                    : guitarSetupSource === 'history' ? text.progressTab : text.result}</Text>
-                </Pressable>
-              ) : page === 'learning-path' && learningStep ? (
-                <ExerciseBackButton label={learningPathText[settings.language].toMap} onPress={() => openLearningStep()} />
-              ) : page === 'melody-library' ? (
-                <ExerciseBackButton label={melodySelection ? melodyText.title : text.theory} onPress={backFromMelodyLibrary} />
-              ) : page === 'capo' ? (
-                <ExerciseBackButton label={capoOrigin === 'theory-hub' ? text.theory : text.home} onPress={() => setPage(capoOrigin)} />
-              ) : page === 'chord-practice' && fifthsSequence ? (
-                <ExerciseBackButton label={fifthsText[settings.language].title} onPress={backFromFifthsPractice} />
-              ) : page === 'harmony' ? (
-                <ExerciseBackButton label={harmonyOrigin === 'learning-path' ? cagedText[settings.language].practice
-                  : harmonyOrigin === 'chords' ? chordTranslations[settings.language].title : text.theory} onPress={backFromHarmony} />
-              ) : page === 'chords' && chordFromHarmony ? (
-                <ExerciseBackButton label={harmonyText[settings.language].lookup} onPress={backFromChord} />
-              ) : page === 'chords' ? (
-                <ExerciseBackButton label={text.home} onPress={backFromChord} />
-              ) : page !== 'history' && page !== 'settings' && page !== 'theory-hub' && homeButton}
-              <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-            </>}
+            {page !== 'home' && !onPathMap && <View style={styles.toolHeader}>
+              {screenBack}
+              <Text accessibilityRole="header" style={styles.toolTitle}>{title}</Text>
+              {(page === 'map' || page === 'theory') && orientationButton}
+            </View>}
             {(page === 'map' || page === 'theory') && <>{orientationHint}{orientationError}</>}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
               findExercise={findExercise} path={learning.progress} start={startNewExercise}
               open={destination => {
                 if (destination === 'chord-practice') setFifthsSequence(undefined);
+                if (destination === 'learning-path') openLearningStep();
+                if (destination === 'tuner' || destination === 'metronome') setTheoryTool(undefined);
                 if (destination === 'capo') setCapoOrigin('home');
                 if (destination === 'map') setMapOrigin('home');
                 setPage(destination);
@@ -1690,7 +1660,7 @@ function Trainer() {
                 setChordFromHarmony(true);
                 setPage('chords');
               }}
-              openPractice={step => { setLearningStep(step); setPage('learning-path'); }} />}
+              openPractice={step => { openLearningStep(step, 'harmony'); setPage('learning-path'); }} />}
             {page === 'capo' && <CapoScreen settings={settings} audio={theoryAudio} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} sequence={fifthsSequence} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={lockMetronomeScroll} />}
@@ -1710,14 +1680,11 @@ function Trainer() {
               <TheoryGuide settings={settings} wide={wide} topic={theoryTopic} showIndex={showTheoryIndex}
                 fifthsSelection={fifthsSelection} onFifthsSelect={setFifthsSelection}
                 openFifthsPractice={chords => { setFifthsSequence(chords); setPage('chord-practice'); }}
-                openPentatonicPractice={() => { setLearningStep('pentatonic'); setTheoryOrigin('theory-hub'); setPage('learning-path'); }}
+                openPentatonicPractice={() => { openLearningStep('pentatonic', 'theory'); setPage('learning-path'); }}
                 boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
                 onPractice={() => {
                   if (theoryTopic === 'sevenths') {
-                    setLearningStep('sevenths');
-                    setTheoryOrigin('theory-hub');
-                    setReturnChord(undefined);
-                    setChordFromHarmony(false);
+                    openLearningStep('sevenths', 'theory');
                     setPage('learning-path');
                   } else setPage('theory-practice');
                 }}
@@ -1775,14 +1742,12 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   phoneOutline: { width: 22, height: 13, borderWidth: 1.8, borderColor: palette.accent, borderRadius: 3 },
   portraitOutline: { width: 13, height: 22 },
   rotateIcon: { position: 'absolute', right: 0, top: -4, color: palette.accent, backgroundColor: palette.tint, fontSize: 15, fontWeight: '600' },
-  backGlyph: { color: palette.accent, fontSize: 34, lineHeight: 38 },
   orientationHint: { alignSelf: 'flex-end', paddingVertical: 6, paddingHorizontal: 10, backgroundColor: palette.tint, borderRadius: radius.sm },
   orientationHintText: { ...type.caption, fontWeight: '500', color: palette.accent },
   questionCount: { ...type.numbers, textAlign: 'center', flex: 1 },
   wideQuestionCount: { flex: 0 },
   exerciseScroll: { padding: space.lg, paddingBottom: space.xl },
   quizContent: { gap: space.md },
-  mapTitle: { ...type.heading, textAlign: 'center' },
   theoryTopicLabel: { flex: 1, gap: 2 },
   theoryOption: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: space.sm, gap: space.sm, borderRadius: radius.sm },
   theoryGroupLabel: { ...type.caption, fontWeight: '700', color: palette.secondary, paddingHorizontal: space.sm, paddingTop: space.md },
@@ -1814,8 +1779,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   title: { color: palette.ink, ...type.title },
   toolHeader: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   toolTitle: { flex: 1, minWidth: 0, color: palette.ink, ...type.heading },
-  back: { alignSelf: 'flex-start', paddingVertical: 8 },
-  backText: { color: palette.accent, fontSize: 16, fontWeight: '700' },
   summary: { backgroundColor: palette.brand, borderRadius: 20, padding: 22, gap: 8, marginBottom: 8 },
   summaryTitle: { color: palette.onBrand, fontSize: 19, fontWeight: '700' },
   summaryText: { color: palette.gold, fontWeight: '700', letterSpacing: 3 },

@@ -1,6 +1,8 @@
 import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { MotionPressable } from './MotionPressable';
+import { ScreenBackButton } from './ScreenBackButton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { bundledSongs } from './bundledSongs';
 import type { BundledSong } from './bundledSongs';
@@ -263,11 +265,11 @@ export function SongLibrary({ language, selection, open }: {
     const id = song.id;
     const inRepertoire = typeof id === 'string' && repertoire?.includes(id);
     return <View key={id} style={styles.songRow}>
-      <Pressable accessibilityRole="button" style={styles.songLink}
+      <MotionPressable accessibilityRole="button" style={styles.songLink}
         onPress={() => open({ kind: 'song', song })}>
         <Text style={styles.heading}>{song.title}</Text>
         {!!song.artist && <Text style={styles.detail}>{song.artist}</Text>}
-      </Pressable>
+      </MotionPressable>
       {typeof id === 'string' && <SongButton label={inRepertoire ? personal ? '×' : '✓' : '+'}
         description={`${inRepertoire ? t.removeSong : t.addSong}, ${song.title}`}
         selected={inRepertoire && !personal} disabled={!repertoire || savingRepertoire}
@@ -316,10 +318,10 @@ export function SongLibrary({ language, selection, open }: {
       {savedCatalogSongs.map(songRow)}
       {songs.map(songRow)}
       {bookmarks?.map(bookmark => <View key={bookmark.url} style={styles.songRow}>
-        <Pressable accessibilityRole="link" style={styles.songLink} onPress={() => openMyChords(bookmark.url)}>
+        <MotionPressable accessibilityRole="link" style={styles.songLink} onPress={() => openMyChords(bookmark.url)}>
           <Text style={styles.heading}>{bookmark.title}</Text>
           <Text style={styles.detail}>MyChords ↗</Text>
-        </Pressable>
+        </MotionPressable>
         <SongButton label="×" description={`${t.removeSong}, ${bookmark.title}`} disabled={savingBookmark}
           onPress={() => { void removeBookmark(bookmark.url); }} />
       </View>)}
@@ -389,10 +391,10 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
               const label = symbol && transpose(symbol);
               const position = transposeSongChordFret(fret, shift);
               return <View key={tokenIndex} style={styles.token}>
-                {label ? <Pressable accessibilityRole="button" accessibilityLabel={chordLabel(label, position)} hitSlop={4}
+                {label ? <MotionPressable accessibilityRole="button" accessibilityLabel={chordLabel(label, position)} hitSlop={4}
                   onPress={() => openChord(label, position)} style={styles.chordTouch}>
                   <Text style={styles.chord}>{chordLabel(label, position)}</Text>
-                </Pressable> : hasChords && <Text accessible={false} style={styles.chordPlaceholder}> </Text>}
+                </MotionPressable> : hasChords && <Text accessible={false} style={styles.chordPlaceholder}> </Text>}
                 {!!text && <Text style={styles.lyric}>{text}</Text>}
               </View>;
             })}
@@ -403,7 +405,7 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
     {strumPractice && <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setStrumPractice(undefined)}>
       <SafeAreaView style={styles.practiceModal} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={styles.practiceContent}>
-          <PathButton onPress={() => setStrumPractice(undefined)}>{t.back}</PathButton>
+          <ScreenBackButton label={t.back} onPress={() => setStrumPractice(undefined)} />
           <MetronomeScreen language={language} focusedExercise={strumPractice} />
         </ScrollView>
       </SafeAreaView>
@@ -439,10 +441,10 @@ export function SongButton({ label, description, selected, expanded, disabled, o
   label: string; description?: string; selected?: boolean; expanded?: boolean; disabled?: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
-  return <Pressable accessibilityRole="button" accessibilityLabel={description} accessibilityState={{ selected, expanded, disabled }}
+  return <MotionPressable accessibilityRole="button" accessibilityLabel={description} accessibilityState={{ selected, expanded, disabled }}
     disabled={disabled} onPress={onPress} style={[styles.button, selected && styles.selected, disabled && styles.disabled]}>
     <Text style={[styles.buttonText, selected && styles.selectedText]}>{label}</Text>
-  </Pressable>;
+  </MotionPressable>;
 }
 
 const useStyles = themedStyles(p => StyleSheet.create({
