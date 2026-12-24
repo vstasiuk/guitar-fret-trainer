@@ -1,18 +1,44 @@
 import { themedStyles, useTheme } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import { requireOptionalNativeModule } from 'expo';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
 import { lightPalette, tunerBandColors } from './design';
 import { PitchStabilizer, TuningProgress, TUNED_TOLERANCE_CENTS, tuningFor, tuningReading, tuningStatus, DEFAULT_A4, MIN_A4, MAX_A4, normalizeA4 } from './tuner';
 import { tunerTranslations } from './tunerTranslations';
 import { SettingsChevron } from './settingsUI';
+import { useReducedSectionMotion } from './sectionMotion';
 import { guitarRecorder as tuner, loadCalibration, requestGuitarPermission, saveCalibration } from './guitarRecording';
 
 // Bundled samples are 880 ms at 440 Hz. Leave time for slower playback and loading.
 const referencePlaybackMs = 1100;
+const confirmationPlaybackMs = 350;
 const isForeground = () => AppState.currentState === 'active';
-const audio = requireOptionalNativeModule<{play(pitch: number): Promise<void>; playCalibrated?(pitch: number, a4: number): Promise<void>; stop(): Promise<void>}>('GuitarAudio');
+const audio = requireOptionalNativeModule<{
+  play(pitch: number): Promise<void>;
+  playCalibrated?(pitch: number, a4: number): Promise<void>;
+  playTuningConfirmation?(): Promise<void>;
+  stop(): Promise<void>;
+}>('GuitarAudio');
+
+function TunedCheckmark() {
+  const styles = useStyles();
+  const reducedMotion = useReducedSectionMotion();
+  const [scale] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    scale.setValue(1);
+    if (reducedMotion) return;
+    const motion = Animated.sequence([
+      Animated.timing(scale, { toValue: 1.45, duration: 110, useNativeDriver: true, isInteraction: false }),
+      Animated.timing(scale, { toValue: 1, duration: 170, useNativeDriver: true, isInteraction: false }),
+    ]);
+    motion.start();
+    return () => motion.stop();
+  }, [reducedMotion, scale]);
+
+  return <Animated.Text accessible={false}
+    style={[styles.muted, styles.confirmedText, { transform: [{ scale }] }]}>✓</Animated.Text>;
+}
 
 export function TunerScreen({ language }: { language: Language }) {
   const styles = useStyles();
@@ -41,26 +67,30 @@ export function TunerScreen({ language }: { language: Language }) {
   const requesting = useRef(false);
   const starting = useRef(false);
   const wantsListening = useRef(true);
-  const playingReference = useRef(false);
-  const referenceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const playingSound = useRef(false);
+  const soundTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const reading = tuningReading(frequency, selected, a4);
   const target = reading?.target ?? tuning.find(s => s.number === selected);
-  const stop = async (pause = false) => {
+  const stop = async (pause = false, keepReading = false) => {
     if (pause) wantsListening.current = false;
     generation.current++;
-    if (referenceTimer.current !== undefined) clearTimeout(referenceTimer.current);
-    referenceTimer.current = undefined;
-    playingReference.current = false;
+    if (soundTimer.current !== undefined) clearTimeout(soundTimer.current);
+    soundTimer.current = undefined;
+    playingSound.current = false;
     listening.current = false;
     stabilizer.current.reset();
     progress.current.resetCandidate();
-    if (mounted.current) { setActive(false); setFrequency(0); setLevel(null); setBusy(false); }
+    if (mounted.current) {
+      setActive(false);
+      setBusy(false);
+      if (!keepReading) { setFrequency(0); setLevel(null); }
+    }
     await Promise.all([tuner?.stop().catch(() => {}), audio?.stop().catch(() => {})]);
   };
   const start = async () => {
-    if (!calibrationLoaded.current || !tuner || starting.current || listening.current || playingReference.current ||
+    if (!calibrationLoaded.current || !tuner || starting.current || listening.current || playingSound.current ||
         !mounted.current || !isForeground()) return;
     wantsListening.current = true;
     starting.current = true;
@@ -115,7 +145,12 @@ export function TunerScreen({ language }: { language: Language }) {
       const stabilized = stabilizer.current.push(frequency);
       setFrequency(stabilized);
       const updated = progress.current.push(frequency, stabilized, selectedRef.current, lastFrame.current, calibration.current);
-      if (updated) setConfirmed(updated);
+      if (updated) {
+        setConfirmed(updated);
+        if (audio?.playTuningConfirmation) {
+          void playWithoutListening(() => audio.playTuningConfirmation?.(), confirmationPlaybackMs, true);
+        }
+      }
       setLevel(typeof level === 'number' && Number.isFinite(level) ? Math.max(0, level) : null);
     });
     const lifecycle = AppState.addEventListener('change', state => {
@@ -153,28 +188,36 @@ export function TunerScreen({ language }: { language: Language }) {
     setFrequency(0);
     void tuner?.setTarget(tuningFor(calibration.current).find(s => s.number === selected)?.frequency ?? 0).catch(() => {});
   }, [selected, a4]);
-  const reference = async () => {
-    if (!target || !audio || playingReference.current) return;
-    const stopped = stop();
+  const playWithoutListening = async (play: () => Promise<void> | undefined, delay: number, keepReading = false) => {
+    if (playingSound.current || !mounted.current || !isForeground()) return;
+    // iOS records in measurement mode. Pause for the cue so the sound cannot feed pitch detection.
+    const stopped = stop(false, keepReading);
     const token = generation.current;
     const isCurrent = () => token === generation.current && mounted.current && isForeground();
     const finish = () => {
       if (!isCurrent()) return;
-      referenceTimer.current = undefined;
-      playingReference.current = false;
+      soundTimer.current = undefined;
+      playingSound.current = false;
       setBusy(false);
       if (wantsListening.current) void start();
     };
-    playingReference.current = true;
+    playingSound.current = true;
     setBusy(true);
     await stopped;
     if (!isCurrent()) return;
-    if (calibration.current !== a4) { finish(); return; }
     try {
-      if (a4 === DEFAULT_A4) await audio.play(target.openPitch);
-      else await audio.playCalibrated?.(target.openPitch, a4);
-      if (isCurrent()) referenceTimer.current = setTimeout(finish, referencePlaybackMs);
+      const playback = play();
+      if (!playback) { finish(); return; }
+      await playback;
+      if (isCurrent()) soundTimer.current = setTimeout(finish, delay);
     } catch { finish(); }
+  };
+  const reference = () => {
+    if (!target || !audio) return;
+    void playWithoutListening(() => {
+      if (calibration.current !== a4) return;
+      return a4 === DEFAULT_A4 ? audio.play(target.openPitch) : audio.playCalibrated?.(target.openPitch, a4);
+    }, referencePlaybackMs);
   };
   const changeCalibration = (next: number) => {
     const value = normalizeA4(next);
@@ -248,8 +291,19 @@ export function TunerScreen({ language }: { language: Language }) {
         <Text style={styles.resetLabel}>{text.resetProgress}</Text>
       </Pressable>
     </View>
-    <View style={styles.row}>{tuning.map(s => <Pressable key={s.number} accessibilityRole="button" accessibilityLabel={`${s.number} · ${s.name}${s.octave}${confirmed.includes(s.number) ? " · " + text.tuned : ""}`} accessibilityState={{selected: target?.number === s.number}} onPress={() => setSelected(s.number)} style={[styles.string, target?.number === s.number && styles.selected, confirmed.includes(s.number) && styles.confirmedString]}><Text style={[styles.muted, confirmed.includes(s.number) && styles.confirmedText]}>{confirmed.includes(s.number) ? "✓" : s.number}</Text><Text style={[styles.label, confirmed.includes(s.number) && styles.confirmedText]}>{s.name}{s.octave}</Text>{calibrationOpen && <Text style={styles.stringFrequency}>{s.frequency.toFixed(1)}</Text>}</Pressable>)}</View>
-    <Pressable disabled={!target || !referenceAvailable || busy} accessibilityRole="button" onPress={() => void reference()} style={[styles.choice, (!target || !referenceAvailable || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
+    <View style={styles.row}>{tuning.map(s => {
+      const tuned = confirmed.includes(s.number);
+      const selected = target?.number === s.number;
+      return <Pressable key={s.number} accessibilityRole="button"
+        accessibilityLabel={`${s.number} · ${s.name}${s.octave}${tuned ? ' · ' + text.tuned : ''}`}
+        accessibilityState={{ selected }} onPress={() => setSelected(s.number)}
+        style={[styles.string, selected && styles.selected, tuned && styles.confirmedString]}>
+        {tuned ? <TunedCheckmark /> : <Text style={styles.muted}>{s.number}</Text>}
+        <Text style={[styles.label, tuned && styles.confirmedText]}>{s.name}{s.octave}</Text>
+        {calibrationOpen && <Text style={styles.stringFrequency}>{s.frequency.toFixed(1)}</Text>}
+      </Pressable>;
+    })}</View>
+    <Pressable disabled={!target || !referenceAvailable || busy} accessibilityRole="button" onPress={reference} style={[styles.choice, (!target || !referenceAvailable || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
     {active && <View style={{gap: 6}}>
       <Text style={styles.muted}>{text.signal} · {level === null ? '—' : `${Math.round(db)} dBFS`}</Text>
       <View style={styles.meter}><View style={[styles.meterFill, {width: `${meter}%`}]}/></View>
