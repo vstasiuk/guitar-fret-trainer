@@ -24,7 +24,7 @@ const songText = {
     error: 'Не вдалося відкрити або зберегти пісні.', all: 'Уся пісня', transpose: 'Транспонування',
     down: 'На півтон нижче', up: 'На півтон вище', reset: 'Початкова тональність', fret: 'лад',
     close: 'Закрити', unavailable: 'Для цього акорду немає аплікатури.',
-    practice: 'Тренувати', back: 'До пісні', strumHint: 'Для посилання на бій додай {strum: strum-six} або {strum: strum-eight}.',
+    practice: 'Тренувати', back: 'До пісні', strumHint: 'Формат посилання на бій: {strum: ID}. Доступні ID: strum-down, strum-four, strum-six, strum-eight.',
     sections: { intro: 'Вступ', verse: 'Куплет', chorus: 'Приспів', bridge: 'Бридж', outro: 'Закінчення', section: 'Частина' },
   },
   en: {
@@ -33,7 +33,7 @@ const songText = {
     error: 'Could not load or save songs.', all: 'Whole song', transpose: 'Transpose',
     down: 'Down a semitone', up: 'Up a semitone', reset: 'Original key', fret: 'fret',
     close: 'Close', unavailable: 'No fingering is available for this chord.',
-    practice: 'Practice', back: 'Back to song', strumHint: 'Add {strum: strum-six} or {strum: strum-eight} to link to an exercise.',
+    practice: 'Practice', back: 'Back to song', strumHint: 'To link to an exercise, use {strum: ID}. Available IDs: strum-down, strum-four, strum-six, strum-eight.',
     sections: { intro: 'Intro', verse: 'Verse', chorus: 'Chorus', bridge: 'Bridge', outro: 'Outro', section: 'Section' },
   },
   de: {
@@ -42,7 +42,7 @@ const songText = {
     error: 'Songs konnten nicht geladen oder gespeichert werden.', all: 'Ganzer Song', transpose: 'Transponieren',
     down: 'Einen Halbton tiefer', up: 'Einen Halbton höher', reset: 'Originaltonart', fret: 'Bund',
     close: 'Schließen', unavailable: 'Für diesen Akkord ist kein Griff verfügbar.',
-    practice: 'Üben', back: 'Zum Song', strumHint: 'Mit {strum: strum-six} oder {strum: strum-eight} kannst du eine Übung verknüpfen.',
+    practice: 'Üben', back: 'Zum Song', strumHint: 'Verknüpfe eine Übung mit {strum: ID}. Verfügbare IDs: strum-down, strum-four, strum-six, strum-eight.',
     sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', bridge: 'Bridge', outro: 'Outro', section: 'Abschnitt' },
   },
   fr: {
@@ -51,7 +51,7 @@ const songText = {
     error: 'Impossible de charger ou d’enregistrer les chansons.', all: 'Chanson entière', transpose: 'Transposition',
     down: 'Baisser d’un demi-ton', up: 'Monter d’un demi-ton', reset: 'Tonalité d’origine', fret: 'case',
     close: 'Fermer', unavailable: 'Aucun doigté disponible pour cet accord.',
-    practice: 'S’entraîner', back: 'Retour à la chanson', strumHint: 'Ajoute {strum: strum-six} ou {strum: strum-eight} pour ajouter un lien vers un exercice.',
+    practice: 'S’entraîner', back: 'Retour à la chanson', strumHint: 'Utilise {strum: ID} pour créer un lien. ID disponibles : strum-down, strum-four, strum-six, strum-eight.',
     sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', bridge: 'Pont', outro: 'Fin', section: 'Partie' },
   },
   es: {
@@ -60,7 +60,7 @@ const songText = {
     error: 'No se pudieron cargar o guardar las canciones.', all: 'Canción completa', transpose: 'Transposición',
     down: 'Bajar un semitono', up: 'Subir un semitono', reset: 'Tonalidad original', fret: 'traste',
     close: 'Cerrar', unavailable: 'No hay digitación disponible para este acorde.',
-    practice: 'Practicar', back: 'Volver a la canción', strumHint: 'Añade {strum: strum-six} o {strum: strum-eight} para enlazar un ejercicio.',
+    practice: 'Practicar', back: 'Volver a la canción', strumHint: 'Usa {strum: ID} para enlazar un ejercicio. ID disponibles: strum-down, strum-four, strum-six, strum-eight.',
     sections: { intro: 'Intro', verse: 'Estrofa', chorus: 'Estribillo', bridge: 'Puente', outro: 'Final', section: 'Sección' },
   },
 };
