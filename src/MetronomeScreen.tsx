@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
 import { beatSound, beatsInBar, withBeatSound, exerciseSettings, initialMetronome, maxTapInterval, maxTempo, meters, minTapInterval, minTempo, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
-import type { MetronomeSettings, Subdivision } from './metronome';
+import type { MetronomeSettings, StrummingExerciseId, Subdivision } from './metronome';
 import { ThemedSwitch } from './settingsUI';
 import { MetronomePresets } from './MetronomePresets';
 import { metronomeTranslations } from './metronomeTranslations';
@@ -16,6 +16,7 @@ import { metronomeTrackTranslations } from './metronomeTrackTranslations';
 import type { MetronomeTrack } from './metronomeTracks';
 
 const key = 'metronome-settings.v1';
+const ignoreDialAdjustment = () => {};
 
 function Button({ label, accessibilityLabel, selected, disabled, stopping, tab, onPress }: {label: string; accessibilityLabel?: string; selected?: boolean; disabled?: boolean; stopping?: boolean; tab?: boolean; onPress(): void}) {
   const styles = useStyles();
@@ -23,9 +24,10 @@ function Button({ label, accessibilityLabel, selected, disabled, stopping, tab, 
     style={[styles.button, tab && styles.tab, selected && styles.selected, stopping && styles.stopButton, disabled && styles.disabled]}><Text style={[styles.buttonText, selected && styles.selectedText, stopping && styles.stopText]}>{label}</Text></Pressable>;
 }
 
-export function MetronomeScreen({ language, onDialAdjustingChange }: {
+export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAdjustment, focusedExercise }: {
   language: Language;
-  onDialAdjustingChange: (adjusting: boolean) => void;
+  onDialAdjustingChange?: (adjusting: boolean) => void;
+  focusedExercise?: StrummingExerciseId;
 }) {
   const styles = useStyles();
   const t = metronomeTranslations[language];
@@ -49,7 +51,9 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
     }).catch(() => {}).finally(() => { if (mounted) setReady(true); });
     return () => { mounted = false; };
   }, []);
-  useEffect(() => { if (ready) void AsyncStorage.setItem(key, JSON.stringify(settings)).catch(() => {}); }, [settings, ready]);
+  useEffect(() => {
+    if (ready && !focusedExercise) void AsyncStorage.setItem(key, JSON.stringify(settings)).catch(() => {});
+  }, [settings, ready, focusedExercise]);
 
   useEffect(() => {
     if (playing) {
@@ -136,6 +140,60 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
     startPlayback(latestSettings.current, exercise);
   }
 
+  function renderExercise(item: typeof rhythmPresets[number], index: number) {
+    const bpm = exerciseTempos[index] ?? item.bpm;
+    const isPlaying = exercise === index && playing;
+    const audible = audibleBeat?.exercise === index;
+    const nextBar = audible && 'nextPattern' in item && audibleBeat.bar % 2 === 1;
+    const pattern: readonly string[] = nextBar ? item.nextPattern : item.pattern;
+    const perRow = item.subdivision === 4 ? 8 : pattern.length;
+    const rows = Array.from({ length: pattern.length / perRow },
+      (_, row) => pattern.slice(row * perRow, (row + 1) * perRow));
+
+    return <View key={item.id} style={styles.exercise}>
+      <Text accessibilityRole="header" style={styles.label}>{t.exercises[index][0]} · {bpm} BPM</Text>
+      <Text style={styles.muted}>{t.exercises[index][1]}</Text>
+      <View style={styles.row}>
+        {[-5, -1, 1, 5].map(delta => {
+          const label = delta < 0 ? '−' + -delta : '+' + delta;
+          return <Button key={delta} label={label} accessibilityLabel={t.speed + ' ' + label + ' BPM'}
+            disabled={locked || (delta < 0 ? bpm <= minTempo : bpm >= maxTempo)}
+            onPress={() => setExerciseTempo(index, bpm + delta)} />;
+        })}
+      </View>
+      {rows.map((strokes, row) => <View key={row} style={styles.row}>{strokes.map((stroke, column) => {
+        const step = row * perRow + column;
+        const division = step % item.subdivision;
+        const current = audible && audibleBeat.beat * audibleBeat.divisions + audibleBeat.subdivision === step;
+        const count = division === 0 ? Math.floor(step / item.subdivision) + 1
+          : item.subdivision === 4 ? ['','e','+','a'][division] : '+';
+        return <View key={step} style={[styles.stroke, current && styles.selected]}>
+          <Text style={[styles.muted, current && styles.selectedText]}>{count}</Text>
+          <Text style={[styles.buttonText, current && styles.selectedText]}>{stroke}</Text>
+        </View>;
+      })}</View>)}
+      {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
+      <Button label={isPlaying ? t.stop : focusedExercise ? t.start : t.apply}
+        selected={exercise === index} stopping={isPlaying} disabled={locked || !available}
+        onPress={() => {
+          if (isPlaying) void stop();
+          else {
+            const base = focusedExercise ? initialMetronome : latestSettings.current;
+            apply(exerciseSettings(base, index, bpm), index);
+          }
+        }} />
+    </View>;
+  }
+
+  if (focusedExercise) {
+    const index = rhythmPresets.findIndex(item => item.id === focusedExercise);
+    return <View style={styles.panel}>
+      {error && <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.error}</Text>}
+      {!available && <Text style={styles.muted}>{t.unavailable}</Text>}
+      {renderExercise(rhythmPresets[index], index)}
+    </View>;
+  }
+
   return <View style={styles.panel}>
     <View style={styles.tabs}>
       <Button tab label={t.regular} selected={tab === 'regular'} onPress={() => setTab('regular')} />
@@ -204,28 +262,9 @@ export function MetronomeScreen({ language, onDialAdjustingChange }: {
       </View>
       {tab === 'practice' && <>
         <Text style={styles.label}>{t.choose}</Text>
-        {rhythmPresets.map((item,i)=><View key={item.id} style={styles.exercise}>
-          <Text style={styles.label}>{t.exercises[i][0]} · {exerciseTempos[i] ?? item.bpm} BPM</Text>
-          <Text style={styles.muted}>{t.exercises[i][1]}</Text>
-          <Text style={styles.muted}>{t.speed}</Text>
-          <View style={styles.row}>
-            <Button label="−5" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) <= minTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-5)}/>
-            <Button label="−1" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) <= minTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)-1)}/>
-            <Button label="+1" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) >= maxTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+1)}/>
-            <Button label="+5" disabled={tempoLocked || adjusting || (exerciseTempos[i] ?? item.bpm) >= maxTempo} onPress={()=>setExerciseTempo(i,(exerciseTempos[i] ?? item.bpm)+5)}/>
-          </View>
-          <View style={styles.row}>{item.pattern.map((stroke,j) => {
-            const audible = audibleBeat?.exercise === i;
-            const current = audible && audibleBeat.beat * audibleBeat.divisions + audibleBeat.subdivision === j;
-            const shownStroke = audible && 'nextPattern' in item && audibleBeat.bar % 2 === 1 ? item.nextPattern[j] : stroke;
-            return <View key={j} style={[styles.stroke, current && styles.selected]}>
-              <Text style={[styles.muted, current && styles.selectedText]}>{j % item.subdivision === 0 ? Math.floor(j / item.subdivision) + 1 : '+'}</Text>
-              <Text style={[styles.buttonText, current && styles.selectedText]}>{shownStroke}</Text>
-            </View>;
-          })}</View>
-          {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
-          <Button label={exercise===i && playing ? t.stop : t.apply} selected={exercise===i} stopping={exercise===i && playing} disabled={tempoLocked || adjusting || !available} onPress={()=>{ if (exercise===i && playing) void stop(); else apply(exerciseSettings(latestSettings.current, i, exerciseTempos[i]), i); }}/>
-        </View>)}
+        {rhythmPresets.map((item, index) => 'strumming' in item ? null : renderExercise(item, index))}
+        <Text accessibilityRole="header" style={styles.label}>{t.strumming}</Text>
+        {rhythmPresets.map((item, index) => 'strumming' in item ? renderExercise(item, index) : null)}
         <Text style={styles.muted}>{t.count}</Text>
       </>}
     </View>

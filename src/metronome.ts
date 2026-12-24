@@ -62,8 +62,18 @@ export const rhythmPresets = [
   { id: 'single', bpm: 60, subdivision: 1, pattern: ['↓','↓','↓','↓'] },
   { id: 'alternate', bpm: 60, subdivision: 2, pattern: ['↓','↑','↓','↑','↓','↑','↓','↑'] },
   { id: 'chords', bpm: 50, subdivision: 1, pattern: ['Am','—','—','—'], nextPattern: ['Em','—','—','—'] },
-  { id: 'strum', bpm: 70, subdivision: 2, pattern: ['↓','—','↓','↑','—','↑','↓','↑'] },
+  { id: 'strum-six', bpm: 70, subdivision: 2, strumming: true, pattern: ['↓','—','↓','↑','—','↑','↓','↑'] },
+  { id: 'strum-eight', bpm: 60, subdivision: 4, strumming: true, pattern: [
+    '↓','—','—','—', '↓','—','—','↑', '—','↑','—','↑', '↓','—','↓','↑',
+  ] },
 ] as const;
+
+export type StrummingExerciseId = Extract<typeof rhythmPresets[number], { strumming: true }>['id'];
+
+export function strummingExercise(value?: string): StrummingExerciseId | undefined {
+  const preset = rhythmPresets.find(item => item.id === value);
+  return preset && 'strumming' in preset ? preset.id : undefined;
+}
 
 export function exerciseSettings(settings: MetronomeSettings, index: number, bpm?: number): MetronomeSettings {
   const preset = rhythmPresets[index];

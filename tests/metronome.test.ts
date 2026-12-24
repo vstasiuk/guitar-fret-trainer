@@ -50,3 +50,13 @@ test('custom clicks survive preset normalization and preserve legacy accents', (
   assert.deepEqual(nativeMetronomeSettings(restored).sounds, [1, 2, 1, 3]);
   assert.equal(nativeMetronomeSettings(restored).subdivisionMask, 4);
 });
+
+test('six- and eight-stroke drills keep their count and reach the native metronome', () => {
+  for (const [id, strokes, divisions] of [['strum-six', 6, 2], ['strum-eight', 8, 4]] as const) {
+    const index = rhythmPresets.findIndex(preset => preset.id === id);
+    assert.equal(rhythmPresets[index].pattern.filter(stroke => stroke !== '—').length, strokes);
+    const native = nativeMetronomeSettings(exerciseSettings(initialMetronome, index), index);
+    assert.equal(native.divisions, divisions);
+    assert.equal(native.exercise, index);
+  }
+});
