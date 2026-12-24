@@ -1,5 +1,6 @@
 import { normalizeLearningProgress } from './learningPath.ts';
 import { normalizeChordPractice } from './chordPractice.ts';
+import { normalizeChordFavorites } from './chordFavorites.ts';
 import { getCatalog } from './chords.ts';
 import { normalizeMetronome } from './metronome.ts';
 import { readTracks } from './metronomeTracks.ts';
@@ -69,7 +70,8 @@ function chordIds(value: unknown) {
 
 function chordHistory(value: unknown) {
   const { favorites, recent, popularExpanded } = record(value);
-  return { favorites: [...new Set(chordIds(favorites))], recent: [...new Set(chordIds(recent))].slice(0, 18),
+  requireValid(Array.isArray(favorites));
+  return { favorites: normalizeChordFavorites(favorites), recent: [...new Set(chordIds(recent))].slice(0, 18),
     popularExpanded: popularExpanded !== false };
 }
 
@@ -144,7 +146,7 @@ export function mergeProgressBackup(existing: Row[], incoming: Row[]): Row[] {
     if (key === progressKeys.chords) {
       const local = chordHistory(saved);
       const imported = chordHistory(value);
-      const favorites = [...new Set([...local.favorites, ...imported.favorites])];
+      const favorites = normalizeChordFavorites([...local.favorites, ...imported.favorites]);
       const recent = [...new Set([...local.recent, ...imported.recent])].slice(0, 18);
       if (favorites.length !== local.favorites.length || recent.some((id, index) => id !== local.recent[index])) {
         changes.push([key, { ...local, favorites, recent }]);
