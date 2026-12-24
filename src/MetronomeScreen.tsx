@@ -11,6 +11,7 @@ import { metronomeExerciseText, metronomeTranslations } from './metronomeTransla
 import { useMetronomePlayback } from './useMetronomePlayback';
 import { TempoDial } from './TempoDial';
 import { MetronomeClicks } from './MetronomeClicks';
+import { RhythmPattern } from './RhythmPattern';
 import { MetronomeTrackPanel } from './MetronomeTrackPanel';
 import { metronomeTrackTranslations } from './metronomeTrackTranslations';
 import type { MetronomeTrack } from './metronomeTracks';
@@ -147,9 +148,7 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
     const audible = audibleBeat?.exercise === index;
     const nextBar = audible && 'nextPattern' in item && audibleBeat.bar % 2 === 1;
     const pattern: readonly string[] = nextBar ? item.nextPattern : item.pattern;
-    const perRow = item.subdivision === 4 ? 8 : pattern.length;
-    const rows = Array.from({ length: pattern.length / perRow },
-      (_, row) => pattern.slice(row * perRow, (row + 1) * perRow));
+    const activeStep = audible ? audibleBeat.beat * audibleBeat.divisions + audibleBeat.subdivision : undefined;
     const tutorialUrl = 'tutorialUrl' in item ? item.tutorialUrl : undefined;
     const [title, hint] = metronomeExerciseText(language, index);
 
@@ -164,17 +163,7 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
             onPress={() => setExerciseTempo(index, bpm + delta)} />;
         })}
       </View>
-      {rows.map((strokes, row) => <View key={row} style={styles.row}>{strokes.map((stroke, column) => {
-        const step = row * perRow + column;
-        const division = step % item.subdivision;
-        const current = audible && audibleBeat.beat * audibleBeat.divisions + audibleBeat.subdivision === step;
-        const count = division === 0 ? Math.floor(step / item.subdivision) + 1
-          : item.subdivision === 4 ? ['','e','+','a'][division] : '+';
-        return <View key={step} style={[styles.stroke, current && styles.selected]}>
-          <Text style={[styles.muted, current && styles.selectedText]}>{count}</Text>
-          <Text style={[styles.buttonText, current && styles.selectedText]}>{stroke}</Text>
-        </View>;
-      })}</View>)}
+      <RhythmPattern pattern={pattern} subdivision={item.subdivision} activeStep={activeStep} />
       {'nextPattern' in item && <Text style={styles.muted}>Am → Em → Am</Text>}
       <Button label={isPlaying ? t.stop : focusedExercise ? t.start : t.apply}
         selected={exercise === index} stopping={isPlaying} disabled={locked || !available}
@@ -308,7 +297,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   beatRow:{flexDirection:'row',alignSelf:'center',gap:12},
   beatGroup:{minWidth:34,alignItems:'center',gap:7},beatCircle:{width:34,height:34,borderRadius:17,backgroundColor:palette.tint,alignItems:'center',justifyContent:'center'},
   accent:{backgroundColor:palette.gold},dots:{flexDirection:'row',gap:4},dot:{width:7,height:7,borderRadius:4,backgroundColor:palette.secondary},dotOn:{backgroundColor:palette.warning,transform:[{scale:1.45}]},
-  exercise:{backgroundColor:palette.tint,borderRadius:12,padding:10,gap:8},stroke:{flex:1,alignItems:'center',borderRadius:7,paddingVertical:5},
+  exercise:{backgroundColor:palette.tint,borderRadius:12,padding:10,gap:8},
   tutorialLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   tutorialLabel: { color: palette.accent, fontWeight: '700', textDecorationLine: 'underline' },
 }));
