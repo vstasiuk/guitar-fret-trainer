@@ -21,6 +21,7 @@ import { metronomeExerciseText } from './metronomeTranslations';
 import type { Language } from './music';
 import { myChordsSearchUrl, parseMyChordsBookmark } from './myChords';
 import type { MyChordsBookmark } from './myChords';
+import { SongUseRules } from './SongUseRules';
 import { themedStyles } from './theme';
 
 const strumIds = rhythmPresets.flatMap(item => 'strumming' in item ? [item.id] : []).join(', ');
@@ -299,6 +300,7 @@ export function SongLibrary({ language, selection, open }: {
       <SongButton label={t.bookmark} expanded={showBookmarkForm}
         onPress={() => setShowBookmarkForm(value => !value)} />
     </View>
+    <SongUseRules language={language} />
     {showBookmarkForm && <View style={styles.card}>
       <Text style={styles.detail}>{t.bookmarkHint}</Text>
       <TextInput accessibilityLabel={t.link} placeholder={t.link} placeholderTextColor={styles.placeholder.color}
