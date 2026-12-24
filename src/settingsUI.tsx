@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Switch, Text, View } from 'react-native';
+import { MotionPressable } from './MotionPressable';
 
 import { sectionMotionDuration, useAnimateSection, useReducedSectionMotion } from './sectionMotion';
 import { themedStyles, useTheme } from './theme';
@@ -80,7 +81,7 @@ export function SettingsSwitch({ label, icon, value, onChange }: { label: string
 export function SettingsRow({ label, icon, value, onPress, disabled, expanded }: { label: string; icon: string | ReactElement; value?: string; onPress?: () => void; disabled?: boolean; expanded?: boolean }) {
   const ui = useSettingsStyles();
   const body = <><SettingsIcon symbol={icon} /><View style={ui.rowCopy}><Text style={ui.rowLabel}>{label}</Text>{value !== undefined && <Text style={ui.muted}>{value}</Text>}</View>{onPress && <SettingsChevron expanded={expanded} />}</>;
-  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={value ? label + ', ' + value : label} accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress} style={({ pressed }) => [ui.row, (pressed || disabled) && { opacity: 0.6 }]}>{body}</Pressable> : <View style={ui.row}>{body}</View>;
+  return onPress ? <MotionPressable accessibilityRole="button" accessibilityLabel={value ? label + ', ' + value : label} accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress} style={({ pressed }) => [ui.row, (pressed || disabled) && { opacity: 0.6 }]}>{body}</MotionPressable> : <View style={ui.row}>{body}</View>;
 }
 export function SettingsSegments<T extends string>({ options, value, onChange, vertical }: {
   options: readonly { value: T; label: string }[];
@@ -92,11 +93,11 @@ export function SettingsSegments<T extends string>({ options, value, onChange, v
   const { palette } = useTheme();
   return <View style={[ui.segments, vertical && ui.verticalSegments]}>{options.map(option => {
     const selected = option.value === value;
-    return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+    return <MotionPressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }}
       onPress={() => onChange(option.value)} style={({ pressed }) => [ui.segment, vertical && ui.verticalSegment,
         selected && ui.segmentSelected, pressed && { opacity: .75 }]}>
       <Text style={[ui.segmentText, selected && { color: palette.onAccent }]}>{option.label}</Text>
-    </Pressable>;
+    </MotionPressable>;
   })}</View>;
 }
 export const useSettingsStyles = themedStyles(palette => StyleSheet.create({

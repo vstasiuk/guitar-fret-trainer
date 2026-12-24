@@ -1,5 +1,6 @@
 import { capoText } from './capoTranslations';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { MotionPressable } from './MotionPressable';
 import { radius, space, type } from './design';
 import { themedStyles } from './theme';
 import { chordTranslations } from './chordTranslations';
@@ -24,7 +25,7 @@ function ExerciseTile({ label, guide, symbol, compact, disabled, onPress }: {
   label: string; guide?: string; symbol: string; compact?: boolean; disabled: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
+  return <MotionPressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
     onPress={onPress} style={({ pressed }) => [styles.tile, compact && styles.compactTile,
       (pressed || disabled) && styles.dim]}>
     <Text accessible={false} style={[styles.tileIcon, compact && styles.compactTileIcon]}>{symbol}</Text>
@@ -33,7 +34,7 @@ function ExerciseTile({ label, guide, symbol, compact, disabled, onPress }: {
       {guide && <Text style={styles.tileGuide}>{guide}</Text>}
     </View>
     <Text accessible={false} style={[styles.tileArrow, compact && styles.compactTileArrow]}>›</Text>
-  </Pressable>;
+  </MotionPressable>;
 }
 
 export function PracticeHome({ settings, ready, playable, findExercise, path, start, open, tapTitle }: Props) {
@@ -52,7 +53,7 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, st
   ];
   return <>
     <Text onPress={tapTitle} accessibilityRole="header" style={styles.title}>Guitar Note Quest</Text>
-    <Pressable accessibilityRole="button" onPress={() => open('learning-path')}
+    <MotionPressable accessibilityRole="button" onPress={() => open('learning-path')}
       style={({ pressed }) => [styles.pathCard, pressed && styles.dim]}>
       <Text style={styles.pathTitle}>{learning.title}</Text>
       <Text style={styles.pathText}>{nextStep && path?.started ? learning.steps[nextStep][0] : path?.started ? learning.finished : learning.goal}</Text>
@@ -62,15 +63,15 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, st
           {path.completed.length} / {learningSteps.length}
         </Text>}
       </View>
-    </Pressable>
+    </MotionPressable>
     <View style={styles.practiceBlock}>
       <Text accessibilityRole="header" style={styles.section}>{t.exerciseSection}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={t.configurePractice + ', ' + t.modes[settings.mode] + ', ' + t.fretRange(settings.first, settings.last)}
+      <MotionPressable accessibilityRole="button" accessibilityLabel={t.configurePractice + ', ' + t.modes[settings.mode] + ', ' + t.fretRange(settings.first, settings.last)}
         accessibilityState={{ disabled: !ready }} disabled={!ready} onPress={() => open('practice-settings')}
         style={({ pressed }) => [styles.practiceSettings, (pressed || !ready) && styles.dim]}>
         <Text style={styles.practiceSettingsLabel}>{t.fretRange(settings.first, settings.last)} · {t.modes[settings.mode]}</Text>
         <Text accessible={false} style={styles.chevron}>›</Text>
-      </Pressable>
+      </MotionPressable>
       <View style={[styles.tiles, stackExercises && styles.stackedTiles]}>
         <ExerciseTile label={t.exercises.name} guide={learning.practiceGuides[0]} symbol="♪" disabled={!playable} onPress={() => start('name')} />
         <ExerciseTile label={t.exercises[findExercise]} guide={learning.practiceGuides[findExercise === 'find-all' ? 2 : 1]} symbol="◎" disabled={!playable} onPress={() => start(findExercise)} />
@@ -81,12 +82,12 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, st
     </View>
     <Text accessibilityRole="header" style={styles.section}>{t.toolSection}</Text>
     <View style={styles.toolCard}>
-      {tools.map((tool, index) => <Pressable key={tool.page} accessibilityRole="button" accessibilityState={{ disabled: !!tool.disabled }}
+      {tools.map((tool, index) => <MotionPressable key={tool.page} accessibilityRole="button" accessibilityState={{ disabled: !!tool.disabled }}
         disabled={tool.disabled} onPress={() => open(tool.page)} style={({ pressed }) => [styles.toolRow, index > 0 && styles.separator, (pressed || tool.disabled) && styles.dim]}>
         <View style={styles.toolIconBox}><Text accessible={false} style={styles.toolIcon}>{tool.icon}</Text></View>
         <Text style={styles.toolLabel}>{tool.label}</Text>
         <Text accessible={false} style={styles.chevron}>›</Text>
-      </Pressable>)}
+      </MotionPressable>)}
     </View>
   </>;
 }
@@ -106,13 +107,13 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
     {tabs.map(tab => {
       const selected = active === tab.page;
       const disabled = (tab.page === 'settings' || tab.page === 'theory-hub') && !ready;
-      return <Pressable key={tab.page} accessibilityRole="tab" accessibilityState={{ selected, disabled }}
+      return <MotionPressable key={tab.page} accessibilityRole="tab" accessibilityState={{ selected, disabled }}
         disabled={disabled} onPress={() => onSelect(tab.page)} style={({ pressed }) => [styles.tab, (pressed || disabled) && styles.dim]}>
         <View style={[styles.tabIcon, selected && styles.activeTabIcon]}>
           <Text accessible={false} style={[styles.tabGlyph, selected && styles.activeTabText]}>{tab.icon}</Text>
         </View>
         <Text style={[styles.tabLabel, selected && styles.activeTabText]}>{tab.label}</Text>
-      </Pressable>;
+      </MotionPressable>;
     })}
   </View>;
 }

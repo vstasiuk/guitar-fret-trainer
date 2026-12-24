@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type { ReactNode } from 'react';
-import {AppState,Keyboard,Pressable,Text,TextInput,View,StyleSheet,useWindowDimensions} from 'react-native';
+import {AppState,Keyboard,Text,TextInput,View,StyleSheet,useWindowDimensions} from 'react-native';
+import { MotionPressable } from './MotionPressable';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {requireOptionalNativeModule} from 'expo';
 import {getCatalog,chordDegreeColor,chordDegrees,chordDiagramStart,chordShapeDegrees,chordNotes,chordName,chordTypes,pitches,popular,roots,searchChords} from './chords';
@@ -28,7 +29,7 @@ type Filter='any'|'easy'|'open'|'barre'|'noBarre';
 const valid=(v:unknown):string[]=>Array.isArray(v)?[...new Set(v.filter((id):id is string=>typeof id==='string'&&getCatalog().some(c=>c.id===id)))]:[];
 function Chip({label,selected,onPress,width}:{label:string;selected?:boolean;onPress:()=>void;width?:number}) {
  const styles = useStyles();
- return <Pressable accessibilityRole="button" accessibilityState={{selected:!!selected}} onPress={onPress} style={[styles.chip,width !== undefined && [styles.gridChip, {width}],selected&&styles.selected]}><Text style={[styles.chipText,width !== undefined && styles.gridChipText,selected&&styles.selectedText]}>{label}</Text></Pressable>;
+ return <MotionPressable accessibilityRole="button" accessibilityState={{selected:!!selected}} onPress={onPress} style={[styles.chip,width !== undefined && [styles.gridChip, {width}],selected&&styles.selected]}><Text style={[styles.chipText,width !== undefined && styles.gridChipText,selected&&styles.selectedText]}>{label}</Text></MotionPressable>;
 }
 function ChordGrid({ options, selected, onSelect, kind = 'notes' }: {
   options: readonly { value: string; label: string }[];
@@ -64,14 +65,14 @@ function ChordSection({ title, expanded, onToggle, disabled = false, children }:
   const ui = useSettingsStyles();
   const animateSection = useAnimateSection();
   return <View style={ui.card}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded, disabled }}
+    <MotionPressable accessibilityRole="button" accessibilityState={{ expanded, disabled }}
       disabled={disabled} onPress={() => {
         animateSection();
         onToggle();
       }} style={ui.row}>
       <Text style={ui.label}>{title}</Text>
       <SettingsChevron expanded={expanded} />
-    </Pressable>
+    </MotionPressable>
     {expanded && !disabled && <><SettingsDivider />{children}</>}
   </View>;
 }
@@ -152,7 +153,7 @@ export function ChordsScreen({ settings, showDetails, initialChord, openChordThe
          onSelect={next => choose(next, { collapsePopular: true })} />
      </ChordSection>
      <View style={styles.card} onLayout={e=>{anchor.current.card=e.nativeEvent.layout.y;if(anchor.current.pending){anchor.current.pending=false;showDetails(anchor.current.screen+anchor.current.card);}}}>
-       <View style={styles.headingRow}><Text style={styles.title}>{name(id)}</Text><Pressable accessibilityRole="button" accessibilityLabel={favorite?t.remove:t.add} accessibilityState={{selected:favorite,disabled:!ready||!shape}} disabled={!ready||!shape} onPress={toggle} style={styles.chip}><Text style={styles.heading}>{favorite?'♥':'♡'}</Text></Pressable></View>
+       <View style={styles.headingRow}><Text style={styles.title}>{name(id)}</Text><MotionPressable accessibilityRole="button" accessibilityLabel={favorite?t.remove:t.add} accessibilityState={{selected:favorite,disabled:!ready||!shape}} disabled={!ready||!shape} onPress={toggle} style={styles.chip}><Text style={styles.heading}>{favorite?'♥':'♡'}</Text></MotionPressable></View>
        <Text style={styles.secondary}>{formulaText.formula}</Text>
        <View style={styles.group}>
          {formula.map((degree, i) => <View key={degree} style={styles.formulaTone}>
@@ -161,7 +162,7 @@ export function ChordsScreen({ settings, showDetails, initialChord, openChordThe
          </View>)}
        </View>
        <View style={ui.card}>
-         <Pressable accessibilityRole="button" accessibilityLabel={t.filters + ', ' + t[filter]}
+         <MotionPressable accessibilityRole="button" accessibilityLabel={t.filters + ', ' + t[filter]}
            accessibilityState={{ expanded: filtersExpanded }} onPress={() => {
              animateSection();
              setFiltersExpanded(value => !value);
@@ -169,7 +170,7 @@ export function ChordsScreen({ settings, showDetails, initialChord, openChordThe
            <Text style={ui.label}>{t.filters}</Text>
            <Text style={styles.filterValue}>{t[filter]}</Text>
            <SettingsChevron expanded={filtersExpanded} />
-         </Pressable>
+         </MotionPressable>
          {filtersExpanded && <>
            <SettingsDivider />
            <View style={styles.group}>
@@ -187,7 +188,7 @@ export function ChordsScreen({ settings, showDetails, initialChord, openChordThe
          {audio?.playChord?<View style={styles.group}><Chip label={'♪ '+t.play} onPress={()=>play(false)}/><Chip label={t.arpeggio} onPress={()=>play(true)}/></View>:<Text style={styles.secondary}>{t.unavailable}</Text>}
          {audioError&&<Text style={styles.secondary}>{t.unavailable}</Text>}
          <Text style={[styles.secondary,{textAlign:'center'}]}>{[easy(shape)?t.easy:'',shape.frets.includes(0)?t.open:'',shape.barre?t.barre:t.noBarre].filter(Boolean).join(' · ')}</Text>
-         <View style={styles.headingRow}><Pressable disabled={index===0} accessibilityRole="button" accessibilityLabel={t.previous} accessibilityState={{disabled:index===0}} onPress={()=>{setIndex(i=>i-1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===0&&styles.disabled]}><Text style={styles.heading}>‹</Text></Pressable><Text style={styles.secondary}>{t.shapes} {index+1} / {shapes.length}</Text><Pressable disabled={index===shapes.length-1} accessibilityRole="button" accessibilityLabel={t.next} accessibilityState={{disabled:index===shapes.length-1}} onPress={()=>{setIndex(i=>i+1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===shapes.length-1&&styles.disabled]}><Text style={styles.heading}>›</Text></Pressable></View>
+         <View style={styles.headingRow}><MotionPressable disabled={index===0} accessibilityRole="button" accessibilityLabel={t.previous} accessibilityState={{disabled:index===0}} onPress={()=>{setIndex(i=>i-1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===0&&styles.disabled]}><Text style={styles.heading}>‹</Text></MotionPressable><Text style={styles.secondary}>{t.shapes} {index+1} / {shapes.length}</Text><MotionPressable disabled={index===shapes.length-1} accessibilityRole="button" accessibilityLabel={t.next} accessibilityState={{disabled:index===shapes.length-1}} onPress={()=>{setIndex(i=>i+1);void audio?.stop().catch(()=>{});}} style={[styles.chip,index===shapes.length-1&&styles.disabled]}><Text style={styles.heading}>›</Text></MotionPressable></View>
        </>:<Text style={styles.secondary}>{t.noShapes}</Text>}
        {(chord.suffix === '' || chord.suffix === 'm') && <View style={styles.group}>
          <Chip label={theoryLesson(settings.language, 'triads').title} onPress={() => openChordTheory(id, 'triads')} />

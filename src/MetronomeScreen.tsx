@@ -1,7 +1,8 @@
 import { themedStyles } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { MotionPressable } from './MotionPressable';
 import type { Language } from './music';
 import { beatSound, beatsInBar, withBeatSound, rhythmExerciseSettings, initialMetronome, maxTapInterval, maxTempo, meters, minTapInterval, minTempo, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
 import type { MetronomeSettings, StrummingExerciseId, Subdivision } from './metronome';
@@ -22,8 +23,8 @@ type MetronomeTab = 'regular' | 'practice' | 'tracks';
 
 function Button({ label, accessibilityLabel, selected, disabled, stopping, tab, expanded, onPress }: {label: string; accessibilityLabel?: string; selected?: boolean; disabled?: boolean; stopping?: boolean; tab?: boolean; expanded?: boolean; onPress(): void}) {
   const styles = useStyles();
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{selected, disabled, expanded}} disabled={disabled} onPress={onPress}
-    style={[styles.button, tab && styles.tab, selected && styles.selected, stopping && styles.stopButton, disabled && styles.disabled]}><Text style={[styles.buttonText, selected && styles.selectedText, stopping && styles.stopText]}>{label}</Text></Pressable>;
+  return <MotionPressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{selected, disabled, expanded}} disabled={disabled} onPress={onPress}
+    style={[styles.button, tab && styles.tab, selected && styles.selected, stopping && styles.stopButton, disabled && styles.disabled]}><Text style={[styles.buttonText, selected && styles.selectedText, stopping && styles.stopText]}>{label}</Text></MotionPressable>;
 }
 
 export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAdjustment, focusedExercise }: {
@@ -187,13 +188,13 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
           else startPlayback(rhythmExerciseSettings(exercise, bpm), exercise);
         }} />
       <Text style={styles.muted}>{hint}</Text>
-      {tutorialUrl && <Pressable accessibilityRole="link" style={styles.tutorialLink}
+      {tutorialUrl && <MotionPressable accessibilityRole="link" style={styles.tutorialLink}
         onPress={() => {
           setTutorialError(undefined);
           void Linking.openURL(tutorialUrl).catch(() => setTutorialError(item.id));
         }}>
         <Text style={styles.tutorialLabel}>{t.tutorial}</Text>
-      </Pressable>}
+      </MotionPressable>}
       {tutorialError === item.id && <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.tutorialError}</Text>}
     </View>;
   }
@@ -249,14 +250,14 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
       <TempoDial bpm={settings.bpm} preview={previewBpm} label={t.speed} hint={t.dialHint}
         disabled={tempoLocked} onPreview={setPreviewBpm} onCommit={commitTempo} onAdjustingChange={onDialAdjustingChange}
         transport={
-          <Pressable accessibilityRole="button" accessibilityLabel={playing ? t.stop : t.start}
+          <MotionPressable accessibilityRole="button" accessibilityLabel={playing ? t.stop : t.start}
             accessibilityState={{ disabled: !available || transportLocked || adjusting }}
             disabled={!available || transportLocked || adjusting}
             onPress={() => { if (playing) void stop(); else startRegular(); }}
             style={({ pressed }) => [styles.transport, playing ? styles.stopButton : styles.selected,
               (!available || transportLocked || adjusting) && styles.disabled, pressed && styles.transportPressed]}>
             <View pointerEvents="none" style={playing ? styles.stopIcon : styles.playIcon} />
-          </Pressable>
+          </MotionPressable>
         } />
       <MetronomePresets language={language} settings={settings} canSave={ready && !busy && !adjusting}
         canPlay={available && !locked} canSetTempo={!locked}
@@ -277,11 +278,11 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
       <View style={styles.tempoActions}>
         <Button label="−1" accessibilityLabel={`${t.speed} −1 BPM`}
           disabled={tempoLocked || adjusting || settings.bpm <= minTempo} onPress={() => commitTempo(latestSettings.current.bpm - 1)} />
-        <Pressable accessibilityRole="button" accessibilityLabel={t.tap} accessibilityHint={t.tapHint}
+        <MotionPressable accessibilityRole="button" accessibilityLabel={t.tap} accessibilityHint={t.tapHint}
           accessibilityState={{ disabled: locked }} disabled={locked} onPress={tap}
           style={({ pressed }) => [styles.tapArea, pressed && styles.tapPressed, locked && styles.disabled]}>
           <Text style={styles.buttonText}>{t.tap}</Text>
-        </Pressable>
+        </MotionPressable>
         <Button label="+1" accessibilityLabel={`${t.speed} +1 BPM`}
           disabled={tempoLocked || adjusting || settings.bpm >= maxTempo} onPress={() => commitTempo(latestSettings.current.bpm + 1)} />
       </View>

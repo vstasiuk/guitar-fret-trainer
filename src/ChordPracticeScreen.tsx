@@ -1,7 +1,8 @@
 import type { NamedChord } from './fifths';
 import { learningPathText } from './learningPathTranslations';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
+import { MotionPressable } from './MotionPressable';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ChordDiagram } from './ChordDiagram';
 import { chordName, getCatalog, popular, searchChords } from './chords';
@@ -30,11 +31,11 @@ function Action({ label, accessibilityLabel, disabled, primary, selected, expand
   selected?: boolean; expanded?: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}
+  return <MotionPressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}
     accessibilityState={{ disabled, selected, expanded }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [styles.action, (primary || selected) && styles.primary, (disabled || pressed) && styles.dim]}>
     <Text style={[styles.actionText, (primary || selected) && styles.primaryText]}>{label}</Text>
-  </Pressable>;
+  </MotionPressable>;
 }
 
 export function ChordPracticeScreen({ settings, sequence }: { settings: Settings; sequence?: readonly NamedChord[] }) {
