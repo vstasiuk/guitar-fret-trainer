@@ -2,6 +2,8 @@ import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { bundledSongs } from './bundledSongs';
+import type { BundledSong } from './bundledSongs';
 import { ChordDiagram } from './ChordDiagram';
 import { maxChordProBytes, parseChordPro, songChordNotes, transposeSongChord } from './chordPro';
 import type { ChordProSong } from './chordPro';
@@ -21,7 +23,8 @@ const strumIds = rhythmPresets.flatMap(item => 'strumming' in item ? [item.id] :
 
 const songText = {
   uk: {
-    songs: 'Пісні', import: 'Імпортувати ChordPro', fileHint: 'Файли .cho, .chordpro або .pro у кодуванні UTF-8.',
+    songs: 'Пісні', imported: 'Імпортовані пісні', import: 'Імпортувати ChordPro',
+    fileHint: 'Файли .cho, .chordpro або .pro у кодуванні UTF-8.',
     preview: 'Попередній перегляд', save: 'Зберегти пісню', invalid: 'Не вдалося прочитати файл ChordPro.',
     error: 'Не вдалося відкрити або зберегти пісні.', all: 'Уся пісня', transpose: 'Транспонування',
     down: 'На півтон нижче', up: 'На півтон вище', reset: 'Початкова тональність', fret: 'лад',
@@ -30,7 +33,7 @@ const songText = {
     sections: { intro: 'Вступ', verse: 'Куплет', chorus: 'Приспів', bridge: 'Бридж', outro: 'Закінчення', section: 'Частина' },
   },
   en: {
-    songs: 'Songs', import: 'Import ChordPro', fileHint: 'Use a UTF-8 .cho, .chordpro, or .pro file.',
+    songs: 'Songs', imported: 'Imported songs', import: 'Import ChordPro', fileHint: 'Use a UTF-8 .cho, .chordpro, or .pro file.',
     preview: 'Preview', save: 'Save song', invalid: 'Could not read the ChordPro file.',
     error: 'Could not load or save songs.', all: 'Whole song', transpose: 'Transpose',
     down: 'Down a semitone', up: 'Up a semitone', reset: 'Original key', fret: 'fret',
@@ -39,7 +42,7 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Verse', chorus: 'Chorus', bridge: 'Bridge', outro: 'Outro', section: 'Section' },
   },
   de: {
-    songs: 'Songs', import: 'ChordPro importieren', fileHint: 'Verwende eine UTF-8-Datei mit .cho, .chordpro oder .pro.',
+    songs: 'Songs', imported: 'Importierte Songs', import: 'ChordPro importieren', fileHint: 'Verwende eine UTF-8-Datei mit .cho, .chordpro oder .pro.',
     preview: 'Vorschau', save: 'Song speichern', invalid: 'Die ChordPro-Datei konnte nicht gelesen werden.',
     error: 'Songs konnten nicht geladen oder gespeichert werden.', all: 'Ganzer Song', transpose: 'Transponieren',
     down: 'Einen Halbton tiefer', up: 'Einen Halbton höher', reset: 'Originaltonart', fret: 'Bund',
@@ -48,7 +51,7 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', bridge: 'Bridge', outro: 'Outro', section: 'Abschnitt' },
   },
   fr: {
-    songs: 'Chansons', import: 'Importer un fichier ChordPro', fileHint: 'Utilisez un fichier UTF-8 .cho, .chordpro ou .pro.',
+    songs: 'Chansons', imported: 'Chansons importées', import: 'Importer un fichier ChordPro', fileHint: 'Utilisez un fichier UTF-8 .cho, .chordpro ou .pro.',
     preview: 'Aperçu', save: 'Enregistrer la chanson', invalid: 'Impossible de lire le fichier ChordPro.',
     error: 'Impossible de charger ou d’enregistrer les chansons.', all: 'Chanson entière', transpose: 'Transposition',
     down: 'Baisser d’un demi-ton', up: 'Monter d’un demi-ton', reset: 'Tonalité d’origine', fret: 'case',
@@ -57,7 +60,7 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', bridge: 'Pont', outro: 'Fin', section: 'Partie' },
   },
   es: {
-    songs: 'Canciones', import: 'Importar ChordPro', fileHint: 'Usa un archivo UTF-8 .cho, .chordpro o .pro.',
+    songs: 'Canciones', imported: 'Canciones importadas', import: 'Importar ChordPro', fileHint: 'Usa un archivo UTF-8 .cho, .chordpro o .pro.',
     preview: 'Vista previa', save: 'Guardar canción', invalid: 'No se pudo leer el archivo ChordPro.',
     error: 'No se pudieron cargar o guardar las canciones.', all: 'Canción completa', transpose: 'Transposición',
     down: 'Bajar un semitono', up: 'Subir un semitono', reset: 'Tonalidad original', fret: 'traste',
@@ -69,7 +72,7 @@ const songText = {
 
 export const songLibraryTitle = (language: Language) => songText[language].songs;
 
-export type SongSelection = { kind: 'song'; song: SavedSong }
+export type SongSelection = { kind: 'song'; song: SavedSong | BundledSong }
   | { kind: 'song-preview'; song: ChordProSong; filename: string; source: string };
 
 export function SongLibrary({ language, selection, open }: {
@@ -144,6 +147,14 @@ export function SongLibrary({ language, selection, open }: {
     }
   }
 
+  function songRow(song: SavedSong | BundledSong) {
+    return <Pressable key={song.id} accessibilityRole="button" style={styles.card}
+      onPress={() => { setFeedback(undefined); open({ kind: 'song', song }); }}>
+      <Text style={styles.heading}>{song.title}</Text>
+      {!!song.artist && <Text style={styles.detail}>{song.artist}</Text>}
+    </Pressable>;
+  }
+
   const message = feedback && <Text style={styles.detail} accessibilityLiveRegion="polite">{t[feedback]}</Text>;
   if (selection) return <View style={styles.stack}>
     {selection.kind === 'song-preview' && <View style={styles.stack}>
@@ -155,15 +166,15 @@ export function SongLibrary({ language, selection, open }: {
   </View>;
 
   return <View style={styles.stack}>
+    {bundledSongs.map(songRow)}
     <PathButton onPress={() => { void pickSong(); }} disabled={busy}>{t.import}</PathButton>
     <Text style={styles.detail}>{t.fileHint}</Text>
     <Text style={styles.detail}>{t.strumHint}{"\n"}{strumIds}</Text>
     {message}
-    {songs.map(song => <Pressable key={song.id} accessibilityRole="button"
-      onPress={() => { setFeedback(undefined); open({ kind: 'song', song }); }} style={styles.card}>
-      <Text style={styles.heading}>{song.title}</Text>
-      {!!song.artist && <Text style={styles.detail}>{song.artist}</Text>}
-    </Pressable>)}
+    {songs.length > 0 && <View style={styles.stack}>
+      <Text accessibilityRole="header" style={styles.heading}>{t.imported}</Text>
+      {songs.map(songRow)}
+    </View>}
   </View>;
 }
 
