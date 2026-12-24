@@ -1,7 +1,7 @@
 import { themedStyles } from './theme';
 import { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Language } from './music';
 import { beatSound, beatsInBar, withBeatSound, exerciseSettings, initialMetronome, maxTapInterval, maxTempo, meters, minTapInterval, minTempo, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
 import type { MetronomeSettings, StrummingExerciseId, Subdivision } from './metronome';
@@ -40,6 +40,7 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
   const [track, setTrack] = useState<MetronomeTrack>();
   const trackTab = tab === 'tracks';
   const [exercise, setExercise] = useState<number>();
+  const [tutorialError, setTutorialError] = useState<string>();
   const [exerciseTempos, setExerciseTempos] = useState<Record<number, number>>({});
   const { available, tracksAvailable, playing, busy, error, beat, active, pending, start: startPlayback, startTrack, update, stop } = useMetronomePlayback();
   const taps = useRef<number[]>([]);
@@ -149,6 +150,7 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
     const perRow = item.subdivision === 4 ? 8 : pattern.length;
     const rows = Array.from({ length: pattern.length / perRow },
       (_, row) => pattern.slice(row * perRow, (row + 1) * perRow));
+    const tutorialUrl = 'tutorialUrl' in item ? item.tutorialUrl : undefined;
 
     return <View key={item.id} style={styles.exercise}>
       <Text accessibilityRole="header" style={styles.label}>{t.exercises[index][0]} · {bpm} BPM</Text>
@@ -182,6 +184,14 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
             apply(exerciseSettings(base, index, bpm), index);
           }
         }} />
+      {tutorialUrl && <Pressable accessibilityRole="link" style={styles.tutorialLink}
+        onPress={() => {
+          setTutorialError(undefined);
+          void Linking.openURL(tutorialUrl).catch(() => setTutorialError(item.id));
+        }}>
+        <Text style={styles.tutorialLabel}>{t.tutorial}</Text>
+      </Pressable>}
+      {tutorialError === item.id && <Text accessibilityLiveRegion="polite" style={styles.muted}>{t.tutorialError}</Text>}
     </View>;
   }
 
@@ -297,5 +307,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   beatRow:{flexDirection:'row',alignSelf:'center',gap:12},
   beatGroup:{minWidth:34,alignItems:'center',gap:7},beatCircle:{width:34,height:34,borderRadius:17,backgroundColor:palette.tint,alignItems:'center',justifyContent:'center'},
   accent:{backgroundColor:palette.gold},dots:{flexDirection:'row',gap:4},dot:{width:7,height:7,borderRadius:4,backgroundColor:palette.secondary},dotOn:{backgroundColor:palette.warning,transform:[{scale:1.45}]},
-  exercise:{backgroundColor:palette.tint,borderRadius:12,padding:10,gap:8},stroke:{flex:1,alignItems:'center',borderRadius:7,paddingVertical:5}
+  exercise:{backgroundColor:palette.tint,borderRadius:12,padding:10,gap:8},stroke:{flex:1,alignItems:'center',borderRadius:7,paddingVertical:5},
+  tutorialLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  tutorialLabel: { color: palette.accent, fontWeight: '700', textDecorationLine: 'underline' },
 }));

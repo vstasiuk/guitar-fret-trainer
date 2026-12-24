@@ -62,8 +62,11 @@ export const rhythmPresets = [
   { id: 'single', bpm: 60, subdivision: 1, pattern: ['↓','↓','↓','↓'] },
   { id: 'alternate', bpm: 60, subdivision: 2, pattern: ['↓','↑','↓','↑','↓','↑','↓','↑'] },
   { id: 'chords', bpm: 50, subdivision: 1, pattern: ['Am','—','—','—'], nextPattern: ['Em','—','—','—'] },
-  { id: 'strum-six', bpm: 70, subdivision: 2, strumming: true, pattern: ['↓','—','↓','↑','—','↑','↓','↑'] },
-  { id: 'strum-eight', bpm: 60, subdivision: 4, strumming: true, pattern: [
+  { id: 'strum-six', bpm: 70, subdivision: 2, strumming: true,
+    tutorialUrl: 'https://www.youtube.com/watch?v=wHZ3RQbAYWw&t=83s',
+    pattern: ['↓','—','↓','↑','—','↑','↓','↑'] },
+  { id: 'strum-eight', bpm: 60, subdivision: 4, strumming: true,
+    tutorialUrl: 'https://www.youtube.com/watch?v=wHZ3RQbAYWw&t=125s', pattern: [
     '↓','—','—','—', '↓','—','—','↑', '—','↑','—','↑', '↓','—','↓','↑',
   ] },
 ] as const;
