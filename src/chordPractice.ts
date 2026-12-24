@@ -1,6 +1,6 @@
 import { getCatalog } from './chords.ts';
 import type { Shape } from './chords.ts';
-import { exerciseSettings, initialMetronome, rhythmPresets, strummingExercise, tempo } from './metronome.ts';
+import { initialMetronome, rhythmExerciseSettings, rhythmPresets, strummingExercise, tempo } from './metronome.ts';
 import type { StrummingExerciseId } from './metronome.ts';
 import { positionAt, strings } from './music.ts';
 
@@ -27,9 +27,8 @@ export function normalizeChordPractice(value: unknown): ChordPracticeSettings {
 
 export function chordPracticeRhythm({ bpm, strum }: ChordPracticeSettings) {
   const index = rhythmPresets.findIndex(preset => preset.id === strum);
-  const settings = { ...initialMetronome, bpm };
-  return index >= 0 ? { settings: exerciseSettings(settings, index, bpm), exercise: index }
-    : { settings, exercise: undefined };
+  return index >= 0 ? { settings: rhythmExerciseSettings(index, bpm), exercise: index }
+    : { settings: { ...initialMetronome, bpm }, exercise: undefined };
 }
 
 export function movePracticeChord(ids: string[], index: number, direction: -1 | 1) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beatSound, beatsInBar, nativeMetronomeSettings, withBeatSound, exerciseSettings, initialMetronome, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from '../src/metronome.ts';
+import { beatSound, beatsInBar, nativeMetronomeSettings, withBeatSound, exerciseSettings, initialMetronome, normalizeMetronome, rhythmExerciseSettings, rhythmPresets, tappedTempo, tempo } from '../src/metronome.ts';
 
 test('tempo range and defaults', () => {
   assert.equal(tempo(9), 10);
@@ -70,5 +70,18 @@ test('eight-stroke variants preserve independent patterns and video chapters', (
   for (const variant of variants) {
     assert.equal(variant.pattern.length, 16);
     assert.ok(variant.pattern.every((stroke, step) => stroke === '—' || stroke === (step % 2 ? '↑' : '↓')));
+  }
+});
+
+test('exercise tempo changes keep the standard click sounds and selected subdivision', () => {
+  for (const [index, preset] of rhythmPresets.entries()) {
+    const initial = nativeMetronomeSettings(rhythmExerciseSettings(index), index);
+    const adjusted = nativeMetronomeSettings(rhythmExerciseSettings(index, preset.bpm + 5), index);
+    assert.equal(initial.bpm, preset.bpm);
+    assert.equal(initial.divisions, preset.subdivision);
+    assert.equal(initial.meter, '4/4');
+    assert.deepEqual(initial.sounds, [2, 1, 1, 1]);
+    assert.equal(initial.subdivisionMask, 0b1110);
+    assert.deepEqual(adjusted, { ...initial, bpm: preset.bpm + 5 });
   }
 });

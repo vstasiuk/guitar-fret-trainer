@@ -100,6 +100,10 @@ export function exerciseSettings(settings: MetronomeSettings, index: number, bpm
   return normalizeMetronome({...settings, bpm: bpm ?? preset.bpm, meter:'4/4', subdivision:preset.subdivision});
 }
 
+export function rhythmExerciseSettings(index: number, bpm?: number) {
+  return exerciseSettings(initialMetronome, index, bpm);
+}
+
 export function nativeMetronomeSettings(settings: MetronomeSettings, exercise = -1) {
   return {
     bpm: settings.bpm, meter: settings.meter, divisions: settings.subdivision, exercise,
