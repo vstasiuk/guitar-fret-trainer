@@ -55,6 +55,18 @@ public final class GuitarAudioModule: Module {
       try self.playSample(pitch)
     }.runOnQueue(audioQueue)
 
+    AsyncFunction("playTuningConfirmation") {
+      guard let url = self.samples?.url(forResource: "tuning_confirmation", withExtension: "wav") else {
+        throw NSError(domain: "GuitarAudio", code: 2)
+      }
+      let cue = try AVAudioPlayer(contentsOf: url)
+      self.stopChord()
+      self.player?.stop()
+      self.currentPitch = nil
+      self.player = cue
+      guard cue.play() else { throw NSError(domain: "GuitarAudio", code: 3) }
+    }.runOnQueue(audioQueue)
+
     AsyncFunction("playReference") { (pitch: Int) in
       guard (36...83).contains(pitch) else { return }
       let session = AVAudioSession.sharedInstance()

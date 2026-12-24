@@ -10,6 +10,7 @@ import expo.modules.kotlin.functions.Queues
 
 class GuitarAudioModule : Module() {
   private companion object {
+    const val tuningConfirmationSample = -1
     // Keep headroom as more of the bundled samples overlap in a strum.
     val strumVolumes = floatArrayOf(1f, 1f, 0.77f, 0.62f, 0.53f, 0.45f)
   }
@@ -29,6 +30,7 @@ class GuitarAudioModule : Module() {
     AsyncFunction("play") { pitch: Int ->
       if (pitch in 36..83) play(listOf(pitch))
     }.runOnQueue(Queues.MAIN)
+    AsyncFunction("playTuningConfirmation") { play(listOf(tuningConfirmationSample)) }.runOnQueue(Queues.MAIN)
     AsyncFunction("playCalibrated") { pitch: Int, a4: Int ->
       if (pitch in 36..83 && a4 in 415..466) play(listOf(pitch), a4 / 440f)
     }.runOnQueue(Queues.MAIN)
@@ -55,7 +57,7 @@ class GuitarAudioModule : Module() {
     streams.clear()
   }
 
-  private fun play(pitches: List<Int>, rate: Float = 1f, sequential: Boolean = false) {
+  private fun play(samples: List<Int>, rate: Float = 1f, sequential: Boolean = false) {
     val context = appContext.reactContext ?: return
     stop()
     val sounds = pool ?: SoundPool.Builder()
@@ -81,9 +83,10 @@ class GuitarAudioModule : Module() {
       }
     this.rate = rate
     arpeggio = sequential
-    pending = pitches.map { pitch ->
-      sampleIds.getOrPut(pitch) {
-        context.assets.openFd("guitar_$pitch.wav").use { sounds.load(it, 1) }
+    pending = samples.map { sample ->
+      sampleIds.getOrPut(sample) {
+        val filename = if (sample == tuningConfirmationSample) "tuning_confirmation.wav" else "guitar_$sample.wav"
+        context.assets.openFd(filename).use { sounds.load(it, 1) }
       }
     }
     if (pending.contains(0)) {
