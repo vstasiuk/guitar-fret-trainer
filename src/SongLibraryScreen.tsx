@@ -9,7 +9,7 @@ import { maxChordProBytes, parseChordPro, songChordNotes, transposeSongChord } f
 import type { ChordProSong } from './chordPro';
 import { getCatalog } from './chords';
 import { radius, space, type } from './design';
-import { listImportedSongs, saveImportedSong } from './importedSongStorage';
+import { listImportedSongs, listRepertoire, saveImportedSong, setSongInRepertoire } from './importedSongStorage';
 import type { SavedSong } from './importedSongStorage';
 import { PathButton } from './LearningPathButton';
 import { rhythmPresets } from './metronome';
@@ -23,7 +23,9 @@ const strumIds = rhythmPresets.flatMap(item => 'strumming' in item ? [item.id] :
 
 const songText = {
   uk: {
-    songs: 'Пісні', imported: 'Імпортовані пісні', import: 'Імпортувати ChordPro',
+    songs: 'Пісні', catalog: 'Каталог', mySongs: 'Мої пісні', import: 'Імпортувати ChordPro',
+    addSong: 'Додати до моїх пісень', removeSong: 'Прибрати з моїх пісень',
+    empty: 'Додай пісню з каталогу або імпортуй файл ChordPro.',
     fileHint: 'Файли .cho, .chordpro або .pro у кодуванні UTF-8.',
     preview: 'Попередній перегляд', save: 'Зберегти пісню', invalid: 'Не вдалося прочитати файл ChordPro.',
     error: 'Не вдалося відкрити або зберегти пісні.', all: 'Уся пісня', transpose: 'Транспонування',
@@ -33,7 +35,10 @@ const songText = {
     sections: { intro: 'Вступ', verse: 'Куплет', chorus: 'Приспів', bridge: 'Бридж', outro: 'Закінчення', section: 'Частина' },
   },
   en: {
-    songs: 'Songs', imported: 'Imported songs', import: 'Import ChordPro', fileHint: 'Use a UTF-8 .cho, .chordpro, or .pro file.',
+    songs: 'Songs', catalog: 'Catalog', mySongs: 'My songs', import: 'Import ChordPro',
+    addSong: 'Add to my songs', removeSong: 'Remove from my songs',
+    empty: 'Add a song from the catalog or import a ChordPro file.',
+    fileHint: 'Use a UTF-8 .cho, .chordpro, or .pro file.',
     preview: 'Preview', save: 'Save song', invalid: 'Could not read the ChordPro file.',
     error: 'Could not load or save songs.', all: 'Whole song', transpose: 'Transpose',
     down: 'Down a semitone', up: 'Up a semitone', reset: 'Original key', fret: 'fret',
@@ -42,7 +47,10 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Verse', chorus: 'Chorus', bridge: 'Bridge', outro: 'Outro', section: 'Section' },
   },
   de: {
-    songs: 'Songs', imported: 'Importierte Songs', import: 'ChordPro importieren', fileHint: 'Verwende eine UTF-8-Datei mit .cho, .chordpro oder .pro.',
+    songs: 'Songs', catalog: 'Katalog', mySongs: 'Meine Songs', import: 'ChordPro importieren',
+    addSong: 'Zu meinen Songs hinzufügen', removeSong: 'Aus meinen Songs entfernen',
+    empty: 'Füge einen Song aus dem Katalog hinzu oder importiere eine ChordPro-Datei.',
+    fileHint: 'Verwende eine UTF-8-Datei mit .cho, .chordpro oder .pro.',
     preview: 'Vorschau', save: 'Song speichern', invalid: 'Die ChordPro-Datei konnte nicht gelesen werden.',
     error: 'Songs konnten nicht geladen oder gespeichert werden.', all: 'Ganzer Song', transpose: 'Transponieren',
     down: 'Einen Halbton tiefer', up: 'Einen Halbton höher', reset: 'Originaltonart', fret: 'Bund',
@@ -51,7 +59,10 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', bridge: 'Bridge', outro: 'Outro', section: 'Abschnitt' },
   },
   fr: {
-    songs: 'Chansons', imported: 'Chansons importées', import: 'Importer un fichier ChordPro', fileHint: 'Utilisez un fichier UTF-8 .cho, .chordpro ou .pro.',
+    songs: 'Chansons', catalog: 'Catalogue', mySongs: 'Mes chansons', import: 'Importer un fichier ChordPro',
+    addSong: 'Ajouter à mes chansons', removeSong: 'Retirer de mes chansons',
+    empty: 'Ajoute une chanson du catalogue ou importe un fichier ChordPro.',
+    fileHint: 'Utilisez un fichier UTF-8 .cho, .chordpro ou .pro.',
     preview: 'Aperçu', save: 'Enregistrer la chanson', invalid: 'Impossible de lire le fichier ChordPro.',
     error: 'Impossible de charger ou d’enregistrer les chansons.', all: 'Chanson entière', transpose: 'Transposition',
     down: 'Baisser d’un demi-ton', up: 'Monter d’un demi-ton', reset: 'Tonalité d’origine', fret: 'case',
@@ -60,7 +71,10 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', bridge: 'Pont', outro: 'Fin', section: 'Partie' },
   },
   es: {
-    songs: 'Canciones', imported: 'Canciones importadas', import: 'Importar ChordPro', fileHint: 'Usa un archivo UTF-8 .cho, .chordpro o .pro.',
+    songs: 'Canciones', catalog: 'Catálogo', mySongs: 'Mis canciones', import: 'Importar ChordPro',
+    addSong: 'Añadir a mis canciones', removeSong: 'Quitar de mis canciones',
+    empty: 'Añade una canción del catálogo o importa un archivo ChordPro.',
+    fileHint: 'Usa un archivo UTF-8 .cho, .chordpro o .pro.',
     preview: 'Vista previa', save: 'Guardar canción', invalid: 'No se pudo leer el archivo ChordPro.',
     error: 'No se pudieron cargar o guardar las canciones.', all: 'Canción completa', transpose: 'Transposición',
     down: 'Bajar un semitono', up: 'Subir un semitono', reset: 'Tonalidad original', fret: 'traste',
@@ -83,6 +97,9 @@ export function SongLibrary({ language, selection, open }: {
   const t = songText[language];
   const styles = useStyles();
   const [songs, setSongs] = useState<SavedSong[]>([]);
+  const [personal, setPersonal] = useState(false);
+  const [repertoire, setRepertoire] = useState<string[]>();
+  const [savingRepertoire, setSavingRepertoire] = useState(false);
   const [feedback, setFeedback] = useState<'invalid' | 'error'>();
   const [busy, setBusy] = useState(false);
   const action = useRef(false);
@@ -91,6 +108,9 @@ export function SongLibrary({ language, selection, open }: {
 
   useEffect(() => {
     mounted.current = true;
+    listRepertoire()
+      .then(ids => { if (mounted.current) setRepertoire(ids); })
+      .catch(() => { if (mounted.current) setFeedback('error'); });
     return () => { mounted.current = false; };
   }, []);
 
@@ -137,7 +157,10 @@ export function SongLibrary({ language, selection, open }: {
     setBusy(true);
     try {
       const saved = await saveImportedSong(draft.filename, draft.source);
-      if (activeSelection.current === draft && mounted.current) open({ kind: 'song', song: saved });
+      if (activeSelection.current === draft && mounted.current) {
+        setPersonal(true);
+        open({ kind: 'song', song: saved });
+      }
       setSongs(items => items.some(item => item.id === saved.id) ? items : [...items, saved]);
     } catch {
       setFeedback('error');
@@ -147,12 +170,32 @@ export function SongLibrary({ language, selection, open }: {
     }
   }
 
+  async function toggleRepertoire(id: string, included: boolean) {
+    setFeedback(undefined);
+    setSavingRepertoire(true);
+    try {
+      setRepertoire(await setSongInRepertoire(id, included));
+    } catch {
+      setFeedback('error');
+    } finally {
+      setSavingRepertoire(false);
+    }
+  }
+
   function songRow(song: SavedSong | BundledSong) {
-    return <Pressable key={song.id} accessibilityRole="button" style={styles.card}
-      onPress={() => { setFeedback(undefined); open({ kind: 'song', song }); }}>
-      <Text style={styles.heading}>{song.title}</Text>
-      {!!song.artist && <Text style={styles.detail}>{song.artist}</Text>}
-    </Pressable>;
+    const id = song.id;
+    const inRepertoire = typeof id === 'string' && repertoire?.includes(id);
+    return <View key={id} style={styles.songRow}>
+      <Pressable accessibilityRole="button" style={styles.songLink}
+        onPress={() => open({ kind: 'song', song })}>
+        <Text style={styles.heading}>{song.title}</Text>
+        {!!song.artist && <Text style={styles.detail}>{song.artist}</Text>}
+      </Pressable>
+      {typeof id === 'string' && <SongButton label={inRepertoire ? personal ? '×' : '✓' : '+'}
+        description={`${inRepertoire ? t.removeSong : t.addSong}, ${song.title}`}
+        selected={inRepertoire && !personal} disabled={!repertoire || savingRepertoire}
+        onPress={() => { void toggleRepertoire(id, !inRepertoire); }} />}
+    </View>;
   }
 
   const message = feedback && <Text style={styles.detail} accessibilityLiveRegion="polite">{t[feedback]}</Text>;
@@ -165,16 +208,24 @@ export function SongLibrary({ language, selection, open }: {
     <SongReader key={selection.kind === 'song' ? selection.song.id : 'preview'} song={selection.song} language={language} />
   </View>;
 
+  const savedCatalogSongs = (repertoire ?? []).flatMap(id => {
+    const song = bundledSongs.find(item => item.id === id);
+    return song ? [song] : [];
+  });
   return <View style={styles.stack}>
-    {bundledSongs.map(songRow)}
-    <PathButton onPress={() => { void pickSong(); }} disabled={busy}>{t.import}</PathButton>
-    <Text style={styles.detail}>{t.fileHint}</Text>
-    <Text style={styles.detail}>{t.strumHint}{"\n"}{strumIds}</Text>
+    <View style={styles.controls}>
+      <SongButton label={t.catalog} selected={!personal} onPress={() => setPersonal(false)} />
+      <SongButton label={t.mySongs} selected={personal} onPress={() => setPersonal(true)} />
+    </View>
     {message}
-    {songs.length > 0 && <View style={styles.stack}>
-      <Text accessibilityRole="header" style={styles.heading}>{t.imported}</Text>
+    {personal ? <>
+      {savedCatalogSongs.map(songRow)}
       {songs.map(songRow)}
-    </View>}
+      {repertoire && savedCatalogSongs.length === 0 && songs.length === 0 && <Text style={styles.detail}>{t.empty}</Text>}
+      <PathButton onPress={() => { void pickSong(); }} disabled={busy}>{t.import}</PathButton>
+      <Text style={styles.detail}>{t.fileHint}</Text>
+      <Text style={styles.detail}>{t.strumHint}{"\n"}{strumIds}</Text>
+    </> : bundledSongs.map(songRow)}
   </View>;
 }
 
@@ -284,6 +335,9 @@ const useStyles = themedStyles(p => StyleSheet.create({
   disabled: { opacity: 0.5 },
   card: { gap: space.sm, padding: space.md, borderRadius: radius.md,
     backgroundColor: p.surface, borderWidth: 1, borderColor: p.border },
+  songRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingRight: space.sm,
+    borderRadius: radius.md, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border },
+  songLink: { flex: 1, padding: space.md, gap: space.xs },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: space.xs, rowGap: space.xs },
   blankLine: { height: space.xs },
   word: { flexDirection: 'row', maxWidth: '100%', flexShrink: 1 },

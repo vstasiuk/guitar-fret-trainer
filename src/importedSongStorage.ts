@@ -6,6 +6,7 @@ type SongSource = { id: number; filename: string; source: string };
 export type SavedSong = ChordProSong & { id: number };
 
 const storageKey = 'imported-songs.v1';
+const repertoireKey = 'song-repertoire.v1';
 let writes = Promise.resolve();
 
 async function listSources(): Promise<SongSource[]> {
@@ -15,6 +16,25 @@ async function listSources(): Promise<SongSource[]> {
 
 export async function listImportedSongs(): Promise<SavedSong[]> {
   return (await listSources()).map(({ id, source, filename }) => ({ ...parseChordPro(source, filename), id }));
+}
+
+export async function listRepertoire(): Promise<string[]> {
+  const stored = await AsyncStorage.getItem(repertoireKey);
+  const ids: unknown = stored ? JSON.parse(stored) : [];
+  if (!Array.isArray(ids)) throw new Error('Invalid song repertoire');
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
+}
+
+export function setSongInRepertoire(id: string, included: boolean) {
+  const saving = writes.then(async () => {
+    const ids = await listRepertoire();
+    if (ids.includes(id) === included) return ids;
+    const next = included ? [...ids, id] : ids.filter(savedId => savedId !== id);
+    await AsyncStorage.setItem(repertoireKey, JSON.stringify(next));
+    return next;
+  });
+  writes = saving.then(() => undefined, () => undefined);
+  return saving;
 }
 
 export function saveImportedSong(filename: string, source: string) {
