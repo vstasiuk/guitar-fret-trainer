@@ -21,23 +21,40 @@ const audio = requireOptionalNativeModule<{
   stop(): Promise<void>;
 }>('GuitarAudio');
 
-function TunedCheckmark() {
+const AnimatedStringButton = Animated.createAnimatedComponent(Pressable);
+
+function TunerStringTile({ number, name, frequency, selected, tuned, tunedLabel, onPress }: {
+  number: number; name: string; frequency?: number; selected: boolean; tuned: boolean;
+  tunedLabel: string; onPress: () => void;
+}) {
   const styles = useStyles();
+  const { mode } = useTheme();
   const reducedMotion = useReducedSectionMotion();
   const [scale] = useState(() => new Animated.Value(1));
   useEffect(() => {
     scale.setValue(1);
-    if (reducedMotion) return;
+    if (!tuned || reducedMotion) return;
     const motion = Animated.sequence([
-      Animated.timing(scale, { toValue: 1.45, duration: 110, useNativeDriver: true, isInteraction: false }),
-      Animated.timing(scale, { toValue: 1, duration: 170, useNativeDriver: true, isInteraction: false }),
+      Animated.timing(scale, { toValue: 1.10, duration: 150, useNativeDriver: true, isInteraction: false }),
+      Animated.delay(240),
+      Animated.timing(scale, { toValue: 1, duration: 340, useNativeDriver: true, isInteraction: false }),
     ]);
     motion.start();
     return () => motion.stop();
-  }, [reducedMotion, scale]);
+  }, [reducedMotion, scale, tuned]);
 
-  return <Animated.Text accessible={false}
-    style={[styles.muted, styles.confirmedText, { transform: [{ scale }] }]}>✓</Animated.Text>;
+  return <AnimatedStringButton accessibilityRole="button"
+    accessibilityLabel={`${number} · ${name}${tuned ? ' · ' + tunedLabel : ''}`}
+    accessibilityState={{ selected }} onPress={onPress}
+    style={[styles.string, selected && styles.selected,
+      tuned && [styles.confirmedString, { backgroundColor: tunerBandColors[mode].tuned }],
+      { transform: [{ scale }] }]}>
+    <Text accessible={false} style={[styles.stringStatus, tuned && styles.checkmark]}>{tuned ? '✓' : number}</Text>
+    <Text style={[styles.label, tuned && styles.tunedLabel]}>{name}</Text>
+    {frequency !== undefined && <Text style={[styles.stringFrequency, tuned && styles.tunedLabel]}>
+      {frequency.toFixed(1)}
+    </Text>}
+  </AnimatedStringButton>;
 }
 
 export function TunerScreen({ language }: { language: Language }) {
@@ -83,9 +100,8 @@ export function TunerScreen({ language }: { language: Language }) {
     stabilizer.current.reset();
     progress.current.resetCandidate();
     if (mounted.current) {
-      setActive(false);
       setBusy(false);
-      if (!keepReading) { setFrequency(0); setLevel(null); }
+      if (!keepReading) { setActive(false); setFrequency(0); setLevel(null); }
     }
     await Promise.all([tuner?.stop().catch(() => {}), audio?.stop().catch(() => {})]);
   };
@@ -291,18 +307,10 @@ export function TunerScreen({ language }: { language: Language }) {
         <Text style={styles.resetLabel}>{text.resetProgress}</Text>
       </Pressable>
     </View>
-    <View style={styles.row}>{tuning.map(s => {
-      const tuned = confirmed.includes(s.number);
-      const selected = target?.number === s.number;
-      return <Pressable key={s.number} accessibilityRole="button"
-        accessibilityLabel={`${s.number} · ${s.name}${s.octave}${tuned ? ' · ' + text.tuned : ''}`}
-        accessibilityState={{ selected }} onPress={() => setSelected(s.number)}
-        style={[styles.string, selected && styles.selected, tuned && styles.confirmedString]}>
-        {tuned ? <TunedCheckmark /> : <Text style={styles.muted}>{s.number}</Text>}
-        <Text style={[styles.label, tuned && styles.confirmedText]}>{s.name}{s.octave}</Text>
-        {calibrationOpen && <Text style={styles.stringFrequency}>{s.frequency.toFixed(1)}</Text>}
-      </Pressable>;
-    })}</View>
+    <View style={styles.row}>{tuning.map(s => <TunerStringTile key={s.number}
+      number={s.number} name={s.name + s.octave} frequency={calibrationOpen ? s.frequency : undefined}
+      selected={target?.number === s.number} tuned={confirmed.includes(s.number)} tunedLabel={text.tuned}
+      onPress={() => setSelected(s.number)} />)}</View>
     <Pressable disabled={!target || !referenceAvailable || busy} accessibilityRole="button" onPress={reference} style={[styles.choice, (!target || !referenceAvailable || busy) && {opacity: 0.5}]}><Text style={styles.label}>{text.reference}</Text></Pressable>
     {active && <View style={{gap: 6}}>
       <Text style={styles.muted}>{text.signal} · {level === null ? '—' : `${Math.round(db)} dBFS`}</Text>
@@ -349,7 +357,12 @@ const useStyles = themedStyles(palette => StyleSheet.create({
     borderWidth:1,borderColor:palette.accent,backgroundColor:palette.tint,maxWidth:'50%'},
   resetLabel:{color:palette.accent,fontSize:15,fontWeight:'700',textAlign:'center'},
   progressText:{flex:1,textAlign:'left',fontSize:16},
-  confirmedText:{color:palette.success,fontWeight:"700"}, confirmedString:{borderColor:palette.success,borderWidth:1},
-  string:{flex:1,minHeight:52,alignItems:'center',justifyContent:'center',backgroundColor:palette.tint,borderRadius:10},
+  confirmedText:{color:palette.success,fontWeight:"700"},
+  confirmedString:{borderColor:palette.success,borderWidth:2},
+  string:{flex:1,minHeight:60,paddingVertical:4,alignItems:'center',justifyContent:'center',
+    backgroundColor:palette.tint,borderRadius:10},
+  stringStatus:{color:palette.secondary,fontSize:13,minHeight:25,textAlign:'center'},
+  checkmark:{color:lightPalette.ink,fontSize:22,fontWeight:'800'},
+  tunedLabel:{color:lightPalette.ink},
   action:{minHeight:52,backgroundColor:palette.accent,borderRadius:12,alignItems:'center',justifyContent:'center',padding:10}
 }));
