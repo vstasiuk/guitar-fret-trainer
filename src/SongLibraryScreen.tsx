@@ -21,7 +21,7 @@ const strumIds = rhythmPresets.flatMap(item => 'strumming' in item ? [item.id] :
 
 const songText = {
   uk: {
-    songs: 'Мої пісні', import: 'Імпортувати ChordPro', fileHint: 'Файли .cho, .chordpro або .pro у кодуванні UTF-8.',
+    songs: 'Пісні', import: 'Імпортувати ChordPro', fileHint: 'Файли .cho, .chordpro або .pro у кодуванні UTF-8.',
     preview: 'Попередній перегляд', save: 'Зберегти пісню', invalid: 'Не вдалося прочитати файл ChordPro.',
     error: 'Не вдалося відкрити або зберегти пісні.', all: 'Уся пісня', transpose: 'Транспонування',
     down: 'На півтон нижче', up: 'На півтон вище', reset: 'Початкова тональність', fret: 'лад',
@@ -30,7 +30,7 @@ const songText = {
     sections: { intro: 'Вступ', verse: 'Куплет', chorus: 'Приспів', bridge: 'Бридж', outro: 'Закінчення', section: 'Частина' },
   },
   en: {
-    songs: 'My songs', import: 'Import ChordPro', fileHint: 'Use a UTF-8 .cho, .chordpro, or .pro file.',
+    songs: 'Songs', import: 'Import ChordPro', fileHint: 'Use a UTF-8 .cho, .chordpro, or .pro file.',
     preview: 'Preview', save: 'Save song', invalid: 'Could not read the ChordPro file.',
     error: 'Could not load or save songs.', all: 'Whole song', transpose: 'Transpose',
     down: 'Down a semitone', up: 'Up a semitone', reset: 'Original key', fret: 'fret',
@@ -39,7 +39,7 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Verse', chorus: 'Chorus', bridge: 'Bridge', outro: 'Outro', section: 'Section' },
   },
   de: {
-    songs: 'Meine Songs', import: 'ChordPro importieren', fileHint: 'Verwende eine UTF-8-Datei mit .cho, .chordpro oder .pro.',
+    songs: 'Songs', import: 'ChordPro importieren', fileHint: 'Verwende eine UTF-8-Datei mit .cho, .chordpro oder .pro.',
     preview: 'Vorschau', save: 'Song speichern', invalid: 'Die ChordPro-Datei konnte nicht gelesen werden.',
     error: 'Songs konnten nicht geladen oder gespeichert werden.', all: 'Ganzer Song', transpose: 'Transponieren',
     down: 'Einen Halbton tiefer', up: 'Einen Halbton höher', reset: 'Originaltonart', fret: 'Bund',
@@ -48,7 +48,7 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', bridge: 'Bridge', outro: 'Outro', section: 'Abschnitt' },
   },
   fr: {
-    songs: 'Mes chansons', import: 'Importer un fichier ChordPro', fileHint: 'Utilisez un fichier UTF-8 .cho, .chordpro ou .pro.',
+    songs: 'Chansons', import: 'Importer un fichier ChordPro', fileHint: 'Utilisez un fichier UTF-8 .cho, .chordpro ou .pro.',
     preview: 'Aperçu', save: 'Enregistrer la chanson', invalid: 'Impossible de lire le fichier ChordPro.',
     error: 'Impossible de charger ou d’enregistrer les chansons.', all: 'Chanson entière', transpose: 'Transposition',
     down: 'Baisser d’un demi-ton', up: 'Monter d’un demi-ton', reset: 'Tonalité d’origine', fret: 'case',
@@ -57,7 +57,7 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', bridge: 'Pont', outro: 'Fin', section: 'Partie' },
   },
   es: {
-    songs: 'Mis canciones', import: 'Importar ChordPro', fileHint: 'Usa un archivo UTF-8 .cho, .chordpro o .pro.',
+    songs: 'Canciones', import: 'Importar ChordPro', fileHint: 'Usa un archivo UTF-8 .cho, .chordpro o .pro.',
     preview: 'Vista previa', save: 'Guardar canción', invalid: 'No se pudo leer el archivo ChordPro.',
     error: 'No se pudieron cargar o guardar las canciones.', all: 'Canción completa', transpose: 'Transposición',
     down: 'Bajar un semitono', up: 'Subir un semitono', reset: 'Tonalidad original', fret: 'traste',
