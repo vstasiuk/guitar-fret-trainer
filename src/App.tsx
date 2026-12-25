@@ -388,11 +388,12 @@ function FretboardMap({ settings, wide, learned, learnedSaving, onMarkLearned }:
               {formattedNote(soundingNoteLabel(position.pitch, notation), settings.language, 'both')}
             </Text>
             <Text style={styles.muted}>{text.fretPosition(position.string, position.fret)}</Text>
+            {marked && <Text style={styles.mapLearnedStatus}>✓ {text.knowledgeStatus.known}</Text>}
           </View>
         </View>
       )}
-      {position && <Button secondary={!marked} selected={marked} disabled={!learned || learnedSaving}
-        onPress={() => onMarkLearned(position)}>{text.markLearned}</Button>}
+      {position && <Button secondary={marked} disabled={!learned || learnedSaving}
+        onPress={() => onMarkLearned(position)}>{marked ? text.returnToLearning : text.markLearned}</Button>}
       {!wide && <Text style={styles.muted}>{text.mapHint}</Text>}
     </>
   );
@@ -1185,7 +1186,7 @@ function Trainer() {
       if (marked) next.add(key);
       else next.delete(key);
       setLearned(next);
-    }).catch(() => Alert.alert(text.markLearned, text.storageError))
+    }).catch(() => Alert.alert(marked ? text.markLearned : text.returnToLearning, text.storageError))
       .finally(() => setLearnedSaving(false));
   }
 
@@ -1811,6 +1812,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   staffChoice: { minHeight: 44, justifyContent: 'center', alignItems: 'center', padding: 3, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
   mapNote: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   mapNoteDetails: { flex: 1, gap: space.xs },
+  mapLearnedStatus: { ...type.caption, color: palette.success, fontWeight: '700' },
   muted: { color: palette.secondary, ...type.caption },
   quizScroll: { flex: 1 },
   quizHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
