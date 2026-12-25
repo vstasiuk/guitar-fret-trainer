@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseChordPro, songChordFingerings, transposeSongChord, transposeSongChordFret } from '../src/chordPro.ts';
-import { bundledSongs } from '../src/bundledSongs.ts';
 
 test('keeps ChordPro chords attached to a syllable, an adjacent chord, or a chord-only line', () => {
   const song = parseChordPro('\uFEFF{title: Test}\r\n{artist: Artist}\r\n{key: Dm}\r\n{sov: Verse 1}\r\n[Dm]По[G]чни [A][C]грати\r\n[G] [Am]\r\n{eov}\r\n', 'test.cho');
@@ -54,18 +53,16 @@ test('reads per-chord fret tags and legacy position notes without affecting the 
   assert.equal(transposeSongChordFret(5, -5), undefined);
 });
 
-test('opens the requested intro fingerings for Kvitka and keeps the other variants available', () => {
-  const song = bundledSongs.find(item => item.id === 'okean-elzy-kvitka')!;
-  const intro = song.sections[0].lines.flat(2);
-  assert.deepEqual(intro.map(({ chord, fret }) => [chord, fret]),
-    [['Am', 5], ['Em', 7], ['Dm', 5], ['Em', 7]]);
-  for (const { chord, fret } of intro) {
-    const standard = songChordFingerings(chord!);
-    const atPosition = songChordFingerings(chord!, fret);
-    assert.equal(atPosition.matchedFret, fret);
-    assert.equal(Math.min(...atPosition.shapes[0].frets.filter(value => value > 0)), fret);
-    assert.equal(atPosition.shapes.length, standard.shapes.length);
-    assert.ok(standard.shapes.every(shape => atPosition.shapes.includes(shape)));
-  }
+test('opens the requested fingering and keeps the other variants available', () => {
+  const song = parseChordPro('{title: Fingering test}\n[Am@7]Example', 'test.cho');
+  const { chord, fret } = song.sections[0].lines[0][0][0];
+  assert.equal(chord, 'Am');
+  assert.equal(fret, 7);
+  const standard = songChordFingerings(chord);
+  const atPosition = songChordFingerings(chord, fret);
+  assert.equal(atPosition.matchedFret, fret);
+  assert.equal(Math.min(...atPosition.shapes[0].frets.filter(value => value > 0)), fret);
+  assert.equal(atPosition.shapes.length, standard.shapes.length);
+  assert.ok(standard.shapes.every(shape => atPosition.shapes.includes(shape)));
   assert.equal(songChordFingerings('Am', 24).matchedFret, undefined);
 });

@@ -30,7 +30,7 @@ const strumIds = rhythmPresets.flatMap(item => 'strumming' in item ? [item.id] :
 
 const songText = {
   uk: {
-    songs: 'Пісні', catalog: 'Каталог', mySongs: 'Мої пісні', import: 'Імпортувати ChordPro',
+    songs: 'Пісні', catalog: 'Каталог', catalogEmpty: 'Вбудований каталог поки порожній.', mySongs: 'Мої пісні', import: 'Імпортувати ChordPro',
     addSong: 'Додати до моїх пісень', removeSong: 'Прибрати з моїх пісень',
     empty: 'Додай пісню з каталогу або імпортуй файл ChordPro.',
     findOnSite: 'Знайти на MyChords', bookmark: 'Зберегти посилання MyChords',
@@ -47,7 +47,7 @@ const songText = {
     sections: { intro: 'Вступ', verse: 'Куплет', chorus: 'Приспів', bridge: 'Бридж', outro: 'Закінчення', section: 'Частина' },
   },
   en: {
-    songs: 'Songs', catalog: 'Catalog', mySongs: 'My songs', import: 'Import ChordPro',
+    songs: 'Songs', catalog: 'Catalog', catalogEmpty: 'The built-in catalog is currently empty.', mySongs: 'My songs', import: 'Import ChordPro',
     addSong: 'Add to my songs', removeSong: 'Remove from my songs',
     empty: 'Add a song from the catalog or import a ChordPro file.',
     findOnSite: 'Find on MyChords', bookmark: 'Save a MyChords link',
@@ -64,7 +64,7 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Verse', chorus: 'Chorus', bridge: 'Bridge', outro: 'Outro', section: 'Section' },
   },
   de: {
-    songs: 'Songs', catalog: 'Katalog', mySongs: 'Meine Songs', import: 'ChordPro importieren',
+    songs: 'Songs', catalog: 'Katalog', catalogEmpty: 'Der integrierte Katalog ist derzeit leer.', mySongs: 'Meine Songs', import: 'ChordPro importieren',
     addSong: 'Zu meinen Songs hinzufügen', removeSong: 'Aus meinen Songs entfernen',
     empty: 'Füge einen Song aus dem Katalog hinzu oder importiere eine ChordPro-Datei.',
     findOnSite: 'Auf MyChords suchen', bookmark: 'MyChords-Link speichern',
@@ -81,7 +81,7 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Strophe', chorus: 'Refrain', bridge: 'Bridge', outro: 'Outro', section: 'Abschnitt' },
   },
   fr: {
-    songs: 'Chansons', catalog: 'Catalogue', mySongs: 'Mes chansons', import: 'Importer un fichier ChordPro',
+    songs: 'Chansons', catalog: 'Catalogue', catalogEmpty: 'Le catalogue intégré est vide pour le moment.', mySongs: 'Mes chansons', import: 'Importer un fichier ChordPro',
     addSong: 'Ajouter à mes chansons', removeSong: 'Retirer de mes chansons',
     empty: 'Ajoute une chanson du catalogue ou importe un fichier ChordPro.',
     findOnSite: 'Chercher sur MyChords', bookmark: 'Enregistrer un lien MyChords',
@@ -98,7 +98,7 @@ const songText = {
     sections: { intro: 'Intro', verse: 'Couplet', chorus: 'Refrain', bridge: 'Pont', outro: 'Fin', section: 'Partie' },
   },
   es: {
-    songs: 'Canciones', catalog: 'Catálogo', mySongs: 'Mis canciones', import: 'Importar ChordPro',
+    songs: 'Canciones', catalog: 'Catálogo', catalogEmpty: 'El catálogo integrado está vacío por ahora.', mySongs: 'Mis canciones', import: 'Importar ChordPro',
     addSong: 'Añadir a mis canciones', removeSong: 'Quitar de mis canciones',
     empty: 'Añade una canción del catálogo o importa un archivo ChordPro.',
     findOnSite: 'Buscar en MyChords', bookmark: 'Guardar un enlace de MyChords',
@@ -330,7 +330,8 @@ export function SongLibrary({ language, selection, open }: {
       <PathButton onPress={() => { void pickSong(); }} disabled={busy}>{t.import}</PathButton>
       <Text style={styles.detail}>{t.fileHint}</Text>
       <Text style={styles.detail}>{t.strumHint}{"\n"}{strumIds}</Text>
-    </> : bundledSongs.map(songRow)}
+    </> : bundledSongs.length > 0 ? bundledSongs.map(songRow)
+      : <Text style={styles.detail}>{t.catalogEmpty}</Text>}
   </View>;
 }
 
