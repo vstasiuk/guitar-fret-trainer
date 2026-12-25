@@ -91,6 +91,7 @@ export function Fretboard({ settings, map, wide, compact = false, hideInactiveSt
               );
               const exampleNote = example?.some((item) => samePosition(item, position));
               const showNote = exampleNote || (correct && showSolutionLabel) || referenceNote || (map && noteAllowed);
+              const matchingMapNote = map && showNote && tapped?.pitch === position.pitch;
               const label = (showNote && labelFor?.(position)) || noteLabel(position.note, notation);
               const color = showNote ? colorFor?.(position) ?? (settings.noteColors ? noteColor(position.note) : undefined) : undefined;
               const wrong = selected && !example && !map && !correct;
@@ -113,10 +114,12 @@ export function Fretboard({ settings, map, wide, compact = false, hideInactiveSt
                       correct && styles.correct,
                       color && { backgroundColor: color },
                       referenceNote && colorFor && styles.referenceOutline,
+                      matchingMapNote && styles.mapMatchDot,
                     ]}>
                       <Text style={[styles.note, referenceNote && !settings.noteColors && styles.targetNote,
                         highlighted && !showNote && compact && styles.compactQuestionText,
-                        wrong && styles.wrongNote, correct && styles.correctNote, color && styles.coloredNote]}>
+                        wrong && styles.wrongNote, correct && styles.correctNote, color && styles.coloredNote,
+                        matchingMapNote && styles.mapMatchNote]}>
                         {showNote ? label : correct ? '✓' : highlighted ? '?' : '×'}
                       </Text>
                     </View>
@@ -179,6 +182,8 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   open: { backgroundColor: palette.tint, borderRightWidth: 3, borderColor: palette.secondary },
   inactive: { opacity: 0.35 },
   mapSelected: { backgroundColor: palette.track },
+  mapMatchDot: { backgroundColor: palette.accent },
+  mapMatchNote: { color: palette.onAccent },
   pressed: { backgroundColor: palette.tint },
   wire: { position: 'absolute', width: '100%', backgroundColor: palette.secondary },
   dot: { minWidth: 25, borderRadius: 13, paddingHorizontal: 3, paddingVertical: 4, backgroundColor: palette.warningSurface },

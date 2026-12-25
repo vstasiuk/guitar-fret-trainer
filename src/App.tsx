@@ -369,26 +369,28 @@ function FretboardMap({ settings, wide, learned, learnedSaving, onMarkLearned }:
     playNote(next.pitch, settings.noteSound);
   }
 
-  const spelling = settings.mode === 'advanced' && settings.notation === 'flat' ? 'flat' : 'sharp';
-  const placement = position && getNameAnswerFormat(settings) === 'staff'
-    ? staffPlacement(position.pitch, spelling)
-    : undefined;
+  const notation = settings.mode === 'basic' ? 'sharp' : settings.notation;
+  const placement = position && staffPlacement(position.pitch, notation === 'flat' ? 'flat' : 'sharp');
   const marked = !!(position && learned?.has(positionKey(position)));
 
   return (
     <>
       {!wide && <Text style={styles.muted}>{text.mapRange}</Text>}
       <View style={wide ? styles.wideBoardRow : undefined}>
-      <Fretboard settings={settings} map wide={wide} tapped={position} onSelect={selectPosition} />
-      {position && (placement || settings.language === 'uk') && (
-        <View style={[styles.mapNote, wide && styles.wideMapNote]}>
-          {placement && <StaffNote placement={placement} />}
-          <Text accessibilityLiveRegion="polite" style={styles.heading}>
-            {showNoteNames(placement?.label ?? noteLabel(position.note, settings.mode === 'basic' ? 'sharp' : settings.notation), settings.language)}
-          </Text>
+        <Fretboard settings={settings} map wide={wide} tapped={position} onSelect={selectPosition} />
+      </View>
+      {position && placement && (
+        <View style={styles.mapNote}>
+          <StaffNote placement={placement} compact={wide}
+            label={`${text.staff}, ${showNoteNames(placement.label, settings.language)}`} />
+          <View style={styles.mapNoteDetails} accessibilityLiveRegion="polite">
+            <Text style={styles.heading}>
+              {formattedNote(soundingNoteLabel(position.pitch, notation), settings.language, 'both')}
+            </Text>
+            <Text style={styles.muted}>{text.fretPosition(position.string, position.fret)}</Text>
+          </View>
         </View>
       )}
-      </View>
       {position && <Button secondary={!marked} selected={marked} disabled={!learned || learnedSaving}
         onPress={() => onMarkLearned(position)}>{text.markLearned}</Button>}
       {!wide && <Text style={styles.muted}>{text.mapHint}</Text>}
@@ -1807,7 +1809,8 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   choiceTextLight: { color: palette.onAccent },
   noteColorText: { color: '#FFFFFF' },
   staffChoice: { minHeight: 44, justifyContent: 'center', alignItems: 'center', padding: 3, borderRadius: 10, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface },
-  mapNote: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mapNote: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  mapNoteDetails: { flex: 1, gap: space.xs },
   muted: { color: palette.secondary, ...type.caption },
   quizScroll: { flex: 1 },
   quizHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
