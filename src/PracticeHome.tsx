@@ -79,7 +79,7 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
     <MotionPressable accessibilityRole="button" accessibilityLabel={pathLabel.join(', ')} onPress={() => open('learning-path')}
       style={({ pressed }) => [styles.pathCard, pressed && styles.dim]}>
       <View style={styles.pathHeading}>
-        <WindingRoadIcon color={palette.onBrand} />
+        <LearningPathIcon color={palette.onBrand} />
         <Text style={styles.pathTitle}>{learning.title}</Text>
         <Text accessible={false} style={[styles.chevron, styles.pathChevron]}>›</Text>
       </View>
@@ -126,38 +126,25 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
   </>;
 }
 
-function WindingRoadIcon({ color }: { color: string }) {
+function LearningPathIcon({ color }: { color: string }) {
   const outline = { borderColor: color };
-  const edge = { backgroundColor: color };
+  const laneMarking = { backgroundColor: color };
 
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={roadStyles.icon}>
-    <View style={[roadStyles.bend, roadStyles.upperBend]}>
-      <View style={[roadStyles.outerEdge, outline]} />
-      <View style={[roadStyles.innerEdge, outline]} />
-    </View>
-    <View style={[roadStyles.bend, roadStyles.lowerBend]}>
-      <View style={[roadStyles.outerEdge, roadStyles.lowerOuterEdge, outline]} />
-      <View style={[roadStyles.innerEdge, roadStyles.lowerInnerEdge, outline]} />
-    </View>
-    <View style={[roadStyles.edge, roadStyles.entrance, { top: 1 }, edge]} />
-    <View style={[roadStyles.edge, roadStyles.entrance, { top: 5 }, edge]} />
-    <View style={[roadStyles.edge, roadStyles.exit, { top: 20 }, edge]} />
-    <View style={[roadStyles.edge, roadStyles.exit, { top: 24 }, edge]} />
+    <View style={[roadStyles.edge, roadStyles.outerEdge, outline]} />
+    <View style={[roadStyles.edge, roadStyles.innerEdge, outline]} />
+    <View style={[roadStyles.horizontalMarking, laneMarking]} />
+    <View style={[roadStyles.verticalMarking, laneMarking]} />
   </View>;
 }
 
 const roadStyles = StyleSheet.create({
   icon: { width: 26, height: 26 },
-  bend: { position: 'absolute', width: 7.5, height: 15, overflow: 'hidden' },
-  upperBend: { left: 5.5, top: 1 },
-  lowerBend: { left: 13, top: 10.5 },
-  outerEdge: { position: 'absolute', width: 15, height: 15, borderRadius: 7.5, borderWidth: 1.5 },
-  innerEdge: { position: 'absolute', left: 4, top: 4, width: 7, height: 7, borderRadius: 3.5, borderWidth: 1.5 },
-  lowerOuterEdge: { left: -7.5 },
-  lowerInnerEdge: { left: -3.5 },
-  edge: { position: 'absolute', width: 9, height: 1.5, borderRadius: 0.75 },
-  entrance: { left: 12.5 },
-  exit: { right: 12.5 },
+  edge: { position: 'absolute', right: 3, bottom: 3, borderTopWidth: 1.5, borderLeftWidth: 1.5 },
+  outerEdge: { left: 3, top: 3, borderTopLeftRadius: 9 },
+  innerEdge: { left: 9, top: 9, borderTopLeftRadius: 3 },
+  horizontalMarking: { position: 'absolute', top: 6.25, right: 4, width: 5, height: 1.25, borderRadius: 1 },
+  verticalMarking: { position: 'absolute', left: 6.25, bottom: 4, width: 1.25, height: 5, borderRadius: 1 },
 });
 
 export function PracticeTabs({ active, language, ready, onSelect }: {
