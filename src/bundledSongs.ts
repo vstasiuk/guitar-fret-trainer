@@ -118,4 +118,89 @@ export const bundledSongs: readonly BundledSong[] = [
 [E7]А все пропа[Am]дай.
 {eov}
 `),
+  // Historical edition: https://www.loc.gov/item/2023812429/
+  bundledSong('jingle-bells', 'J. Pierpont, The One Horse Open Sleigh (Boston, 1857)', `
+{title: Jingle Bells}
+{artist: James Lord Pierpont}
+{key: G}
+{sov}
+[G]Dashing thro’ the snow,
+In a one-horse open [C]sleigh,
+O’er the hills we [D7]go,
+Laughing all the [G]way.
+Bells on bobtail ring,
+Making spirits [C]bright,
+Oh, what sport to [G]ride and sing
+A [D7]sleighing song to[G]night!
+{eov}
+{soc}
+[G]Jingle bells, jingle bells, jingle all the way!
+[C]Oh, what joy it [G]is to ride in a [A7]one-horse open [D7]sleigh!
+[G]Jingle bells, jingle bells, jingle all the way!
+[C]Oh, what joy it [G]is to ride in a [D7]one-horse open [G]sleigh!
+{eoc}
+{sov}
+[G]A day or two ago,
+I thought I’d take a [C]ride,
+And soon Miss Fanny [D7]Bright
+Was seated by my [G]side.
+The horse was lean and lank,
+Misfortune seemed his [C]lot,
+He got into a [G]drifted bank,
+And [D7]we — we got up[G]sot.
+{eov}
+{chorus}
+{sov}
+[G]A day or two ago,
+The story I must [C]tell,
+I went out on the [D7]snow,
+And on my back I [G]fell.
+A gent was riding by
+In a one-horse open [C]sleigh,
+He laughed as there I [G]sprawling lie,
+But [D7]quickly drove a[G]way.
+{eov}
+{chorus}
+{sov}
+[G]Now the ground is white,
+Go it while you’re [C]young,
+Take the girls to[D7]night
+And sing this sleighing [G]song.
+Just get a bobtailed bay,
+Two forty as his [C]speed,
+Hitch him to an [G]open sleigh,
+And [D7]crack, you’ll take the [G]lead!
+{eov}
+{chorus}
+`),
+  // Early German edition (fig. 2): https://www.hymnologyarchive.com/stille-nacht-silent-night
+  bundledSong('stille-nacht', 'Vier ächte Tyroler-Lieder (Dresden, ca. 1833)', `
+{title: Stille Nacht (Silent Night)}
+{artist: Franz Xaver Gruber · Joseph Mohr}
+{key: G}
+{sov}
+[G]Stille Nacht, heilige Nacht!
+[D7]Alles schläft, [G]einsam wacht
+[C]Nur das traute hoch[G]heilige Paar.
+[C]Holder Knabe im [G]lockigen Haar,
+[D7]Schlaf in himmlischer [G]Ruh,
+[G]Schlaf in [D7]himmlischer [G]Ruh.
+{eov}
+{sov}
+[G]Stille Nacht, heilige Nacht!
+[D7]Hirten erst [G]kundgemacht,
+[C]Durch der Engel Halle[G]luja
+[C]Tönt es laut von [G]fern und nah:
+[D7]Christ, der Retter ist [G]da,
+[G]Christ, der [D7]Retter ist [G]da!
+{eov}
+{sov}
+[G]Stille Nacht, heilige Nacht!
+[D7]Gottes Sohn, [G]o wie lacht
+[C]Lieb aus deinem [G]göttlichen Mund,
+[C]Da uns schlägt die [G]rettende Stund,
+[D7]Christ, in deiner Ge[G]burt,
+[G]Christ, in [D7]deiner Ge[G]burt!
+{eov}
+`),
 ];
