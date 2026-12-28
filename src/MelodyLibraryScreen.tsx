@@ -14,6 +14,7 @@ import { musicXmlText } from './musicXmlTranslations';
 import { PathSequencePractice } from './PathSequencePractice';
 import type { SequencePhrase, SequenceWork } from './pathSequences';
 import { pathSequenceText } from './pathSequenceTranslations';
+import { SettingsChevron } from './settingsUI';
 import { SongButton, SongLibrary, songLibraryTitle } from './SongLibraryScreen';
 import type { SongSelection } from './SongLibraryScreen';
 import { themedStyles } from './theme';
@@ -117,7 +118,7 @@ export function MelodyLibraryScreen({ selection, open, capoAudio, ...playback }:
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: showHelp }}
         onPress={() => setShowHelp(value => !value)} style={styles.helpButton}>
         <Text style={styles.helpLabel}>{tImport.help}</Text>
-        <Text accessible={false} style={styles.helpLabel}>{showHelp ? '−' : '+'}</Text>
+        <SettingsChevron expanded={showHelp} />
       </Pressable>
       {showHelp && <View style={styles.group}>
         <Text style={styles.instructions}>{tImport.steps}</Text>
