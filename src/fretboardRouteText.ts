@@ -1,7 +1,7 @@
 import type { Language } from './music';
 
 const en = {
-  title: 'Fretboard Route', route: (number: number) => `Route ${number}`,
+  title: 'Fretboard Route', routeCount: (count: number) => `${count} routes`, route: (number: number) => `Route ${number}`,
   intro: 'Find each note on the fretboard. Try different fingerings to stay in a small area.',
   stars: (count: number, total: number) => `Stars ${count}/${total}`,
   goal: (count: number) => `Earn a star by staying within ${count} consecutive fret positions.`,
@@ -18,7 +18,7 @@ const en = {
 export const fretboardRouteText: Record<Language, typeof en> = {
   en,
   uk: {
-    title: 'Маршрут по грифу', route: number => `Маршрут ${number}`,
+    title: 'Маршрут по грифу', routeCount: count => `Маршрутів ${count}`, route: number => `Маршрут ${number}`,
     intro: 'Знаходь ноти по черзі. Спробуй різні позиції, щоб пройти маршрут із меншим рухом уздовж грифа.',
     stars: (count, total) => `Зірки ${count}/${total}`,
     goal: count => `Для зірки зіграй усі ноти в межах ${count} сусідніх позицій на грифі.`,
@@ -32,7 +32,7 @@ export const fretboardRouteText: Record<Language, typeof en> = {
     replay: 'Зіграти ще раз', next: 'Наступний маршрут', routes: 'Усі маршрути',
   },
   de: {
-    title: 'Griffbrett-Route', route: number => `Route ${number}`,
+    title: 'Griffbrett-Route', routeCount: count => `${count} Routen`, route: number => `Route ${number}`,
     intro: 'Finde die Töne der Reihe nach. Probiere verschiedene Lagen aus.',
     stars: (count, total) => `Sterne ${count}/${total}`,
     goal: count => `Spiele alle Töne innerhalb von ${count} benachbarten Bundpositionen, um einen Stern zu erhalten.`,
@@ -46,7 +46,7 @@ export const fretboardRouteText: Record<Language, typeof en> = {
     replay: 'Noch einmal spielen', next: 'Nächste Route', routes: 'Alle Routen',
   },
   fr: {
-    title: 'Parcours sur le manche', route: number => `Parcours ${number}`,
+    title: 'Parcours sur le manche', routeCount: count => `${count} parcours`, route: number => `Parcours ${number}`,
     intro: 'Trouve les notes dans l’ordre. Essaie plusieurs positions pour limiter tes déplacements.',
     stars: (count, total) => `Étoiles ${count}/${total}`,
     goal: count => `Obtiens une étoile en jouant toutes les notes dans ${count} positions consécutives.`,
@@ -60,7 +60,7 @@ export const fretboardRouteText: Record<Language, typeof en> = {
     replay: 'Rejouer', next: 'Parcours suivant', routes: 'Tous les parcours',
   },
   es: {
-    title: 'Ruta por el diapasón', route: number => `Ruta ${number}`,
+    title: 'Ruta por el diapasón', routeCount: count => `${count} rutas`, route: number => `Ruta ${number}`,
     intro: 'Encuentra las notas en orden. Prueba distintas posiciones para reducir el desplazamiento.',
     stars: (count, total) => `Estrellas ${count}/${total}`,
     goal: count => `Gana una estrella tocando todas las notas dentro de ${count} posiciones consecutivas.`,

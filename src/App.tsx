@@ -1627,7 +1627,7 @@ function Trainer() {
             {(page === 'map' || page === 'theory') && <>{orientationHint}{orientationError}</>}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
-              findExercise={findExercise} path={learning.progress} start={startNewExercise}
+              findExercise={findExercise} path={learning.progress} routeInput={routePreferences.input} start={startNewExercise}
               open={destination => {
                 if (destination === 'chord-practice') setFifthsSequence(undefined);
                 if (destination === 'fretboard-route') setRouteIndex(undefined);

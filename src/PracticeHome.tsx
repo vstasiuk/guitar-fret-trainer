@@ -1,11 +1,17 @@
+import { useEffect, useState } from 'react';
 import { capoText } from './capoTranslations';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { MotionPressable } from './MotionPressable';
 import { radius, space, type } from './design';
-import { themedStyles } from './theme';
+import { themedStyles, useTheme } from './theme';
 import { chordTranslations } from './chordTranslations';
 import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { fretboardRouteText } from './fretboardRouteText';
+import { fretboardRoutes } from './fretboardRoutes';
+import type { RouteInput } from './fretboardRoutes';
+import { loadFretboardRouteStars } from './fretboardRouteStorage';
+import { PracticeTabIcon } from './PracticeTabIcon';
+import type { PracticeTabIconName } from './PracticeTabIcon';
 import { translations } from './translations';
 import { tunerTranslations } from './tunerTranslations';
 import { metronomeTranslations } from './metronomeTranslations';
@@ -19,32 +25,46 @@ type Tool = 'capo' | 'tuner' | 'metronome' | 'map' | 'chords';
 type Destination = Tool | 'chord-practice' | 'learning-path' | 'fretboard-route';
 type Props = {
   settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
-  path?: LearningProgress;
+  path?: LearningProgress; routeInput: RouteInput;
   start: (exercise: Exercise) => void; open: (destination: Destination) => void; tapTitle: () => void;
 };
-function ExerciseTile({ label, guide, symbol, compact, disabled, onPress }: {
-  label: string; guide?: string; symbol: string; compact?: boolean; disabled: boolean; onPress: () => void;
+function ExerciseTile({ label, guide, symbol, compact, featured, disabled, onPress }: {
+  label: string; guide?: string; symbol: string; compact?: boolean; featured?: boolean;
+  disabled: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
   return <MotionPressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
-    onPress={onPress} style={({ pressed }) => [styles.tile, compact && styles.compactTile,
+    onPress={onPress} style={({ pressed }) => [styles.tile, compact && styles.compactTile, featured && styles.featuredTile,
       (pressed || disabled) && styles.dim]}>
-    <Text accessible={false} style={[styles.tileIcon, compact && styles.compactTileIcon]}>{symbol}</Text>
+    <Text accessible={false} style={[styles.tileIcon, featured && styles.star]}>{symbol}</Text>
     <View style={styles.tileCopy}>
       <Text style={styles.tileLabel}>{label}</Text>
-      {guide && <Text style={styles.tileGuide}>{guide}</Text>}
+      {guide && <Text style={[styles.tileGuide, featured && styles.star]}>{guide}</Text>}
     </View>
-    <Text accessible={false} style={[styles.tileArrow, compact && styles.compactTileArrow]}>›</Text>
+    {compact && <Text accessible={false} style={styles.chevron}>›</Text>}
   </MotionPressable>;
 }
 
-export function PracticeHome({ settings, ready, playable, findExercise, path, start, open, tapTitle }: Props) {
+export function PracticeHome({ settings, ready, playable, findExercise, path, routeInput, start, open, tapTitle }: Props) {
   const styles = useStyles();
   const t = translations[settings.language];
   const { width, fontScale } = useWindowDimensions();
   const stackExercises = width / fontScale < 340;
   const learning = learningPathText[settings.language];
-  const nextStep = path && nextLearningStep(path);
+  const nextStep = path ? nextLearningStep(path) : learningSteps[0];
+  const [routeStars, setRouteStars] = useState<Awaited<ReturnType<typeof loadFretboardRouteStars>>>({});
+  useEffect(() => {
+    let active = true;
+    loadFretboardRouteStars().then(stars => { if (active) setRouteStars(stars); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const routeText = fretboardRouteText[settings.language];
+  const totalStars = fretboardRoutes.reduce((total, route) => total + (routeStars[route.id]?.[routeInput] ?? 0), 0);
+  const completed = path?.completed.length ?? 0;
+  const pathAction = path?.started ? nextStep ? learning.resume : learning.review : learning.begin;
+  const nextLesson = nextStep ? learning.steps[nextStep][0] : learning.finished;
+  const pathLabel = [learning.title, nextLesson, path?.started ? learning.progress(completed, learningSteps.length) : undefined, pathAction]
+    .filter(Boolean).join(', ');
   const tools: { page: Tool; icon: string; label: string; disabled?: boolean }[] = [
     { page: 'tuner', icon: '∿', label: tunerTranslations[settings.language].title },
     { page: 'metronome', icon: '◴', label: metronomeTranslations[settings.language].title },
@@ -54,16 +74,19 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, st
   ];
   return <>
     <Text onPress={tapTitle} accessibilityRole="header" style={styles.title}>Guitar Note Quest</Text>
-    <MotionPressable accessibilityRole="button" onPress={() => open('learning-path')}
+    <MotionPressable accessibilityRole="button" accessibilityLabel={pathLabel} onPress={() => open('learning-path')}
       style={({ pressed }) => [styles.pathCard, pressed && styles.dim]}>
       <Text style={styles.pathTitle}>{learning.title}</Text>
-      <Text style={styles.pathText}>{nextStep && path?.started ? learning.steps[nextStep][0] : path?.started ? learning.finished : learning.goal}</Text>
-      <View style={styles.pathFooter}>
-        <Text style={styles.pathAction}>{path?.started ? nextStep ? learning.resume : learning.review : learning.begin} ›</Text>
-        {!!path?.started && <Text accessibilityLabel={learning.progress(path.completed.length, learningSteps.length)} style={styles.pathText}>
-          {path.completed.length} / {learningSteps.length}
-        </Text>}
-      </View>
+      <Text style={styles.pathText}>{nextLesson}</Text>
+      {path?.started && <View style={styles.pathProgress} accessibilityRole="progressbar"
+        accessibilityLabel={learning.progress(completed, learningSteps.length)}
+        accessibilityValue={{ min: 0, max: learningSteps.length, now: completed }}>
+        <View style={styles.pathTrack}>
+          <View style={[styles.pathFill, { width: `${completed / learningSteps.length * 100}%` }]} />
+        </View>
+        <Text accessible={false} style={styles.pathProgressCount}>{completed} / {learningSteps.length}</Text>
+      </View>}
+      <View style={styles.pathAction}><Text style={styles.pathActionText}>{pathAction}</Text></View>
     </MotionPressable>
     <View style={styles.practiceBlock}>
       <Text accessibilityRole="header" style={styles.section}>{t.exerciseSection}</Text>
@@ -74,12 +97,21 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, st
       {ready && !playable && <Text style={styles.error}>{t.emptyRange}</Text>}
       <ExerciseTile label={chordPracticeTranslations[settings.language].title} symbol="⇄" compact disabled={!ready}
         onPress={() => open('chord-practice')} />
-      <ExerciseTile label={fretboardRouteText[settings.language].title} symbol="☆" compact disabled={!ready}
+      <ExerciseTile label={routeText.title} symbol={totalStars ? '★' : '☆'}
+        guide={totalStars ? routeText.stars(totalStars, fretboardRoutes.length * 3) : routeText.routeCount(fretboardRoutes.length)}
+        compact featured disabled={!ready}
         onPress={() => open('fretboard-route')} />
     </View>
     <Text accessibilityRole="header" style={styles.section}>{t.toolSection}</Text>
+    <View style={[styles.tiles, stackExercises && styles.stackedTiles]}>
+      {tools.slice(0, 2).map(tool => <MotionPressable key={tool.page} accessibilityRole="button"
+        onPress={() => open(tool.page)} style={({ pressed }) => [styles.quickTool, pressed && styles.dim]}>
+        <View style={styles.toolIconBox}><Text accessible={false} style={styles.toolIcon}>{tool.icon}</Text></View>
+        <Text style={styles.toolLabel}>{tool.label}</Text>
+      </MotionPressable>)}
+    </View>
     <View style={styles.toolCard}>
-      {tools.map((tool, index) => <MotionPressable key={tool.page} accessibilityRole="button" accessibilityState={{ disabled: !!tool.disabled }}
+      {tools.slice(2).map((tool, index) => <MotionPressable key={tool.page} accessibilityRole="button" accessibilityState={{ disabled: !!tool.disabled }}
         disabled={tool.disabled} onPress={() => open(tool.page)} style={({ pressed }) => [styles.toolRow, index > 0 && styles.separator, (pressed || tool.disabled) && styles.dim]}>
         <View style={styles.toolIconBox}><Text accessible={false} style={styles.toolIcon}>{tool.icon}</Text></View>
         <Text style={styles.toolLabel}>{tool.label}</Text>
@@ -94,11 +126,12 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
 }) {
   const styles = useStyles();
   const t = translations[language];
-  const tabs: { page: Tab; icon: string; label: string }[] = [
-    { page: 'home', icon: '♪', label: t.practiceTitle },
-    { page: 'theory-hub', icon: '📖︎', label: t.theoryShort },
-    { page: 'history', icon: '▥', label: t.progressTab },
-    { page: 'settings', icon: '⚙︎', label: t.settings },
+  const { palette } = useTheme();
+  const tabs: { page: Tab; icon: PracticeTabIconName; label: string }[] = [
+    { page: 'home', icon: 'practice', label: t.practiceTitle },
+    { page: 'theory-hub', icon: 'theory', label: t.theoryShort },
+    { page: 'history', icon: 'progress', label: t.progressTab },
+    { page: 'settings', icon: 'settings', label: t.settings },
   ];
   return <View style={styles.tabs}>
     {tabs.map(tab => {
@@ -107,7 +140,7 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
       return <MotionPressable key={tab.page} accessibilityRole="tab" accessibilityState={{ selected, disabled }}
         disabled={disabled} onPress={() => onSelect(tab.page)} style={({ pressed }) => [styles.tab, (pressed || disabled) && styles.dim]}>
         <View style={[styles.tabIcon, selected && styles.activeTabIcon]}>
-          <Text accessible={false} style={[styles.tabGlyph, selected && styles.activeTabText]}>{tab.icon}</Text>
+          <PracticeTabIcon name={tab.icon} color={selected ? palette.accent : palette.secondary} />
         </View>
         <Text style={[styles.tabLabel, selected && styles.activeTabText]}>{tab.label}</Text>
       </MotionPressable>;
@@ -117,28 +150,37 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
 
 const useStyles = themedStyles(palette => StyleSheet.create({
   title: { ...type.heading, color: palette.ink },
-  pathCard: { backgroundColor: palette.brand, borderRadius: radius.xl, padding: space.lg, gap: space.xs },
+  pathCard: { backgroundColor: palette.brand, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   pathTitle: { ...type.heading, color: palette.onBrand },
-  pathText: { ...type.caption, color: palette.onBrand },
-  pathAction: { ...type.button, color: palette.onBrand },
+  pathText: { ...type.body, color: palette.onBrand },
+  pathProgress: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  pathTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden' },
+  pathFill: { height: '100%', backgroundColor: palette.onBrand },
+  pathProgressCount: { ...type.caption, ...type.numbers, color: palette.onBrand, flexShrink: 0 },
+  pathAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: space.md,
+    borderRadius: radius.sm, backgroundColor: palette.onBrand },
+  pathActionText: { ...type.button, color: palette.brand },
   practiceBlock: { gap: space.sm },
-  pathFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   section: { color: palette.secondary, ...type.caption, fontWeight: '600', marginTop: space.sm, letterSpacing: 0.7 },
-  tiles: { flexDirection: 'row', gap: space.md, alignItems: 'stretch' },
+  tiles: { flexDirection: 'row', gap: space.sm, alignItems: 'stretch' },
   stackedTiles: { flexDirection: 'column' },
-  tile: { flexGrow: 1, flexBasis: 0, minWidth: 0, backgroundColor: palette.tint, borderRadius: radius.lg, minHeight: 120, padding: space.md, gap: space.sm },
-  compactTile: { flexGrow: 0, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: space.sm },
-  tileIcon: { color: palette.accent, fontSize: 30, fontWeight: '600' },
-  compactTileIcon: { fontSize: 24 },
+  tile: { flexGrow: 1, flexBasis: 0, minWidth: 0, backgroundColor: palette.tint, borderRadius: radius.md,
+    minHeight: 98, padding: space.md, gap: space.xs },
+  compactTile: { flexGrow: 0, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 50,
+    gap: space.sm, paddingVertical: space.sm, backgroundColor: palette.surface,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
+  featuredTile: { borderColor: palette.warning },
+  tileIcon: { color: palette.accent, fontSize: 22, fontWeight: '600' },
   tileCopy: { flex: 1, gap: space.xs },
   tileLabel: { color: palette.ink, ...type.body, fontWeight: '600' },
   tileGuide: { color: palette.secondary, ...type.caption },
-  tileArrow: { color: palette.accent, fontSize: 22, alignSelf: 'flex-end', lineHeight: 22 },
-  compactTileArrow: { alignSelf: 'center' },
+  star: { color: palette.warning },
+  quickTool: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 56, flexDirection: 'row', alignItems: 'center',
+    gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: palette.tint },
   dim: { opacity: 0.58 },
   error: { color: palette.error },
   toolCard: { backgroundColor: palette.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border, paddingHorizontal: space.md },
-  toolRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm },
+  toolRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 50, paddingVertical: space.xs },
   separator: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
   toolIconBox: { width: 34, height: 34, borderRadius: radius.sm, backgroundColor: palette.tint, alignItems: 'center', justifyContent: 'center' },
   toolIcon: { color: palette.accent, fontSize: 24, fontWeight: '600' },
@@ -148,7 +190,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', gap: 2, minHeight: 50, justifyContent: 'center', paddingHorizontal: 2 },
   tabIcon: { width: 52, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15, overflow: 'hidden' },
   activeTabIcon: { backgroundColor: palette.tint, borderRadius: 15 },
-  tabGlyph: { fontSize: 23, color: palette.secondary },
   tabLabel: { fontSize: 11, color: palette.secondary, textAlign: 'center' },
   activeTabText: { color: palette.accent, fontWeight: '700' },
 }));
