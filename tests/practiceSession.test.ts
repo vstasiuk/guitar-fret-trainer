@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { positionAt, readSettings } from '../src/music.ts';
-import { autoAdvanceAnswer, createSession, finishQuestion, switchFindInput, updateFindSearchDisplay } from '../src/practiceSession.ts';
+import { availablePositions, defaults, positionAt, readSettings } from '../src/music.ts';
+import { autoAdvanceAnswer, createSession, finishQuestion, switchFindInput, updateFindSearchDisplay, updateSessionFretboard } from '../src/practiceSession.ts';
 
 const questions = [positionAt(6, 3), positionAt(2, 1), positionAt(1, 5)];
 
@@ -101,4 +101,21 @@ test('only completed questions auto-advance, using the input that solved them', 
   assert.equal(autoAdvanceAnswer(final, touch), undefined);
   assert.equal(autoAdvanceAnswer(final, guitar), guitarAnswer);
   assert.equal(finishQuestion(final).done, true);
+});
+
+test('changing fretboard settings from an exercise keeps answers and replaces out-of-range questions', () => {
+  const settings = { ...defaults, strings: [1] as const, first: 5, last: 5 };
+  const nextSettings = { ...settings, strings: [...settings.strings] };
+  const [allowed] = availablePositions(nextSettings);
+  const session = {
+    ...createSession('find', questions, false),
+    index: 1, answers: [{ correct: true }], retrying: true, wrongAttempts: 2,
+  };
+  const updated = updateSessionFretboard(session, nextSettings, [allowed]);
+  assert.deepEqual(updated.questions, [questions[0], allowed, allowed]);
+  assert.equal(updated.answers, session.answers);
+  assert.equal(updated.index, session.index);
+  assert.equal(updated.retrying, false);
+  assert.equal(updated.wrongAttempts, undefined);
+  assert.equal(updateSessionFretboard(session, nextSettings, []), session);
 });

@@ -70,7 +70,7 @@ import { useGuitarPractice } from './useGuitarPractice';
 import { GuitarPracticeScreenAwake } from './GuitarPracticeScreenAwake';
 import { useQuestionTimer } from './useQuestionTimer';
 import { ProgressBackupSettings } from './ProgressBackupSettings';
-import { autoAdvanceAnswer, createSession, finishQuestion, switchFindInput, updateFindSearchDisplay } from './practiceSession';
+import { autoAdvanceAnswer, createSession, finishQuestion, switchFindInput, updateFindSearchDisplay, updateSessionFretboard } from './practiceSession';
 import type { Session } from './practiceSession';
 import { tunerTranslations } from './tunerTranslations';
 import { themeTranslations } from './themeTranslations';
@@ -122,7 +122,7 @@ const languages = [
 const notationChoices = ['sharp', 'flat', 'both'] as const;
 const screenBackLabels = { uk: 'Назад', en: 'Back', de: 'Zurück', fr: 'Retour', es: 'Atrás' };
 
-type Page = 'home' | 'settings' | 'practice-settings' | 'map' | 'quiz' | 'result' | 'theory-hub' | 'theory' | 'theory-practice'
+type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result' | 'theory-hub' | 'theory' | 'theory-practice'
   | 'capo' | 'harmony' | 'learning-path' | 'melody-library' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
 
 function Button({ children, onPress, secondary, disabled, selected }: {
@@ -282,13 +282,20 @@ function AutoAdvanceSettings({ settings, update, guitar = false }: {
     onChange={value => update({ ...settings, [key]: value })} />;
 }
 
-function PracticeSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
+type PracticeSettingsSection = 'name' | 'find' | 'fretboard';
+
+function PracticeSettings({ settings, update, section, activeGuitar }: {
+  settings: Settings;
+  update: (value: Settings) => void;
+  section: PracticeSettingsSection;
+  activeGuitar?: boolean;
+}) {
   const styles = useStyles();
   const text = translations[settings.language];
   const guitar = guitarPracticeTranslations[settings.language];
-  const useGuitarInput = settings.findMode === 'string' && settings.findInput === 'guitar';
+  const useGuitarInput = activeGuitar ?? (settings.findMode === 'string' && settings.findInput === 'guitar');
   return <>
-    <CollapsibleSettingsGroup title={text.settingsLearning} icon="♫">
+    <CollapsibleSettingsGroup title={text.settingsLearning} icon="♫" initiallyExpanded={false}>
       <SettingsLabel icon="◇" label={text.mode} />
       <SettingsSegments options={[{ value: 'basic', label: text.modes.basic }, { value: 'advanced', label: text.modes.advanced }]} value={settings.mode} onChange={mode => update({ ...settings, mode })} />
       {settings.mode === 'advanced' && <>
@@ -301,13 +308,13 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
       <SettingsDivider />
       <NoteSoundSettings settings={settings} update={update} />
     </CollapsibleSettingsGroup>
-    <CollapsibleSettingsGroup title={text.exercises.name} icon="♪" initiallyExpanded={false}
+    <CollapsibleSettingsGroup title={text.exercises.name} icon="♪" initiallyExpanded={section === 'name'}
       summary={text.noteFormats[getNameAnswerFormat(settings)]}>
       <NameNoteSettings settings={settings} update={update} />
       <SettingsDivider />
       <AutoAdvanceSettings settings={settings} update={update} />
     </CollapsibleSettingsGroup>
-    <CollapsibleSettingsGroup title={text.exercises.find} icon="◎" initiallyExpanded={false}
+    <CollapsibleSettingsGroup title={text.exercises.find} icon="◎" initiallyExpanded={section === 'find'}
       summary={settings.findMode === 'string' ? text.findOnString : text.findAll}>
       <SettingsSegments options={[{ value: 'string', label: text.findOnString }, { value: 'all', label: text.findAll }]} value={settings.findMode} onChange={findMode => update({ ...settings, findMode })} />
       {settings.findMode === 'string' && <>
@@ -323,9 +330,9 @@ function PracticeSettings({ settings, update }: { settings: Settings; update: (v
           ? { ...settings, guitarStaff: visible } : { ...settings, touchFindStaff: visible })} />
       <SettingsDivider />
       <AutoAdvanceSettings settings={settings} update={update} />
-      {settings.findMode === 'string' && <AutoAdvanceSettings settings={settings} update={update} guitar />}
+      {(settings.findMode === 'string' || activeGuitar) && <AutoAdvanceSettings settings={settings} update={update} guitar />}
     </CollapsibleSettingsGroup>
-    <CollapsibleSettingsGroup title={text.settingsFretboard} icon="≡">
+    <CollapsibleSettingsGroup title={text.settingsFretboard} icon="≡" initiallyExpanded={section === 'fretboard'}>
       <SettingsLabel icon="≡" label={text.strings} />
       <PracticeChoiceGrid items={strings} kind="strings" render={({ name, number }, width) => {
           const selected = settings.strings.includes(number);
@@ -1049,7 +1056,8 @@ function Trainer() {
     return () => { active = false; };
   }, []);
   const [session, setSession] = useState<Session | null>(null);
-  const [exerciseSettingsOpen, setExerciseSettingsOpen] = useState(false);
+  const [practiceSettingsSection, setPracticeSettingsSection] = useState<PracticeSettingsSection>();
+  const exerciseSettingsOpen = practiceSettingsSection !== undefined;
   const sessionDisplay = exerciseAnswerDisplay(settings, session?.exercise ?? 'name');
   const automaticAnswer = page === 'quiz' && session ? autoAdvanceAnswer(session, settings) : undefined;
   useQuestionAutoAdvance(exerciseSettingsOpen ? undefined : automaticAnswer, () => {
@@ -1147,6 +1155,25 @@ function Trainer() {
       .catch(() => setStorageError(true));
   }
 
+  function updatePracticeSettings(next: Settings) {
+    if (page === 'quiz' && session) {
+      const fretboardChanged = settings.first !== next.first || settings.last !== next.last ||
+        settings.strings !== next.strings || settings.mode !== next.mode;
+      const positions = fretboardChanged ? availablePositions(next) : undefined;
+      if (positions?.length === 0) {
+        Alert.alert(text.practiceSettingsTitle, text.emptyRange);
+        return;
+      }
+      if (positions) setSession(updateSessionFretboard(session, next, positions));
+      else setSession(current => {
+        if (!current) return current;
+        const display = exerciseAnswerDisplay(next, current.exercise);
+        return updateFindSearchDisplay(current, sessionDisplay, display);
+      });
+    }
+    updateSettings(next);
+  }
+
   function start(exercise: Exercise, questions?: Position[], guitar = false,
     origin = page === 'history' ? 'history' : page === 'result' ? exerciseOrigin.current : 'home') {
     const items = questions ?? makeQuestions({ ...settings, findInput: guitar ? 'guitar' : 'touch' }, exercise);
@@ -1158,6 +1185,10 @@ function Trainer() {
   }
 
   function startNewExercise(exercise: Exercise) {
+    if (availablePositions(settings).length === 0) {
+      setPracticeSettingsSection('fretboard');
+      return;
+    }
     if (exercise === 'find' && settings.findInput === 'guitar') {
       setGuitarSetupSource(page === 'result' ? 'result' : 'home');
       setPage('guitar-setup');
@@ -1289,7 +1320,6 @@ function Trainer() {
     : page === 'capo' ? capoText[settings.language].title
     : page === 'map' ? text.map
       : page === 'settings' ? text.settings
-        : page === 'practice-settings' ? text.practiceSettingsTitle
         : page === 'result' ? text.result
           : session ? text.exercises[session.exercise] : '';
 
@@ -1449,8 +1479,8 @@ function Trainer() {
                 <ExerciseStaffToggle language={settings.language} visible={findStaffEnabled}
                   onChange={visible => updateSettings(guitar
                     ? { ...settings, guitarStaff: visible } : { ...settings, touchFindStaff: visible })} />}
-              <MotionPressable accessibilityRole="button" accessibilityLabel={naming ? text.nameAnswerSettings : text.findSettings}
-                onPress={() => setExerciseSettingsOpen(true)}
+              <MotionPressable accessibilityRole="button" accessibilityLabel={text.practiceSettingsTitle}
+                onPress={() => setPracticeSettingsSection(naming ? 'name' : 'find')}
                 style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
                 <Text accessible={false} style={styles.findSettingsGlyph}>⚙︎</Text>
               </MotionPressable>
@@ -1505,30 +1535,6 @@ function Trainer() {
             {answerChoices}
           </ScrollView>
         )}
-        <Modal visible={exerciseSettingsOpen} animationType="fade" presentationStyle="fullScreen"
-          supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setExerciseSettingsOpen(false)}>
-          <SafeAreaView style={styles.safe}>
-            <ScrollView contentContainerStyle={styles.exerciseScroll}>
-              <View style={styles.content}>
-                <Text accessibilityRole="header" style={styles.heading}>{naming ? text.exercises.name : text.findSettings}</Text>
-                {naming ? <NameNoteSettings settings={settings} update={updateSettings} /> : (
-                  <FindPromptSettings settings={settings} guitar={guitar}
-                    onStaffChange={visible => updateSettings(guitar
-                      ? { ...settings, guitarStaff: visible } : { ...settings, touchFindStaff: visible })}
-                    onChange={findPromptDisplay => {
-                      const next = { ...settings, findPromptDisplay };
-                      const display = exerciseAnswerDisplay(next, exercise);
-                      setSession(current => current && updateFindSearchDisplay(current, sessionDisplay, display));
-                      updateSettings(next);
-                    }} />
-                )}
-                <NoteSoundSettings settings={settings} update={updateSettings} />
-                <AutoAdvanceSettings settings={settings} update={updateSettings} guitar={guitar} />
-                <Button onPress={() => setExerciseSettingsOpen(false)}>{text.practiceSettingsDone}</Button>
-              </View>
-            </ScrollView>
-          </SafeAreaView>
-        </Modal>
         {!wideFind && questionActions && (
           <View style={[styles.footer, wide && styles.wideFooter]}>
             <ScrollView bounces={false} contentContainerStyle={styles.footerInset}>
@@ -1580,8 +1586,8 @@ function Trainer() {
           } : undefined}
           scrollEventThrottle={16}
           onContentSizeChange={page === 'melody-library' && !melodySelection ? restoreMelodyScroll : undefined}
-          contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' || page === 'practice-settings' ? styles.settingsScroll : styles.scroll}>
-          <View style={[styles.content, page === 'home' && styles.homeContent, (page === 'settings' || page === 'practice-settings') && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
+          contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' ? styles.settingsScroll : styles.scroll}>
+          <View style={[styles.content, page === 'home' && styles.homeContent, page === 'settings' && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
             {page !== 'home' && !onPathMap && <View style={styles.toolHeader}>
               {screenBack}
               <Text accessibilityRole="header" style={styles.toolTitle}>{title}</Text>
@@ -1618,10 +1624,6 @@ function Trainer() {
               playReference={playLearningReference}
               onRestartOnMistakeChange={restartMelodyOnMistake => updateSettings({ ...settings, restartMelodyOnMistake })}
               stopReference={stopNotePlayback} />}
-            {page === 'practice-settings' && <>
-              <PracticeSettings settings={settings} update={updateSettings} />
-              <Button onPress={() => setPage('home')}>{text.practiceSettingsDone}</Button>
-            </>}
             {page === 'settings' && (
               <>
                 <LanguageSettings settings={settings} update={updateSettings} />
@@ -1703,6 +1705,22 @@ function Trainer() {
           </View>
         </ScrollView>
       )}
+      {practiceSettingsSection && <Modal animationType="fade" presentationStyle="fullScreen"
+        supportedOrientations={['portrait', 'landscape']} onRequestClose={() => setPracticeSettingsSection(undefined)}>
+        <SafeAreaView style={styles.safe}>
+          <ScrollView contentContainerStyle={styles.settingsScroll}>
+            <View style={[styles.content, styles.settingsContent]}>
+              <View style={styles.toolHeader}>
+                <ScreenBackButton label={screenBackLabels[settings.language]} onPress={() => setPracticeSettingsSection(undefined)} />
+                <Text accessibilityRole="header" style={styles.toolTitle}>{text.practiceSettingsTitle}</Text>
+              </View>
+              <PracticeSettings settings={settings} update={updatePracticeSettings} section={practiceSettingsSection}
+                activeGuitar={page === 'quiz' && session?.exercise !== 'name' ? session?.guitar : undefined} />
+              <Button onPress={() => setPracticeSettingsSection(undefined)}>{text.practiceSettingsDone}</Button>
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>}
       {(page === 'home' || page === 'theory-hub' || page === 'history' || page === 'settings') &&
         <PracticeTabs active={page} language={settings.language} ready={ready} onSelect={setPage} />}
     </SafeAreaView>

@@ -15,7 +15,7 @@ import { learningPathText } from './learningPathTranslations';
 
 type Tab = 'home' | 'theory-hub' | 'history' | 'settings';
 type Tool = 'capo' | 'tuner' | 'metronome' | 'map' | 'chords';
-type Destination = Tool | 'practice-settings' | 'chord-practice' | 'learning-path';
+type Destination = Tool | 'chord-practice' | 'learning-path';
 type Props = {
   settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
   path?: LearningProgress;
@@ -66,15 +66,9 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, st
     </MotionPressable>
     <View style={styles.practiceBlock}>
       <Text accessibilityRole="header" style={styles.section}>{t.exerciseSection}</Text>
-      <MotionPressable accessibilityRole="button" accessibilityLabel={t.configurePractice + ', ' + t.modes[settings.mode] + ', ' + t.fretRange(settings.first, settings.last)}
-        accessibilityState={{ disabled: !ready }} disabled={!ready} onPress={() => open('practice-settings')}
-        style={({ pressed }) => [styles.practiceSettings, (pressed || !ready) && styles.dim]}>
-        <Text style={styles.practiceSettingsLabel}>{t.fretRange(settings.first, settings.last)} · {t.modes[settings.mode]}</Text>
-        <Text accessible={false} style={styles.chevron}>›</Text>
-      </MotionPressable>
       <View style={[styles.tiles, stackExercises && styles.stackedTiles]}>
-        <ExerciseTile label={t.exercises.name} guide={learning.practiceGuides[0]} symbol="♪" disabled={!playable} onPress={() => start('name')} />
-        <ExerciseTile label={t.exercises[findExercise]} guide={learning.practiceGuides[findExercise === 'find-all' ? 2 : 1]} symbol="◎" disabled={!playable} onPress={() => start(findExercise)} />
+        <ExerciseTile label={t.exercises.name} guide={learning.practiceGuides[0]} symbol="♪" disabled={!ready} onPress={() => start('name')} />
+        <ExerciseTile label={t.exercises[findExercise]} guide={learning.practiceGuides[findExercise === 'find-all' ? 2 : 1]} symbol="◎" disabled={!ready} onPress={() => start(findExercise)} />
       </View>
       {ready && !playable && <Text style={styles.error}>{t.emptyRange}</Text>}
       <ExerciseTile label={chordPracticeTranslations[settings.language].title} symbol="⇄" compact disabled={!ready}
@@ -126,9 +120,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   pathAction: { ...type.button, color: palette.onBrand },
   practiceBlock: { gap: space.sm },
   pathFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  practiceSettings: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44,
-    paddingHorizontal: space.md, backgroundColor: palette.surface, borderRadius: radius.md },
-  practiceSettingsLabel: { flex: 1, ...type.caption, fontWeight: '600', color: palette.ink },
   section: { color: palette.secondary, ...type.caption, fontWeight: '600', marginTop: space.sm, letterSpacing: 0.7 },
   tiles: { flexDirection: 'row', gap: space.md, alignItems: 'stretch' },
   stackedTiles: { flexDirection: 'column' },
