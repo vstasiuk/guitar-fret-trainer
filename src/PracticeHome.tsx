@@ -79,7 +79,7 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
     <MotionPressable accessibilityRole="button" accessibilityLabel={pathLabel.join(', ')} onPress={() => open('learning-path')}
       style={({ pressed }) => [styles.pathCard, pressed && styles.dim]}>
       <View style={styles.pathHeading}>
-        <LearningPathIcon color={palette.onBrand} />
+        <LearningPathIcon color={palette.onBrand} surfaceColor={palette.brand} />
         <Text style={styles.pathTitle}>{learning.title}</Text>
         <Text accessible={false} style={[styles.chevron, styles.pathChevron]}>›</Text>
       </View>
@@ -126,25 +126,35 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
   </>;
 }
 
-function LearningPathIcon({ color }: { color: string }) {
-  const outline = { borderColor: color };
-  const laneMarking = { backgroundColor: color };
+const roadPoints = [
+  [7, 5], [10, 3.8], [13.5, 3.5], [17, 4.2], [19, 6], [19.2, 8.2], [17.8, 10.1], [15.1, 11.6],
+  [11, 13.1], [8, 14.5], [6.5, 16.3], [6.6, 18.5], [8.5, 20.4], [11.8, 21.3], [15.4, 21.1], [19, 19.7],
+];
+const roadSegments = roadPoints.slice(1).map(([x, y], index) => {
+  const [previousX, previousY] = roadPoints[index];
+  const dx = x - previousX;
+  const dy = y - previousY;
+  return { x: (x + previousX) / 2, y: (y + previousY) / 2, length: Math.hypot(dx, dy), angle: Math.atan2(dy, dx) };
+});
 
+function LearningPathIcon({ color, surfaceColor }: { color: string; surfaceColor: string }) {
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={roadStyles.icon}>
-    <View style={[roadStyles.edge, roadStyles.outerEdge, outline]} />
-    <View style={[roadStyles.edge, roadStyles.innerEdge, outline]} />
-    <View style={[roadStyles.horizontalMarking, laneMarking]} />
-    <View style={[roadStyles.verticalMarking, laneMarking]} />
+    {[{ width: 5, color }, { width: 2, color: surfaceColor }].map(stroke =>
+      roadSegments.map(({ x, y, length, angle }, index) => {
+        const segmentWidth = length + stroke.width;
+        return <View key={`${stroke.width}-${index}`} style={[roadStyles.segment, {
+          backgroundColor: stroke.color, width: segmentWidth, height: stroke.width, borderRadius: stroke.width / 2,
+          left: x - segmentWidth / 2, top: y - stroke.width / 2,
+          transform: [{ rotate: `${angle}rad` }],
+        }]} />;
+      })
+    )}
   </View>;
 }
 
 const roadStyles = StyleSheet.create({
   icon: { width: 26, height: 26 },
-  edge: { position: 'absolute', right: 3, bottom: 3, borderTopWidth: 1.5, borderLeftWidth: 1.5 },
-  outerEdge: { left: 3, top: 3, borderTopLeftRadius: 9 },
-  innerEdge: { left: 9, top: 9, borderTopLeftRadius: 3 },
-  horizontalMarking: { position: 'absolute', top: 6.25, right: 4, width: 5, height: 1.25, borderRadius: 1 },
-  verticalMarking: { position: 'absolute', left: 6.25, bottom: 4, width: 1.25, height: 5, borderRadius: 1 },
+  segment: { position: 'absolute' },
 });
 
 export function PracticeTabs({ active, language, ready, onSelect }: {
