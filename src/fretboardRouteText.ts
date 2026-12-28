@@ -1,0 +1,61 @@
+import type { Language } from './music';
+
+const en = {
+  title: 'Fretboard Route', route: (number: number) => `Route ${number}`,
+  intro: 'Find each note on the fretboard. Try different fingerings to stay in a small area.',
+  stars: (count: number, total: number) => `Stars ${count}/${total}`,
+  goal: (count: number) => `Earn a star by staying within ${count} consecutive fret positions.`,
+  target: 'Find', wrong: 'Try another position for this note.',
+  earned: '★ You earned a star!', finished: 'Route complete',
+  span: (count: number) => `Fret positions used across the span: ${count}`,
+  yours: 'Your route', suggested: 'Suggested route',
+  replay: 'Play again', next: 'Next route', routes: 'All routes',
+};
+
+export const fretboardRouteText: Record<Language, typeof en> = {
+  en,
+  uk: {
+    title: 'Маршрут по грифу', route: number => `Маршрут ${number}`,
+    intro: 'Знаходь ноти по черзі. Спробуй різні позиції, щоб пройти маршрут із меншим рухом уздовж грифа.',
+    stars: (count, total) => `Зірки ${count}/${total}`,
+    goal: count => `Для зірки зіграй усі ноти в межах ${count} сусідніх позицій на грифі.`,
+    target: 'Знайди', wrong: 'Спробуй іншу позицію для цієї ноти.',
+    earned: '★ Ти отримав зірку!', finished: 'Маршрут завершено',
+    span: count => `Ширина маршруту в позиціях ${count}`,
+    yours: 'Твій маршрут', suggested: 'Запропонований маршрут',
+    replay: 'Зіграти ще раз', next: 'Наступний маршрут', routes: 'Усі маршрути',
+  },
+  de: {
+    title: 'Griffbrett-Route', route: number => `Route ${number}`,
+    intro: 'Finde die Töne der Reihe nach. Probiere verschiedene Lagen aus.',
+    stars: (count, total) => `Sterne ${count}/${total}`,
+    goal: count => `Spiele alle Töne innerhalb von ${count} benachbarten Bundpositionen, um einen Stern zu erhalten.`,
+    target: 'Finde', wrong: 'Probiere eine andere Position für diesen Ton.',
+    earned: '★ Du hast einen Stern verdient!', finished: 'Route abgeschlossen',
+    span: count => `Spannweite in Bundpositionen: ${count}`,
+    yours: 'Deine Route', suggested: 'Vorgeschlagene Route',
+    replay: 'Noch einmal spielen', next: 'Nächste Route', routes: 'Alle Routen',
+  },
+  fr: {
+    title: 'Parcours sur le manche', route: number => `Parcours ${number}`,
+    intro: 'Trouve les notes dans l’ordre. Essaie plusieurs positions pour limiter tes déplacements.',
+    stars: (count, total) => `Étoiles ${count}/${total}`,
+    goal: count => `Obtiens une étoile en jouant toutes les notes dans ${count} positions consécutives.`,
+    target: 'Trouve', wrong: 'Essaie une autre position pour cette note.',
+    earned: '★ Tu as gagné une étoile !', finished: 'Parcours terminé',
+    span: count => `Étendue en positions : ${count}`,
+    yours: 'Ton parcours', suggested: 'Parcours proposé',
+    replay: 'Rejouer', next: 'Parcours suivant', routes: 'Tous les parcours',
+  },
+  es: {
+    title: 'Ruta por el diapasón', route: number => `Ruta ${number}`,
+    intro: 'Encuentra las notas en orden. Prueba distintas posiciones para reducir el desplazamiento.',
+    stars: (count, total) => `Estrellas ${count}/${total}`,
+    goal: count => `Gana una estrella tocando todas las notas dentro de ${count} posiciones consecutivas.`,
+    target: 'Encuentra', wrong: 'Prueba otra posición para esta nota.',
+    earned: '★ ¡Has ganado una estrella!', finished: 'Ruta completada',
+    span: count => `Amplitud en posiciones: ${count}`,
+    yours: 'Tu ruta', suggested: 'Ruta sugerida',
+    replay: 'Jugar de nuevo', next: 'Siguiente ruta', routes: 'Todas las rutas',
+  },
+};

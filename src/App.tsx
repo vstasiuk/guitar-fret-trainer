@@ -31,6 +31,8 @@ import { ScreenBackButton } from './ScreenBackButton';
 import { ThemeProvider, themedStyles, useTheme } from './theme';
 import { ChordsScreen } from './ChordsScreen';
 import { ChordPracticeScreen } from './ChordPracticeScreen';
+import { FretboardRouteScreen } from './FretboardRouteScreen';
+import { fretboardRouteText } from './fretboardRouteText';
 import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { chordTranslations } from './chordTranslations';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
@@ -123,7 +125,8 @@ const notationChoices = ['sharp', 'flat', 'both'] as const;
 const screenBackLabels = { uk: 'Назад', en: 'Back', de: 'Zurück', fr: 'Retour', es: 'Atrás' };
 
 type Page = 'home' | 'settings' | 'map' | 'quiz' | 'result' | 'theory-hub' | 'theory' | 'theory-practice'
-  | 'capo' | 'harmony' | 'learning-path' | 'melody-library' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice' | 'guitar-setup' | 'guitar-tuning';
+  | 'capo' | 'harmony' | 'learning-path' | 'melody-library' | 'history' | 'tuner' | 'metronome' | 'chords' | 'chord-practice'
+  | 'fretboard-route' | 'guitar-setup' | 'guitar-tuning';
 
 function Button({ children, onPress, secondary, disabled, selected }: {
   children: ReactNode;
@@ -956,6 +959,7 @@ function Trainer() {
   const updates = useStoreUpdates(settings.language, ready);
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
+  const [routeIndex, setRouteIndex] = useState<number>();
   const learningStepOrigin = useRef<'learning-path' | 'theory' | 'harmony'>('learning-path');
   const [fifthsSelection, setFifthsSelection] = useState<FifthsSelection>({ mode: 'major', sector: 0 });
   const [fifthsSequence, setFifthsSequence] = useState<readonly NamedChord[]>();
@@ -1121,6 +1125,10 @@ function Trainer() {
     else if (page === 'melody-library') backFromMelodyLibrary();
     else if (page === 'capo') setPage(capoOrigin);
     else if (page === 'map') setPage(mapOrigin);
+    else if (page === 'fretboard-route' && routeIndex !== undefined) {
+      setRouteIndex(undefined);
+      scrollPath(0, false);
+    }
     else if (page === 'learning-path' && learningStep) {
       setLearningStep(undefined);
       if (learningStepOrigin.current === 'learning-path') scrollPath(0, false);
@@ -1133,7 +1141,7 @@ function Trainer() {
     else setPage('home');
     return true;
   }, [backFromChord, backFromFifthsPractice, backFromHarmony, backFromMelodyLibrary, backFromTheory,
-    capoOrigin, fifthsSequence, guitarSetupSource, learningStep, mapOrigin, page, scrollPath, theoryTool]);
+    capoOrigin, fifthsSequence, guitarSetupSource, learningStep, mapOrigin, page, routeIndex, scrollPath, theoryTool]);
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', goBack);
@@ -1141,7 +1149,7 @@ function Trainer() {
   }, [goBack]);
 
   useEffect(() => {
-    if (!orientationPage && page !== 'learning-path' && page !== 'melody-library') return;
+    if (!orientationPage && page !== 'learning-path' && page !== 'melody-library' && page !== 'fretboard-route') return;
     return () => {
       void guitarAudio?.stop().catch((error) => console.warn('Could not stop guitar audio', error));
     };
@@ -1312,6 +1320,7 @@ function Trainer() {
     : page === 'chords' ? chordTranslations[settings.language].title
     : page === 'harmony' ? harmonyText[settings.language].title
     : page === 'chord-practice' ? chordPracticeTranslations[settings.language].title
+    : page === 'fretboard-route' ? fretboardRouteText[settings.language].title
     : page === 'metronome' ? metronomeTranslations[settings.language].title
     : page === 'guitar-setup' ? guitarText.setup
     : page === 'tuner' || page === 'guitar-tuning' ? tunerTranslations[settings.language].title
@@ -1599,6 +1608,7 @@ function Trainer() {
               findExercise={findExercise} path={learning.progress} start={startNewExercise}
               open={destination => {
                 if (destination === 'chord-practice') setFifthsSequence(undefined);
+                if (destination === 'fretboard-route') setRouteIndex(undefined);
                 if (destination === 'learning-path') openLearningStep();
                 if (destination === 'tuner' || destination === 'metronome') setTheoryTool(undefined);
                 if (destination === 'capo') setCapoOrigin('home');
@@ -1669,6 +1679,9 @@ function Trainer() {
               openPractice={step => { openLearningStep(step, 'harmony'); setPage('learning-path'); }} />}
             {page === 'capo' && <CapoScreen settings={settings} audio={theoryAudio} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} sequence={fifthsSequence} />}
+            {page === 'fretboard-route' && <FretboardRouteScreen settings={settings} routeIndex={routeIndex}
+              onSelect={index => { setRouteIndex(index); scrollPath(0, false); }}
+              play={pitch => playNote(pitch, settings.noteSound)} />}
             {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={lockMetronomeScroll} />}
             {page === 'guitar-setup' && <>
               <Text style={styles.muted}>{guitarText.setupHint}</Text>

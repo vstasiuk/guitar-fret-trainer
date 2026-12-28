@@ -5,6 +5,7 @@ import { radius, space, type } from './design';
 import { themedStyles } from './theme';
 import { chordTranslations } from './chordTranslations';
 import { chordPracticeTranslations } from './chordPracticeTranslations';
+import { fretboardRouteText } from './fretboardRouteText';
 import { translations } from './translations';
 import { tunerTranslations } from './tunerTranslations';
 import { metronomeTranslations } from './metronomeTranslations';
@@ -15,7 +16,7 @@ import { learningPathText } from './learningPathTranslations';
 
 type Tab = 'home' | 'theory-hub' | 'history' | 'settings';
 type Tool = 'capo' | 'tuner' | 'metronome' | 'map' | 'chords';
-type Destination = Tool | 'chord-practice' | 'learning-path';
+type Destination = Tool | 'chord-practice' | 'learning-path' | 'fretboard-route';
 type Props = {
   settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
   path?: LearningProgress;
@@ -73,6 +74,8 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, st
       {ready && !playable && <Text style={styles.error}>{t.emptyRange}</Text>}
       <ExerciseTile label={chordPracticeTranslations[settings.language].title} symbol="⇄" compact disabled={!ready}
         onPress={() => open('chord-practice')} />
+      <ExerciseTile label={fretboardRouteText[settings.language].title} symbol="☆" compact disabled={!ready}
+        onPress={() => open('fretboard-route')} />
     </View>
     <Text accessibilityRole="header" style={styles.section}>{t.toolSection}</Text>
     <View style={styles.toolCard}>
