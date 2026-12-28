@@ -1581,7 +1581,6 @@ function Trainer() {
 
   const storePlatform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : undefined;
   const guitarStartLabel = guitarSetupSource === 'quiz' ? guitarText.resume : guitarText.begin;
-  const pathText = learningPathText[settings.language];
   const onPathMap = page === 'learning-path' && !learningStep;
   const screenBack = <ScreenBackButton label={screenBackLabels[settings.language]} onPress={goBack} />;
 
@@ -1590,18 +1589,11 @@ function Trainer() {
       <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} hidden={wide} />
       {page === 'quiz' && session?.guitar && <GuitarPracticeScreenAwake />}
       {onPathMap && <View style={[styles.content, styles.pathMapHeader]}>
-        {screenBack}
-        <Text accessibilityRole="header" style={styles.title}>{pathText.title}</Text>
-        <View style={styles.pathMapLinks}>
-          <View style={styles.theoryNavButton}>
-            <Button secondary onPress={() => openTheory(undefined, 'learning-path')}>{text.theory}</Button>
-          </View>
-          <View style={styles.theoryNavButton}>
-            <Button secondary onPress={() => openTheory('guitarParts', 'learning-path')}>
-              {theoryLesson(settings.language, 'guitarParts').title}
-            </Button>
-          </View>
+        <View style={styles.toolHeader}>
+          {screenBack}
+          <Text accessibilityRole="header" style={styles.toolTitle}>{title}</Text>
         </View>
+        <Button secondary onPress={() => openTheory(undefined, 'learning-path')}>{text.theory}</Button>
       </View>}
       {page === 'quiz' ? renderSession() : page === 'theory-practice' && theoryTopic === 'fingers' ? (
         <FingerTheoryPractice language={settings.language} onClose={goBack} />
@@ -1820,7 +1812,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   theoryNavigation: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   theoryNavButton: { flex: 1 },
   pathMapHeader: { paddingHorizontal: space.xl, paddingTop: space.sm },
-  pathMapLinks: { flexDirection: 'row', alignItems: 'stretch', gap: space.sm },
   theoryWideContent: { maxWidth: '100%', gap: space.xs },
   wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
   wideContent: { flex: 1, maxWidth: '100%', gap: 4 },

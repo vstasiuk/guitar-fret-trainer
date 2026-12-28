@@ -33,12 +33,14 @@ function ExerciseTile({ label, guide, symbol, compact, featured, disabled, onPre
   disabled: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
+  const icon = <Text accessible={false} style={[styles.tileIcon, featured && styles.star]}>{symbol}</Text>;
+  const title = <Text style={styles.tileLabel}>{label}</Text>;
   return <MotionPressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
     onPress={onPress} style={({ pressed }) => [styles.tile, compact && styles.compactTile, featured && styles.featuredTile,
       (pressed || disabled) && styles.dim]}>
-    <Text accessible={false} style={[styles.tileIcon, featured && styles.star]}>{symbol}</Text>
+    {compact && icon}
     <View style={styles.tileCopy}>
-      <Text style={styles.tileLabel}>{label}</Text>
+      {compact ? title : <View style={styles.tileHeading}>{icon}{title}</View>}
       {guide && <Text style={[styles.tileGuide, featured && styles.star]}>{guide}</Text>}
     </View>
     {compact && <Text accessible={false} style={styles.chevron}>›</Text>}
@@ -47,9 +49,10 @@ function ExerciseTile({ label, guide, symbol, compact, featured, disabled, onPre
 
 export function PracticeHome({ settings, ready, playable, findExercise, path, routeInput, start, open, tapTitle }: Props) {
   const styles = useStyles();
+  const { palette } = useTheme();
   const t = translations[settings.language];
   const { width, fontScale } = useWindowDimensions();
-  const stackExercises = width / fontScale < 340;
+  const stackExercises = width / fontScale < 360;
   const learning = learningPathText[settings.language];
   const nextStep = path ? nextLearningStep(path) : learningSteps[0];
   const [routeStars, setRouteStars] = useState<Awaited<ReturnType<typeof loadFretboardRouteStars>>>({});
@@ -61,10 +64,9 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
   const routeText = fretboardRouteText[settings.language];
   const totalStars = fretboardRoutes.reduce((total, route) => total + (routeStars[route.id]?.[routeInput] ?? 0), 0);
   const completed = path?.completed.length ?? 0;
-  const pathAction = path?.started ? nextStep ? learning.resume : learning.review : learning.begin;
   const nextLesson = nextStep ? learning.steps[nextStep][0] : learning.finished;
-  const pathLabel = [learning.title, nextLesson, path?.started ? learning.progress(completed, learningSteps.length) : undefined, pathAction]
-    .filter(Boolean).join(', ');
+  const pathLabel = [learning.title, nextLesson];
+  if (path?.started) pathLabel.push(learning.progress(completed, learningSteps.length));
   const tools: { page: Tool; icon: string; label: string; disabled?: boolean }[] = [
     { page: 'tuner', icon: '∿', label: tunerTranslations[settings.language].title },
     { page: 'metronome', icon: '◴', label: metronomeTranslations[settings.language].title },
@@ -74,9 +76,13 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
   ];
   return <>
     <Text onPress={tapTitle} accessibilityRole="header" style={styles.title}>Guitar Note Quest</Text>
-    <MotionPressable accessibilityRole="button" accessibilityLabel={pathLabel} onPress={() => open('learning-path')}
+    <MotionPressable accessibilityRole="button" accessibilityLabel={pathLabel.join(', ')} onPress={() => open('learning-path')}
       style={({ pressed }) => [styles.pathCard, pressed && styles.dim]}>
-      <Text style={styles.pathTitle}>{learning.title}</Text>
+      <View style={styles.pathHeading}>
+        <WindingRoadIcon color={palette.onBrand} />
+        <Text style={styles.pathTitle}>{learning.title}</Text>
+        <Text accessible={false} style={[styles.chevron, styles.pathChevron]}>›</Text>
+      </View>
       <Text style={styles.pathText}>{nextLesson}</Text>
       {path?.started && <View style={styles.pathProgress} accessibilityRole="progressbar"
         accessibilityLabel={learning.progress(completed, learningSteps.length)}
@@ -86,7 +92,6 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
         </View>
         <Text accessible={false} style={styles.pathProgressCount}>{completed} / {learningSteps.length}</Text>
       </View>}
-      <View style={styles.pathAction}><Text style={styles.pathActionText}>{pathAction}</Text></View>
     </MotionPressable>
     <View style={styles.practiceBlock}>
       <Text accessibilityRole="header" style={styles.section}>{t.exerciseSection}</Text>
@@ -121,6 +126,40 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
   </>;
 }
 
+function WindingRoadIcon({ color }: { color: string }) {
+  const outline = { borderColor: color };
+  const edge = { backgroundColor: color };
+
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={roadStyles.icon}>
+    <View style={[roadStyles.bend, roadStyles.upperBend]}>
+      <View style={[roadStyles.outerEdge, outline]} />
+      <View style={[roadStyles.innerEdge, outline]} />
+    </View>
+    <View style={[roadStyles.bend, roadStyles.lowerBend]}>
+      <View style={[roadStyles.outerEdge, roadStyles.lowerOuterEdge, outline]} />
+      <View style={[roadStyles.innerEdge, roadStyles.lowerInnerEdge, outline]} />
+    </View>
+    <View style={[roadStyles.edge, roadStyles.entrance, { top: 1 }, edge]} />
+    <View style={[roadStyles.edge, roadStyles.entrance, { top: 5 }, edge]} />
+    <View style={[roadStyles.edge, roadStyles.exit, { top: 20 }, edge]} />
+    <View style={[roadStyles.edge, roadStyles.exit, { top: 24 }, edge]} />
+  </View>;
+}
+
+const roadStyles = StyleSheet.create({
+  icon: { width: 26, height: 26 },
+  bend: { position: 'absolute', width: 7.5, height: 15, overflow: 'hidden' },
+  upperBend: { left: 5.5, top: 1 },
+  lowerBend: { left: 13, top: 10.5 },
+  outerEdge: { position: 'absolute', width: 15, height: 15, borderRadius: 7.5, borderWidth: 1.5 },
+  innerEdge: { position: 'absolute', left: 4, top: 4, width: 7, height: 7, borderRadius: 3.5, borderWidth: 1.5 },
+  lowerOuterEdge: { left: -7.5 },
+  lowerInnerEdge: { left: -3.5 },
+  edge: { position: 'absolute', width: 9, height: 1.5, borderRadius: 0.75 },
+  entrance: { left: 12.5 },
+  exit: { right: 12.5 },
+});
+
 export function PracticeTabs({ active, language, ready, onSelect }: {
   active: Tab; language: Settings['language']; ready: boolean; onSelect: (page: Tab) => void;
 }) {
@@ -151,28 +190,28 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
 const useStyles = themedStyles(palette => StyleSheet.create({
   title: { ...type.heading, color: palette.ink },
   pathCard: { backgroundColor: palette.brand, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-  pathTitle: { ...type.heading, color: palette.onBrand },
+  pathHeading: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  pathTitle: { ...type.heading, flex: 1, color: palette.onBrand },
   pathText: { ...type.body, color: palette.onBrand },
   pathProgress: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pathTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.24)', overflow: 'hidden' },
   pathFill: { height: '100%', backgroundColor: palette.onBrand },
   pathProgressCount: { ...type.caption, ...type.numbers, color: palette.onBrand, flexShrink: 0 },
-  pathAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: space.md,
-    borderRadius: radius.sm, backgroundColor: palette.onBrand },
-  pathActionText: { ...type.button, color: palette.brand },
+  pathChevron: { color: palette.onBrand },
   practiceBlock: { gap: space.sm },
   section: { color: palette.secondary, ...type.caption, fontWeight: '600', marginTop: space.sm, letterSpacing: 0.7 },
   tiles: { flexDirection: 'row', gap: space.sm, alignItems: 'stretch' },
   stackedTiles: { flexDirection: 'column' },
   tile: { flexGrow: 1, flexBasis: 0, minWidth: 0, backgroundColor: palette.tint, borderRadius: radius.md,
-    minHeight: 98, padding: space.md, gap: space.xs },
+    minHeight: 66, padding: space.md, gap: space.xs },
   compactTile: { flexGrow: 0, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 50,
     gap: space.sm, paddingVertical: space.sm, backgroundColor: palette.surface,
     borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
   featuredTile: { borderColor: palette.warning },
   tileIcon: { color: palette.accent, fontSize: 22, fontWeight: '600' },
   tileCopy: { flex: 1, gap: space.xs },
-  tileLabel: { color: palette.ink, ...type.body, fontWeight: '600' },
+  tileHeading: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  tileLabel: { color: palette.ink, ...type.body, flexShrink: 1, fontWeight: '600' },
   tileGuide: { color: palette.secondary, ...type.caption },
   star: { color: palette.warning },
   quickTool: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 56, flexDirection: 'row', alignItems: 'center',
