@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { capoText } from './capoTranslations';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { MotionPressable } from './MotionPressable';
 import { radius, space, type } from './design';
 import { themedStyles, useTheme } from './theme';
@@ -19,6 +19,8 @@ import type { Exercise, Settings } from './music';
 import { learningSteps, nextLearningStep } from './learningPath';
 import type { LearningProgress } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
+
+const appIcon = require('../assets/app-icon.png');
 
 type Tab = 'home' | 'theory-hub' | 'history' | 'settings';
 type Tool = 'capo' | 'tuner' | 'metronome' | 'map' | 'chords';
@@ -75,7 +77,17 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
     { page: 'map', icon: '▦', label: t.map, disabled: !ready },
   ];
   return <>
-    <Text onPress={tapTitle} accessibilityRole="header" style={styles.title}>Guitar Note Quest</Text>
+    <View style={styles.appHeading}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Image source={appIcon} style={styles.appIcon} accessible={false} />
+        <View pointerEvents="none" style={styles.holidayHat}>
+          <View style={styles.hatCrown} />
+          <View style={styles.hatBrim} />
+          <View style={styles.hatPom} />
+        </View>
+      </View>
+      <Text onPress={tapTitle} accessibilityRole="header" style={styles.title}>Guitar Note Quest</Text>
+    </View>
     <MotionPressable accessibilityRole="button" accessibilityLabel={pathLabel.join(', ')} onPress={() => open('learning-path')}
       style={({ pressed }) => [styles.pathCard, pressed && styles.dim]}>
       <View style={styles.pathHeading}>
@@ -185,7 +197,15 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
 }
 
 const useStyles = themedStyles(palette => StyleSheet.create({
-  title: { ...type.heading, color: palette.ink },
+  appHeading: { alignSelf: 'center', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: space.md },
+  appIcon: { width: 36, height: 36, borderRadius: radius.sm },
+  holidayHat: { position: 'absolute', top: -6, right: -5, width: 20, height: 18, transform: [{ rotate: '24deg' }] },
+  hatCrown: { position: 'absolute', bottom: 3, left: 2, width: 0, height: 0, borderLeftWidth: 8,
+    borderRightWidth: 8, borderBottomWidth: 12, borderLeftColor: 'transparent', borderRightColor: 'transparent',
+    borderBottomColor: '#CA3439' },
+  hatBrim: { position: 'absolute', bottom: 0, left: 1, width: 18, height: 4, borderRadius: 2, backgroundColor: '#FFF4E7' },
+  hatPom: { position: 'absolute', top: 0, left: 7.5, width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#FFF4E7' },
+  title: { ...type.heading, color: palette.ink, flexShrink: 1, textAlign: 'center' },
   pathCard: { backgroundColor: palette.brand, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   pathHeading: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pathTitle: { ...type.heading, flex: 1, color: palette.onBrand },
