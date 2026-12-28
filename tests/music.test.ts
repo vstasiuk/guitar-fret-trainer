@@ -128,7 +128,10 @@ test('settings round-trip and recover from invalid saved values', () => {
   assert.equal(readSettings('{"restartMelodyOnMistake":true}').restartMelodyOnMistake, true);
   assert.deepEqual(readSettings('{"strings":[14],"first":7,"last":2}'), { ...defaults, first: 2, last: 7 });
   assert.equal(readSettings('{"findMode":"unknown"}').findMode, 'string');
-  assert.equal(readSettings('{"noteColors":"true"}').noteColors, false);
+  assert.equal(readSettings(null).noteColors, true);
+  assert.equal(readSettings('{}').noteColors, true);
+  assert.equal(readSettings('{"noteColors":"true"}').noteColors, true);
+  assert.equal(readSettings('{"noteColors":false}').noteColors, false);
   assert.equal(readSettings('{"noteDisplay":"text","clef":"unknown"}').noteDisplay, 'letters');
   assert.deepEqual(readSettings(JSON.stringify({ ...settings, clef: 'bass' })), settings);
 });
