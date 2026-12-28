@@ -1,10 +1,11 @@
+import { capoText } from './capoTranslations.ts';
 import { pentatonicText } from './pentatonicTranslations.ts';
 import { fifthsText } from './fifthsTranslations.ts';
 import { seventhText } from './seventhTranslations.ts';
 import { positionAt } from './music.ts';
 import type { Language } from './music.ts';
 
-export const expandedTopics = ['guitarParts', 'standardTuning', 'stringsOnStaff', 'durations', 'meters',
+export const expandedTopics = ['guitarParts', 'standardTuning', 'stringsOnStaff', 'capo', 'durations', 'meters',
   'tablature', 'staffAndTab', 'triads', 'sevenths', 'fifths', 'progression', 'pentatonic'] as const;
 export type ExpandedTopic = typeof expandedTopics[number];
 
@@ -28,6 +29,7 @@ const lesson = ([title, body, question, correct, distractor1, distractor2]: Less
   ({ title, body, question, choices: [correct, distractor1, distractor2] });
 
 const uk: Record<ExpandedTopic, LessonRow> = {
+  capo: [capoText.uk.title, capoText.uk.lesson, 'Як звучить форма G з каподастром на 2-му ладу?', 'A', 'F', 'G'],
   guitarParts: ['Будова гітари', 'Струни натягнуті між підставкою на корпусі та кілками на головці грифа. Верхній поріжок розділяє струни біля головки, а лади на грифі допомагають змінювати висоту звуку. У класичної гітари зазвичай нейлонові струни, в акустичної зі сталевими струнами — сталеві. На типовій електрогітарі коливання струн зчитують звукознімачі.', 'Чим змінюють натяг струни під час налаштування?', 'Кілком', 'Розеткою', 'Ладом'],
   standardTuning: ['Відкриті струни й стандартний стрій', 'Відкрита струна звучить без притискання до грифа. Від найтовстішої до найтоншої стандартний стрій — E–A–D–G–B–E. У деяких посібниках сі позначають літерою H. Прослухай кожну струну й порівняй з власною гітарою в тюнері.', 'Яка нота звучить на відкритій другій струні?', 'B (сі)', 'G (соль)', 'E (мі)'],
   stringsOnStaff: ['Від струни до ноти на стані', 'Торкнися відкритої струни або одного з перших трьох ладів і поглянь, де з’явиться нота. Гітарний запис розташовує ноти на октаву вище від звучання. Наприклад, відкрита шоста струна звучить як E2, а пишеться як E3.', 'На скільки записана гітарна нота вища за звучання?', 'На октаву', 'На півтон', 'На квінту'],
@@ -43,6 +45,7 @@ const uk: Record<ExpandedTopic, LessonRow> = {
 };
 
 const en: typeof uk = {
+  capo: [capoText.en.title, capoText.en.lesson, 'What does a G shape sound like with a capo on fret 2?', 'A', 'F', 'G'],
   guitarParts: ['Parts of a guitar', 'The strings run from the bridge on the body to the tuning pegs on the headstock. The nut spaces the strings near the headstock. Frets on the neck let you change pitch. Classical guitars usually use nylon strings, steel-string acoustics use steel strings, and typical electric guitars use pickups to sense string vibrations.', 'Which part changes string tension when you tune?', 'Tuning peg', 'Rosette', 'Fret'],
   standardTuning: ['Open strings and standard tuning', 'An open string sounds without being pressed against the fretboard. From thickest to thinnest, standard tuning is E–A–D–G–B–E. Some books use H for B. Listen to the strings and compare them with your guitar using the tuner.', 'Which note sounds on the open second string?', 'B', 'G', 'E'],
   stringsOnStaff: ['From string to staff', 'Tap an open string or one of the first three frets to see its written note. Guitar music is written one octave above the sounding pitch. The open sixth string sounds E2 and is written E3.', 'How much higher is a written guitar note than it sounds?', 'One octave', 'One semitone', 'One fifth'],
@@ -58,6 +61,7 @@ const en: typeof uk = {
 };
 
 const de: typeof uk = {
+  capo: [capoText.de.title, capoText.de.lesson, 'Welcher Akkord klingt beim G-Griff mit Kapodaster am 2. Bund?', 'A', 'F', 'G'],
   guitarParts: ['Teile der Gitarre', 'Die Saiten laufen vom Steg am Korpus zu den Stimmmechaniken an der Kopfplatte. Der Sattel hält die Saiten auf Abstand. Die Bünde ändern die Tonhöhe. Klassische Gitarren haben meist Nylonsaiten, Westerngitarren Stahlsaiten. Bei E-Gitarren erfassen Tonabnehmer die Saitenschwingungen.', 'Womit stellst du die Saitenspannung beim Stimmen ein?', 'Stimmmechanik', 'Rosette', 'Bund'],
   standardTuning: ['Leersaiten und Standardstimmung', 'Eine Leersaite klingt, ohne dass du sie am Griffbrett drückst. Von dick nach dünn lautet die Standardstimmung E–A–D–G–B–E. Das internationale B heißt in deutschen Noten oft H. Höre die Saiten an und vergleiche sie mit deiner Gitarre im Stimmgerät.', 'Wie heißt die leere zweite Saite international?', 'B (deutsch H)', 'G', 'E'],
   stringsOnStaff: ['Von der Saite zur Notenzeile', 'Tippe eine Leersaite oder einen der ersten drei Bünde an. Gitarrennoten stehen eine Oktave höher, als sie klingen. Die leere sechste Saite klingt als E2 und steht als E3 in den Noten.', 'Wie weit liegt der geschriebene Ton über dem klingenden?', 'Eine Oktave', 'Ein Halbton', 'Eine Quinte'],
@@ -73,6 +77,7 @@ const de: typeof uk = {
 };
 
 const fr: typeof uk = {
+  capo: [capoText.fr.title, capoText.fr.lesson, 'Quel accord sonne avec une forme de sol et un capodastre à la 2e case ?', 'La (A)', 'Fa (F)', 'Sol (G)'],
   guitarParts: ['Les parties de la guitare', 'Les cordes relient le chevalet sur la caisse aux mécaniques sur la tête. Le sillet espace les cordes et les frettes changent la hauteur des notes. Les guitares classiques ont généralement des cordes en nylon, les acoustiques folk des cordes en acier. Les micros d’une électrique captent les vibrations.', 'Quelle pièce sert à régler la tension d’une corde ?', 'La mécanique', 'La rosace', 'La frette'],
   standardTuning: ['Cordes à vide et accordage standard', 'Une corde à vide sonne sans appuyer sur le manche. De la plus grosse à la plus fine, les notes sont E–A–D–G–B–E. Certaines méthodes écrivent H pour si. Écoute les cordes, puis compare avec ta guitare à l’aide de l’accordeur.', 'Quelle note donne la deuxième corde à vide ?', 'Si (B)', 'Sol (G)', 'Mi (E)'],
   stringsOnStaff: ['De la corde à la portée', 'Touche une corde à vide ou l’une des trois premières cases. Les notes de guitare s’écrivent une octave au-dessus du son réel. La sixième corde à vide sonne E2 et s’écrit E3.', 'De combien la note écrite dépasse-t-elle la note jouée ?', 'Une octave', 'Un demi-ton', 'Une quinte'],
@@ -88,6 +93,7 @@ const fr: typeof uk = {
 };
 
 const es: typeof uk = {
+  capo: [capoText.es.title, capoText.es.lesson, '¿Qué acorde suena con la forma de sol y la cejilla en el segundo traste?', 'La (A)', 'Fa (F)', 'Sol (G)'],
   guitarParts: ['Partes de la guitarra', 'Las cuerdas van del puente del cuerpo a las clavijas de la pala. La cejuela separa las cuerdas y los trastes cambian la altura. La guitarra clásica suele usar nailon, la acústica de cuerdas de acero usa acero y las pastillas de la eléctrica captan las vibraciones.', '¿Con qué pieza cambias la tensión de una cuerda al afinar?', 'Clavija', 'Roseta', 'Traste'],
   standardTuning: ['Cuerdas al aire y afinación estándar', 'Una cuerda al aire suena sin pulsarla contra el diapasón. De gruesa a fina, la afinación es E–A–D–G–B–E. En algunos libros, si se escribe H. Escucha las cuerdas y compáralas con tu guitarra con el afinador.', '¿Qué nota suena en la segunda cuerda al aire?', 'Si (B)', 'Sol (G)', 'Mi (E)'],
   stringsOnStaff: ['De la cuerda al pentagrama', 'Toca una cuerda al aire o uno de los tres primeros trastes. La guitarra se escribe una octava por encima de lo que suena. La sexta cuerda al aire suena E2 y se escribe E3.', '¿Cuánto más aguda es la nota escrita que la que suena?', 'Una octava', 'Un semitono', 'Una quinta'],

@@ -33,6 +33,8 @@ test('theory search finds alternate note names, notation and diagram labels', ()
   assert.ok(find('тритон').groups[4].includes('intervals'));
   assert.ok(find('розетка').groups[0].includes('guitarParts'));
   assert.ok(find('каподастр').matchesCapo);
+  assert.ok(find('каподастр').groups[0].includes('capo'));
+  assert.ok(find('калькулятор каподастра').matchesCapo);
   assert.ok(find('бібліотека мел').matchesLibrary);
   assert.ok(find('карта грифа').matchesMap);
   assert.ok(searchTheoryGroups('es', 'mapa del diapason', 'Biblioteca').matchesMap);

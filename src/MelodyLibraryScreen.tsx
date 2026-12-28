@@ -2,6 +2,7 @@ import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
+import type { HarmonyAudio } from './HarmonyScreen';
 import { listImportedMelodies, saveImportedMelody } from './importedMelodyStorage';
 import { PathButton } from './LearningPathButton';
 import { PathProgress } from './LearningPathScreen';
@@ -46,9 +47,10 @@ export function libraryWorkTitle(work: MelodySelection, language: Language) {
   return 'title' in work ? work.title : pathSequenceText[language].pieces[work.id][0];
 }
 
-export function MelodyLibraryScreen({ selection, open, ...playback }: Playback & {
+export function MelodyLibraryScreen({ selection, open, capoAudio, ...playback }: Playback & {
   selection?: MelodySelection;
   open: (selection: MelodySelection) => void;
+  capoAudio?: HarmonyAudio;
 }) {
   const language = playback.settings.language;
   const t = melodyLibraryText[language];
@@ -100,7 +102,8 @@ export function MelodyLibraryScreen({ selection, open, ...playback }: Playback &
   </View>;
   if (songsTab || (selection && 'kind' in selection)) return <>
     {!selection && tabs}
-    <SongLibrary language={language} selection={selection && 'kind' in selection ? selection : undefined} open={open} />
+    <SongLibrary settings={playback.settings} capoAudio={capoAudio}
+      selection={selection && 'kind' in selection ? selection : undefined} open={open} />
   </>;
   if (selection) return <MelodyPractice key={'key' in selection ? `imported-${selection.key}` : selection.id} phrases={selection.phrases} {...playback} />;
   const groups = [

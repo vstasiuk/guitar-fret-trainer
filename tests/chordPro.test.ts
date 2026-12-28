@@ -29,6 +29,20 @@ test('transposes the root and slash bass while preserving the chord quality', ()
   assert.equal(transposeSongChord('N.C.', 4), 'N.C.');
 });
 
+test('reads a capo directive and falls back to placement notes without treating lyrics as instructions', () => {
+  const parse = (header: string) => parseChordPro(`${header}\n{sov}\n[G]An ordinary lyric\n{eov}`, 'test.cho');
+  assert.deepEqual(parse('{c: Capo on the 2nd fret}').capo, { fret: 2 });
+  assert.deepEqual(parse('{comment: Каподастр на 3-му ладу}').capo, { fret: 3 });
+  assert.deepEqual(parse('# Cejilla en el traste IV').capo, { fret: 4 });
+  assert.deepEqual(parse('Kapodaster: 2. Bund').capo, { fret: 2 });
+  assert.deepEqual(parse('{c: Use a capo if needed}').capo, {});
+  assert.deepEqual(parse('{c: Capo if needed}\n{c: Capo IV}').capo, { fret: 4 });
+  assert.deepEqual(parse('{capo: III}\n{c: Capo 2}').capo, { fret: 3 });
+  assert.deepEqual(parse('{capo: 0}\n{c: Capo 2}').capo, { fret: 0 });
+  assert.equal(parse('{capo: 99}').capo, undefined);
+  assert.equal(parseChordPro('[G]There is a capo in my bag', 'test.cho').capo, undefined);
+});
+
 test('song and section strum links resolve known exercises and carry over to a repeated chorus', () => {
   const song = parseChordPro(
     '{strum: strum-six}\n{sov}\n{strum: missing}\n[C]Verse\n{eov}\n'

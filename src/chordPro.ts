@@ -10,7 +10,8 @@ export type SongWord = SongPart[];
 export type SongLine = SongWord[];
 export type SongSectionKind = 'intro' | 'verse' | 'chorus' | 'bridge' | 'outro' | 'section';
 export type SongSection = { kind: SongSectionKind; label?: string; lines: SongLine[]; strum?: StrummingExerciseId };
-export type ChordProSong = { title: string; artist?: string; key?: string; sections: SongSection[]; strum?: StrummingExerciseId };
+type SongCapo = { fret?: number };
+export type ChordProSong = { title: string; artist?: string; key?: string; sections: SongSection[]; strum?: StrummingExerciseId; capo?: SongCapo };
 
 export function songChordNotes(symbol: string) {
   const normalized = symbol.replaceAll('♯', '#').replaceAll('♭', 'b');
@@ -64,6 +65,25 @@ function songPart(text: string, chord?: string): SongPart {
 
 const romanFrets = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII',
   'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV'];
+
+const capoWord = /(?<!\p{L})(?:capo|capodastre|kapodaster|cejilla|каподастр(?:а|ом)?)(?!\p{L})/iu;
+const noCapo = /(?<!\p{L})(?:no|without|ohne|sans|sin|без)\s*$/iu;
+
+function capoFret(value: string) {
+  if (!/^(?:\d+|[IVX]+)$/iu.test(value)) return;
+  const fret = /^\d+$/u.test(value) ? Number(value) : romanFrets.indexOf(value.toUpperCase()) + 1;
+  if (value === '0' || validFret(fret)) return fret;
+}
+
+function capoNote(text: string): SongCapo | undefined {
+  const match = capoWord.exec(text);
+  if (!match) return;
+  if (noCapo.test(text.slice(0, match.index))) return { fret: 0 };
+  const placement = /^[\s:–—-]*(?:(?:on|at|auf|à|en|на)\s+)?(?:(?:the|dem|la|el)\s+)?(?:(?:fret|bund|case|traste|ладі?)\s+)?(\d+|[IVX]+)(?:(?:st|nd|rd|th|er|e|º)|\.(?=\s)|-(?:й|му))?(?![\p{L}\p{N}])/iu
+    .exec(text.slice(match.index + match[0].length));
+  const fret = placement && capoFret(placement[1]);
+  return typeof fret === 'number' ? { fret } : {};
+}
 
 function positionNotes(line: string) {
   const positions = new Map<string, number>();
@@ -120,9 +140,14 @@ export function parseChordPro(source: string, filename: string): ChordProSong {
   let artist: string | undefined;
   let key: string | undefined;
   let strum: StrummingExerciseId | undefined;
+  let capoDirective: number | undefined;
+  let capoMention: SongCapo | undefined;
   for (const raw of source.replace(/^\uFEFF/u, '').split(/\r\n?|\n/u)) {
     const line = raw.trim();
-    if (line.startsWith('#')) continue;
+    if (line.startsWith('#')) {
+      if (capoMention?.fret === undefined) capoMention = capoNote(line.slice(1)) ?? capoMention;
+      continue;
+    }
     const directive = /^\{([\w-]+)\s*(?::\s*(.*?))?\}$/u.exec(line);
     if (directive) {
       const name = directive[1].toLowerCase();
@@ -130,6 +155,7 @@ export function parseChordPro(source: string, filename: string): ChordProSong {
       if (name === 'title' || name === 't') title = value || title;
       else if (name === 'artist' || name === 'subtitle' || name === 'st') artist = value || artist;
       else if (name === 'key') key = value || key;
+      else if (name === 'capo' && value) capoDirective = capoFret(value) ?? capoDirective;
       else if (name === 'strum') {
         const exercise = strummingExercise(value?.toLowerCase());
         if (exercise && section) section.strum = exercise;
@@ -140,6 +166,9 @@ export function parseChordPro(source: string, filename: string): ChordProSong {
         section = undefined;
       }
       else if (Object.hasOwn(sectionStarts, name) || name === 'comment' || name === 'c') {
+        if (value && (name === 'comment' || name === 'c') && capoMention?.fret === undefined) {
+          capoMention = capoNote(value) ?? capoMention;
+        }
         section = { kind: sectionStarts[name] ?? 'section', label: value || undefined, lines: [] };
         sections.push(section);
         if (section.kind === 'chorus') chorus = section;
@@ -148,6 +177,13 @@ export function parseChordPro(source: string, filename: string): ChordProSong {
       continue;
     }
     if (!line && !section?.lines.length) continue;
+    if (!section && capoWord.exec(line)?.index === 0) {
+      const note = capoNote(line);
+      if (note?.fret !== undefined) {
+        if (capoMention?.fret === undefined) capoMention = note;
+        continue;
+      }
+    }
     if (!section) {
       section = { kind: 'section', lines: [] };
       sections.push(section);
@@ -167,5 +203,6 @@ export function parseChordPro(source: string, filename: string): ChordProSong {
   const populated = sections.filter(item => item.lines.some(line => line.length));
   if (!populated.some(item => item.lines.some(line => line.some(word =>
     word.some(part => part.chord && songChordNotes(part.chord)))))) throw new Error('No chord symbols found');
-  return { title: title.trim() || 'ChordPro', artist, key, sections: populated, strum };
+  const capo = capoDirective === undefined ? capoMention : { fret: capoDirective };
+  return { title: title.trim() || 'ChordPro', artist, key, sections: populated, strum, ...(capo && { capo }) };
 }

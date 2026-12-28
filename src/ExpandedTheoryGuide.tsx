@@ -3,6 +3,7 @@ import { FifthsGuide } from './FifthsGuide';
 import type { FifthsSelection, NamedChord } from './fifths';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { capoText } from './capoTranslations';
 import { ChordDiagram } from './ChordDiagram';
 import { chordNotes, getCatalog, pitches } from './chords';
 import type { Shape } from './chords';
@@ -119,12 +120,13 @@ function useExampleAudio(audio?: Audio) {
   return { active, failed, play, playSingle, stop };
 }
 
-export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, onFifthsSelect, openFifthsPractice, openPentatonicPractice, onTune, onMetronome, onOctaves }: {
+export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, onFifthsSelect, openFifthsPractice, openPentatonicPractice, onTune, onMetronome, onOctaves, onCapo }: {
   fifthsSelection: FifthsSelection;
   onFifthsSelect: (selection: FifthsSelection) => void;
   openFifthsPractice: (chords: readonly NamedChord[]) => void;
   openPentatonicPractice: () => void;
   topic: ExpandedTopic; settings: Settings; audio?: Audio; onTune: () => void; onMetronome: () => void; onOctaves: () => void;
+  onCapo: () => void;
 }) {
   const { language } = settings;
   const styles = useStyles();
@@ -152,6 +154,9 @@ export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, o
 
   let example;
   switch (topic) {
+    case 'capo':
+      example = <PathButton secondary onPress={onCapo}>{capoText[language].calculator}</PathButton>;
+      break;
     case 'guitarParts':
       example = <GuitarPartsGuide language={language} />;
       break;
@@ -262,7 +267,7 @@ export function ExpandedTheoryGuide({ topic, settings, audio, fifthsSelection, o
   return <>
     {example}
     {player.failed && <Text accessibilityLiveRegion="polite" style={styles.body}>{learningPathText[language].previewError}</Text>}
-    {!audioAvailable && topic !== 'guitarParts' && <Text style={styles.body}>{metro.unavailable}</Text>}
+    {!audioAvailable && topic !== 'guitarParts' && topic !== 'capo' && <Text style={styles.body}>{metro.unavailable}</Text>}
     <LessonCheck topic={topic} language={language} />
   </>;
 }

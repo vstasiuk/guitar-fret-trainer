@@ -10,7 +10,7 @@ import type { ExpandedTopic } from './expandedTheory.ts';
 import { translations } from './translations.ts';
 
 export const theoryGroups = [
-  ['guitarParts', 'standardTuning', 'stringsOnStaff'],
+  ['guitarParts', 'standardTuning', 'stringsOnStaff', 'capo'],
   ['notes', 'frets', 'fingers', 'unison', 'octaves', 'bString', 'twelfth'],
   ['staff', 'clefs', 'octaveMarks', 'tablature', 'staffAndTab'],
   ['durations', 'meters'],
@@ -162,6 +162,6 @@ export function searchTheoryGroups(language: Language, query: string, libraryLab
       : topic === 'guitarParts' ? labels.parts.join(' ') : '';
     return matches(`${title} ${body} ${details} ${labels.groups[index]}`);
   }));
-  return { groups, matchesCapo: matches(capoText[language].title), matchesLibrary: matches(libraryLabel),
+  return { groups, matchesCapo: matches(`${capoText[language].title} ${capoText[language].calculator}`), matchesLibrary: matches(libraryLabel),
     matchesMap: matches(translations[language].map) };
 }

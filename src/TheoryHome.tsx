@@ -57,7 +57,7 @@ export function TheoryHome({ language, ready, recent, libraryLabel, query, onQue
       <SettingsRow icon="♬" label={libraryLabel} onPress={onLibrary} />
     </View>}
     {matchesCapo && <View style={settingsStyles.card}>
-      <SettingsRow icon="♯" label={capoText[language].title} onPress={onCapo} />
+      <SettingsRow icon="♯" label={capoText[language].calculator} onPress={onCapo} />
     </View>}
     {hasTopics && <View style={styles.topics}>
       <Text accessibilityRole="header" style={styles.section}>{t.topics}</Text>

@@ -6,12 +6,15 @@ import { ScreenBackButton } from './ScreenBackButton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { bundledSongs } from './bundledSongs';
 import type { BundledSong } from './bundledSongs';
+import { CapoScreen } from './CapoScreen';
+import { capoText } from './capoTranslations';
 import { ChordDiagram } from './ChordDiagram';
 import { maxChordProBytes, parseChordPro, songChordFingerings, songChordNotes, transposeSongChord,
   transposeSongChordFret } from './chordPro';
 import type { ChordProSong } from './chordPro';
 import { chordTranslations } from './chordTranslations';
 import { radius, space, type } from './design';
+import type { HarmonyAudio } from './HarmonyScreen';
 import { listImportedSongs, listMyChordsBookmarks, listRepertoire, removeMyChordsBookmark,
   saveImportedSong, saveMyChordsBookmark, setSongInRepertoire } from './importedSongStorage';
 import type { SavedSong } from './importedSongStorage';
@@ -20,7 +23,7 @@ import { rhythmPresets } from './metronome';
 import type { StrummingExerciseId } from './metronome';
 import { MetronomeScreen } from './MetronomeScreen';
 import { metronomeExerciseText } from './metronomeTranslations';
-import type { Language } from './music';
+import type { Language, Settings } from './music';
 import { myChordsSearchUrl, parseMyChordsBookmark } from './myChords';
 import type { MyChordsBookmark } from './myChords';
 import { SongUseRules } from './SongUseRules';
@@ -121,11 +124,13 @@ export const songLibraryTitle = (language: Language) => songText[language].songs
 export type SongSelection = { kind: 'song'; song: SavedSong | BundledSong }
   | { kind: 'song-preview'; song: ChordProSong; filename: string; source: string };
 
-export function SongLibrary({ language, selection, open }: {
-  language: Language;
+export function SongLibrary({ settings, capoAudio, selection, open }: {
+  settings: Settings;
+  capoAudio?: HarmonyAudio;
   selection?: SongSelection;
   open: (selection: SongSelection) => void;
 }) {
+  const { language } = settings;
   const t = songText[language];
   const styles = useStyles();
   const [songs, setSongs] = useState<SavedSong[]>([]);
@@ -284,7 +289,8 @@ export function SongLibrary({ language, selection, open }: {
       {message}
       <PathButton onPress={() => { void saveSong(selection); }} disabled={busy}>{t.save}</PathButton>
     </View>}
-    <SongReader key={selection.kind === 'song' ? selection.song.id : 'preview'} song={selection.song} language={language} />
+    <SongReader key={selection.kind === 'song' ? selection.song.id : 'preview'}
+      song={selection.song} settings={settings} capoAudio={capoAudio} />
   </View>;
 
   const savedCatalogSongs = (repertoire ?? []).flatMap(id => {
@@ -335,8 +341,14 @@ export function SongLibrary({ language, selection, open }: {
   </View>;
 }
 
-function SongReader({ song, language }: { song: ChordProSong | BundledSong; language: Language }) {
+function SongReader({ song, settings, capoAudio }: {
+  song: ChordProSong | BundledSong;
+  settings: Settings;
+  capoAudio?: HarmonyAudio;
+}) {
+  const { language } = settings;
   const t = songText[language];
+  const capo = capoText[language];
   const chordText = chordTranslations[language];
   const styles = useStyles();
   const [shift, setShift] = useState(0);
@@ -344,6 +356,7 @@ function SongReader({ song, language }: { song: ChordProSong | BundledSong; lang
   const [selectedChord, setSelectedChord] = useState<{ label: string; fret?: number }>();
   const [fingeringIndex, setFingeringIndex] = useState(0);
   const [strumPractice, setStrumPractice] = useState<StrummingExerciseId>();
+  const [capoPage, setCapoPage] = useState<'theory' | 'calculator'>();
   const key = song.key && songChordNotes(song.key);
   const preferFlats = !!key && (key.accidental === 'b' || (key.root === 5 && key.suffix === ''));
   const transpose = (label: string) => transposeSongChord(label, shift, preferFlats);
@@ -368,6 +381,10 @@ function SongReader({ song, language }: { song: ChordProSong | BundledSong; lang
 
   return <View style={styles.stack}>
     {!!song.artist && <Text style={styles.detail}>{song.artist}</Text>}
+    {song.capo && song.capo.fret !== 0 && <MotionPressable accessibilityRole="link"
+      onPress={() => setCapoPage('theory')} style={styles.capoLink}>
+      <Text style={styles.linkText}>{song.capo.fret === undefined ? capo.title : `${capo.fret} ${song.capo.fret}`}</Text>
+    </MotionPressable>}
     <View style={styles.controls}>
       <Text style={styles.detail}>{t.transpose}</Text>
       <SongButton label="−" description={t.down} onPress={() => setShift(value => Math.max(-11, value - 1))} disabled={shift === -11} />
@@ -404,6 +421,23 @@ function SongReader({ song, language }: { song: ChordProSong | BundledSong; lang
       })}
     </View>)}
     {'sourceNote' in song && <Text style={styles.detail}>{song.sourceNote}</Text>}
+    {capoPage && <Modal animationType="slide" presentationStyle="fullScreen"
+      supportedOrientations={['portrait', 'landscape']}
+      onRequestClose={() => setCapoPage(capoPage === 'calculator' ? 'theory' : undefined)}>
+      <SafeAreaView style={styles.practiceModal} accessibilityViewIsModal>
+        <ScrollView key={capoPage} contentContainerStyle={styles.practiceContent}>
+          <ScreenBackButton label={capoPage === 'calculator' ? capo.title : t.back}
+            onPress={() => setCapoPage(capoPage === 'calculator' ? 'theory' : undefined)} />
+          <Text accessibilityRole="header" style={styles.heading}>
+            {capoPage === 'calculator' ? capo.calculator : capo.title}
+          </Text>
+          {capoPage === 'calculator' ? <CapoScreen settings={settings} audio={capoAudio} /> : <>
+            <Text style={styles.lyric}>{capo.lesson}</Text>
+            <PathButton secondary onPress={() => setCapoPage('calculator')}>{capo.calculator}</PathButton>
+          </>}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>}
     {strumPractice && <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setStrumPractice(undefined)}>
       <SafeAreaView style={styles.practiceModal} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={styles.practiceContent}>
@@ -454,6 +488,8 @@ const useStyles = themedStyles(p => StyleSheet.create({
   section: { gap: space.xs, paddingVertical: space.sm },
   heading: { ...type.heading, color: p.ink },
   detail: { ...type.caption, color: p.secondary },
+  capoLink: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
+  linkText: { ...type.body, color: p.accent, textDecorationLine: 'underline' },
   controls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
   button: { minHeight: 44, minWidth: 44, paddingHorizontal: space.sm, justifyContent: 'center',
     alignItems: 'center', borderRadius: radius.md, backgroundColor: p.surface, borderWidth: 1, borderColor: p.border },

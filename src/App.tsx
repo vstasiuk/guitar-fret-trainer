@@ -648,7 +648,7 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
 
 function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPractice, openTool, boardHeight, fifthsSelection, onFifthsSelect, openFifthsPractice, openPentatonicPractice }: {
   settings: Settings; wide: boolean; topic: TheoryTopic; showIndex: boolean; onTopicChange: (topic: TheoryTopic) => void;
-  onPractice: () => void; openTool: (tool: 'tuner' | 'metronome') => void; boardHeight: number;
+  onPractice: () => void; openTool: (tool: 'tuner' | 'metronome' | 'capo') => void; boardHeight: number;
   fifthsSelection: FifthsSelection; onFifthsSelect: (selection: FifthsSelection) => void;
   openFifthsPractice: (chords: readonly NamedChord[]) => void;
   openPentatonicPractice: () => void;
@@ -729,7 +729,8 @@ function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPracti
     </View>
   </View> : isExpanded ? <ExpandedTheoryGuide key={topic} topic={topic} settings={settings} audio={theoryAudio}
     fifthsSelection={fifthsSelection} onFifthsSelect={onFifthsSelect} openFifthsPractice={openFifthsPractice} openPentatonicPractice={openPentatonicPractice}
-    onTune={() => openTool('tuner')} onMetronome={() => openTool('metronome')} onOctaves={() => changeTopic('octaveMarks')} />
+    onTune={() => openTool('tuner')} onMetronome={() => openTool('metronome')} onOctaves={() => changeTopic('octaveMarks')}
+    onCapo={() => openTool('capo')} />
     : <FingerNotationGuide language={settings.language} />;
 
   const navigation = <View style={styles.theoryNavigation}>
@@ -904,7 +905,7 @@ function Trainer() {
   const [showTheoryIndex, setShowTheoryIndex] = useState(false);
   const [theoryOrigin, setTheoryOrigin] = useState<'theory-hub' | 'learning-path' | 'chords'>('theory-hub');
   const [returnChord, setReturnChord] = useState<string>();
-  const [theoryTool, setTheoryTool] = useState<'tuner' | 'metronome'>();
+  const [theoryTool, setTheoryTool] = useState<'tuner' | 'metronome' | 'capo'>();
   const theoryTopicChanged = useRef(false);
   const theoryTopicWrites = useRef(Promise.resolve());
   const pageScroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -1643,6 +1644,7 @@ function Trainer() {
               onRestartOnMistakeChange={restartMelodyOnMistake => updateSettings({ ...settings, restartMelodyOnMistake })}
               stopReference={stopNotePlayback} />}
             {page === 'melody-library' && <MelodyLibraryScreen settings={settings} selection={melodySelection}
+              capoAudio={theoryAudio}
               open={selection => { setMelodySelection(selection); scrollPath(0, false); }}
               play={playLearningNote}
               playReference={playLearningReference}
