@@ -20,8 +20,7 @@ import { learningSteps, nextLearningStep } from './learningPath';
 import type { LearningProgress } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
 
-const appIcon = require('../assets/app-icon.png');
-const christmasStarOverlay = require('../assets/christmas-star-overlay.png');
+const appIcon = require('../assets/christmas-app-icon.png');
 
 type Tab = 'home' | 'theory-hub' | 'history' | 'settings';
 type Tool = 'capo' | 'tuner' | 'metronome' | 'map' | 'chords';
@@ -81,7 +80,6 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
     <View style={styles.appHeading}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Image source={appIcon} style={styles.appIcon} accessible={false} />
-        <Image source={christmasStarOverlay} style={[styles.appIcon, styles.holidayStar]} accessible={false} />
       </View>
       <Text onPress={tapTitle} accessibilityRole="header" style={styles.title}>Guitar Note Quest</Text>
     </View>
@@ -196,7 +194,6 @@ export function PracticeTabs({ active, language, ready, onSelect }: {
 const useStyles = themedStyles(palette => StyleSheet.create({
   appHeading: { alignSelf: 'center', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: space.md },
   appIcon: { width: 36, height: 36, borderRadius: radius.sm },
-  holidayStar: { position: 'absolute', top: 0, left: 0 },
   title: { ...type.heading, color: palette.ink, flexShrink: 1, textAlign: 'center' },
   pathCard: { backgroundColor: palette.brand, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   pathHeading: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
