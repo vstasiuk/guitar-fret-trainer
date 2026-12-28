@@ -335,7 +335,7 @@ export function SongLibrary({ language, selection, open }: {
   </View>;
 }
 
-function SongReader({ song, language }: { song: ChordProSong; language: Language }) {
+function SongReader({ song, language }: { song: ChordProSong | BundledSong; language: Language }) {
   const t = songText[language];
   const chordText = chordTranslations[language];
   const styles = useStyles();
@@ -403,6 +403,7 @@ function SongReader({ song, language }: { song: ChordProSong; language: Language
         </View>;
       })}
     </View>)}
+    {'sourceNote' in song && <Text style={styles.detail}>{song.sourceNote}</Text>}
     {strumPractice && <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setStrumPractice(undefined)}>
       <SafeAreaView style={styles.practiceModal} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={styles.practiceContent}>
