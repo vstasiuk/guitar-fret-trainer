@@ -114,14 +114,15 @@ const noteFlag = require('../assets/note-flag.png');
 const noteTie = require('../assets/note-tie.png');
 const restGlyphHeights = [26, 17, 23];
 
-export function StaffMeasures({ notes, meter, activeIndex, language, referenceLabel }: {
+export function StaffMeasures({ notes, meter, activeIndex, language, referenceLabel, spelling = 'sharp' }: {
   notes: readonly StaffEvent[]; meter: Meter; activeIndex?: number; language: Language; referenceLabel?: string;
+  spelling?: 'sharp' | 'flat';
 }) {
   const styles = useStyles();
   const { mode, palette } = useTheme();
   const events = notes.map(event => ({
     ...event,
-    placement: event.position ? staffPlacement(event.position.pitch, 'sharp') : null,
+    placement: event.position ? staffPlacement(event.position.pitch, spelling) : null,
   }));
   const lowest = Math.min(0, ...events.map(event => event.placement?.step ?? 0));
   const highest = Math.max(8, ...events.map(event => event.placement?.step ?? 8));

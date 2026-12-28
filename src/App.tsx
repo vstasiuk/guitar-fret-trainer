@@ -33,6 +33,10 @@ import { ChordsScreen } from './ChordsScreen';
 import { ChordPracticeScreen } from './ChordPracticeScreen';
 import { FretboardRouteScreen } from './FretboardRouteScreen';
 import { fretboardRouteText } from './fretboardRouteText';
+import { FretboardRouteSettings } from './FretboardRouteSettings';
+import { defaultRoutePreferences } from './fretboardRoutes';
+import type { RoutePreferences } from './fretboardRoutes';
+import { loadRoutePreferences, saveRoutePreferences } from './fretboardRouteStorage';
 import { chordPracticeTranslations } from './chordPracticeTranslations';
 import { chordTranslations } from './chordTranslations';
 import { PracticeHome, PracticeTabs } from './PracticeHome';
@@ -960,6 +964,24 @@ function Trainer() {
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
   const [routeIndex, setRouteIndex] = useState<number>();
+  const [routePreferences, setRoutePreferences] = useState(defaultRoutePreferences);
+  const [routePreferencesError, setRoutePreferencesError] = useState(false);
+  const routePreferencesChanged = useRef(false);
+  useEffect(() => {
+    let active = true;
+    loadRoutePreferences().then(preferences => {
+      if (active && !routePreferencesChanged.current) setRoutePreferences(preferences);
+    }).catch(() => { if (active) setRoutePreferencesError(true); });
+    return () => { active = false; };
+  }, []);
+
+  function updateRoutePreferences(preferences: RoutePreferences) {
+    routePreferencesChanged.current = true;
+    setRoutePreferences(preferences);
+    void saveRoutePreferences(preferences)
+      .then(() => setRoutePreferencesError(false))
+      .catch(() => setRoutePreferencesError(true));
+  }
   const learningStepOrigin = useRef<'learning-path' | 'theory' | 'harmony'>('learning-path');
   const [fifthsSelection, setFifthsSelection] = useState<FifthsSelection>({ mode: 'major', sector: 0 });
   const [fifthsSequence, setFifthsSequence] = useState<readonly NamedChord[]>();
@@ -1637,6 +1659,10 @@ function Trainer() {
             {page === 'settings' && (
               <>
                 <LanguageSettings settings={settings} update={updateSettings} />
+                <CollapsibleSettingsGroup title={fretboardRouteText[settings.language].title} icon="☆" initiallyExpanded={false}>
+                  <FretboardRouteSettings language={settings.language} preferences={routePreferences} onChange={updateRoutePreferences} />
+                </CollapsibleSettingsGroup>
+                {routePreferencesError && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>{text.storageError}</Text>}
                 {theme.ready && <ThemeSettings language={settings.language} />}
                 {theme.storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
                 <ReminderSettings language={settings.language} reminders={reminders} />
@@ -1679,9 +1705,13 @@ function Trainer() {
               openPractice={step => { openLearningStep(step, 'harmony'); setPage('learning-path'); }} />}
             {page === 'capo' && <CapoScreen settings={settings} audio={theoryAudio} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} sequence={fifthsSequence} />}
-            {page === 'fretboard-route' && <FretboardRouteScreen settings={settings} routeIndex={routeIndex}
-              onSelect={index => { setRouteIndex(index); scrollPath(0, false); }}
-              play={pitch => playNote(pitch, settings.noteSound)} />}
+            {page === 'fretboard-route' && <>
+              {routePreferencesError && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>{text.storageError}</Text>}
+              <FretboardRouteScreen settings={settings} routeIndex={routeIndex} preferences={routePreferences}
+                onPreferences={updateRoutePreferences}
+                onSelect={index => { setRouteIndex(index); scrollPath(0, false); }}
+                play={pitch => playNote(pitch, settings.noteSound)} stopPlayback={stopNotePlayback} />
+            </>}
             {page === 'metronome' && <MetronomeScreen language={settings.language} onDialAdjustingChange={lockMetronomeScroll} />}
             {page === 'guitar-setup' && <>
               <Text style={styles.muted}>{guitarText.setupHint}</Text>

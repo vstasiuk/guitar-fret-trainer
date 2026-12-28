@@ -1,11 +1,16 @@
 import { positionAt, strings } from './music.ts';
-import type { Position } from './music.ts';
+import type { NoteFormat, Position } from './music.ts';
 
 const lastFret = 12;
 const positions = strings.flatMap(({ number }) =>
   Array.from({ length: lastFret + 1 }, (_, fret) => positionAt(number, fret)));
 
 export type FretboardRoute = { id: string; pitches: readonly number[]; maxFrets: number };
+export type RouteInput = 'touch' | 'guitar';
+export type RoutePreferences = { input: RouteInput; format: NoteFormat };
+export type RouteStars = 1 | 2 | 3;
+
+export const defaultRoutePreferences: RoutePreferences = { input: 'touch', format: 'both' };
 
 export const fretboardRoutes: readonly FretboardRoute[] = [
   { id: 'first-route', pitches: [64, 60, 62, 64], maxFrets: 4 },
@@ -25,6 +30,17 @@ export function routeEarnedStar(route: FretboardRoute, path: readonly Position[]
   return path.length === route.pitches.length &&
     path.every((position, index) => position.pitch === route.pitches[index]) &&
     routeFretSpan(path) <= route.maxFrets;
+}
+
+export function routeTimeGoalMs(route: FretboardRoute) {
+  return route.pitches.length * 3000;
+}
+
+export function scoreFretboardRoute(route: FretboardRoute, input: RouteInput, path: readonly Position[],
+  mistakes: number, elapsedMs: number): RouteStars {
+  const qualifies = input === 'guitar' ? mistakes === 0 : routeEarnedStar(route, path);
+  if (!qualifies) return 1;
+  return elapsedMs <= routeTimeGoalMs(route) ? 3 : 2;
 }
 
 export function suggestedFretboardRoute(route: FretboardRoute): Position[] {
