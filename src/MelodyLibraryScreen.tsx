@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { radius, space, type } from './design';
 import type { HarmonyAudio } from './HarmonyScreen';
+import { HelpDisclosure } from './HelpDisclosure';
 import { listImportedMelodies, saveImportedMelody } from './importedMelodyStorage';
 import { PathButton } from './LearningPathButton';
 import { PathProgress } from './LearningPathScreen';
@@ -14,7 +15,6 @@ import { musicXmlText } from './musicXmlTranslations';
 import { PathSequencePractice } from './PathSequencePractice';
 import type { SequencePhrase, SequenceWork } from './pathSequences';
 import { pathSequenceText } from './pathSequenceTranslations';
-import { SettingsChevron } from './settingsUI';
 import { SongButton, SongLibrary, songLibraryTitle } from './SongLibraryScreen';
 import type { SongSelection } from './SongLibraryScreen';
 import { themedStyles } from './theme';
@@ -60,7 +60,6 @@ export function MelodyLibraryScreen({ selection, open, capoAudio, ...playback }:
   const styles = useStyles();
   const tImport = musicXmlText[language];
   const [imported, setImported] = useState<Awaited<ReturnType<typeof listImportedMelodies>>>([]);
-  const [showHelp, setShowHelp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<MusicXmlIssue | 'saved' | 'failed'>();
   const picking = useRef(false);
@@ -115,16 +114,7 @@ export function MelodyLibraryScreen({ selection, open, capoAudio, ...playback }:
     {tabs}
     <View style={styles.group}>
       <PathButton onPress={() => { void pickScore(); }} disabled={busy}>{tImport.action}</PathButton>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showHelp }}
-        onPress={() => setShowHelp(value => !value)} style={styles.helpButton}>
-        <Text style={styles.helpLabel}>{tImport.help}</Text>
-        <SettingsChevron expanded={showHelp} />
-      </Pressable>
-      {showHelp && <View style={styles.group}>
-        <Text style={styles.instructions}>{tImport.steps}</Text>
-        <Text style={styles.instructions}>{tImport.format}</Text>
-        <Text style={styles.instructions}>{tImport.limits}</Text>
-      </View>}
+      <HelpDisclosure title={tImport.help} paragraphs={[tImport.steps, tImport.format, tImport.limits]} />
       {feedback && <Text accessibilityLiveRegion="polite" style={styles.instructions}>
         {feedback === 'saved' || feedback === 'failed' ? tImport[feedback] : tImport.errors[feedback]}
       </Text>}
@@ -175,8 +165,6 @@ const useStyles = themedStyles(p => StyleSheet.create({
   title: { ...type.body, color: p.ink, fontWeight: '700' },
   detail: { ...type.caption, color: p.secondary },
   arrow: { fontSize: 24, color: p.accent },
-  helpButton: { minHeight: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  helpLabel: { ...type.body, color: p.accent },
   instructions: { ...type.body, color: p.secondary },
   pressed: { opacity: 0.72 },
 }));
