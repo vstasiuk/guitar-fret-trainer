@@ -28,20 +28,20 @@ type Props = {
   path?: LearningProgress; routeInput: RouteInput;
   start: (exercise: Exercise) => void; open: (destination: Destination) => void; tapTitle: () => void;
 };
-function ExerciseTile({ label, guide, symbol, compact, featured, disabled, onPress }: {
-  label: string; guide?: string; symbol: string; compact?: boolean; featured?: boolean;
+function ExerciseTile({ label, guide, symbol, compact, accented, disabled, onPress }: {
+  label: string; guide?: string; symbol: string; compact?: boolean; accented?: boolean;
   disabled: boolean; onPress: () => void;
 }) {
   const styles = useStyles();
-  const icon = <Text accessible={false} style={[styles.tileIcon, featured && styles.star]}>{symbol}</Text>;
+  const icon = <Text accessible={false} style={[styles.tileIcon, accented && styles.star]}>{symbol}</Text>;
   const title = <Text style={styles.tileLabel}>{label}</Text>;
   return <MotionPressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
-    onPress={onPress} style={({ pressed }) => [styles.tile, compact && styles.compactTile, featured && styles.featuredTile,
+    onPress={onPress} style={({ pressed }) => [styles.tile, compact && styles.compactTile,
       (pressed || disabled) && styles.dim]}>
     {compact && icon}
     <View style={styles.tileCopy}>
       {compact ? title : <View style={styles.tileHeading}>{icon}{title}</View>}
-      {guide && <Text style={[styles.tileGuide, featured && styles.star]}>{guide}</Text>}
+      {guide && <Text style={[styles.tileGuide, accented && styles.star]}>{guide}</Text>}
     </View>
     {compact && <Text accessible={false} style={styles.chevron}>›</Text>}
   </MotionPressable>;
@@ -104,7 +104,7 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
         onPress={() => open('chord-practice')} />
       <ExerciseTile label={routeText.title} symbol={totalStars ? '★' : '☆'}
         guide={totalStars ? routeText.stars(totalStars, fretboardRoutes.length * 3) : routeText.routeCount(fretboardRoutes.length)}
-        compact featured disabled={!ready}
+        compact accented disabled={!ready}
         onPress={() => open('fretboard-route')} />
     </View>
     <Text accessibilityRole="header" style={styles.section}>{t.toolSection}</Text>
@@ -207,7 +207,6 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   compactTile: { flexGrow: 0, flexBasis: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 50,
     gap: space.sm, paddingVertical: space.sm, backgroundColor: palette.surface,
     borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
-  featuredTile: { borderColor: palette.warning },
   tileIcon: { color: palette.accent, fontSize: 22, fontWeight: '600' },
   tileCopy: { flex: 1, gap: space.xs },
   tileHeading: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
