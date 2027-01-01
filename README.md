@@ -88,7 +88,7 @@ The command also updates the build numbers and version in existing local iOS and
 
 ## Хмарні збірки для магазинів
 
-Після мерджу в `main` GitHub Actions запускає EAS Build для Android та iOS з профілем `production`. EAS Submit надсилає Android AAB у Google Play Internal testing, а iOS IPA — в App Store Connect для TestFlight. Workflow **EAS Build Android and iOS** також можна запустити вручну з гілки `main`. Статус завантаження є в EAS Submissions.
+Після мерджу в `main` GitHub Actions запускає EAS Build для Android та iOS з профілем `production`. EAS Submit надсилає Android AAB у Google Play Internal testing, а iOS IPA — в App Store Connect для TestFlight. Для ручного запуску відкрий **Actions → EAS Build Android and iOS → Run workflow**, вибери гілку `main` і платформу **Android**, **iOS** або **Both** (за замовчуванням). Статус завантаження є в EAS Submissions.
 
 Перед першим запуском:
 

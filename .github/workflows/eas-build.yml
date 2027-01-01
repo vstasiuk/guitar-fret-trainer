@@ -4,6 +4,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build and submit
+        type: choice
+        required: true
+        default: Both
+        options:
+          - Android
+          - iOS
+          - Both
 
 permissions:
   contents: read
@@ -16,7 +26,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [android, ios]
+        platform: >-
+          ${{ fromJSON(
+            (inputs.platform == 'Android' && '["android"]') ||
+            (inputs.platform == 'iOS' && '["ios"]') ||
+            '["android", "ios"]'
+          ) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
