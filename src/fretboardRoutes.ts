@@ -18,6 +18,11 @@ export const fretboardRoutes: readonly FretboardRoute[] = [
   { id: 'lower-position', pitches: [48, 52, 55, 50, 53], maxFrets: 4 },
   { id: 'middle-position', pitches: [62, 57, 60, 65, 59, 64], maxFrets: 4 },
   { id: 'short-stretch', pitches: [55, 60, 57, 64, 62, 69], maxFrets: 3 },
+  { id: 'bass-strings', pitches: [40, 43, 45, 47, 48, 47, 45], maxFrets: 4 },
+  { id: 'chromatic-steps', pitches: [57, 58, 59, 60, 61, 60, 59], maxFrets: 4 },
+  { id: 'minor-arpeggio', pitches: [57, 60, 64, 69, 64, 60, 57], maxFrets: 3 },
+  { id: 'octave-jumps', pitches: [55, 67, 57, 69, 60, 72, 57, 69], maxFrets: 4 },
+  { id: 'upper-register', pitches: [72, 76, 74, 72, 74, 76, 74, 72], maxFrets: 5 },
 ];
 
 export function routeFretSpan(path: readonly Position[]) {

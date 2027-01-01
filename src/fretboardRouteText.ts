@@ -74,3 +74,17 @@ export const fretboardRouteText: Record<Language, typeof en> = {
     replay: 'Jugar de nuevo', next: 'Siguiente ruta', routes: 'Todas las rutas',
   },
 };
+
+const routeNames: Partial<Record<string, Record<Language, string>>> = {
+  'bass-strings': { en: 'Bass strings', uk: 'Басові струни', de: 'Basssaiten', fr: 'Cordes graves', es: 'Cuerdas graves' },
+  'chromatic-steps': { en: 'Half steps', uk: 'Кроки на півтон', de: 'Halbtonschritte', fr: 'Demi-tons', es: 'Semitonos' },
+  'minor-arpeggio': { en: 'Am arpeggio', uk: 'Арпеджіо Am', de: 'Am-Arpeggio', fr: 'Arpège de la mineur', es: 'Arpegio de la menor' },
+  'octave-jumps': { en: 'Octave jumps', uk: 'Стрибки на октаву', de: 'Oktavsprünge', fr: 'Sauts d’octave', es: 'Saltos de octava' },
+  'upper-register': { en: 'Upper frets', uk: 'Верхні лади', de: 'Hohe Bünde', fr: 'Frettes aiguës', es: 'Trastes altos' },
+};
+
+export function fretboardRouteLabel(language: Language, routeId: string, number: number) {
+  const label = fretboardRouteText[language].route(number);
+  const name = routeNames[routeId]?.[language];
+  return name ? `${label} · ${name}` : label;
+}
