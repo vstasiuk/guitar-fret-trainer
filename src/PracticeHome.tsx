@@ -20,7 +20,7 @@ import { learningSteps, nextLearningStep } from './learningPath';
 import type { LearningProgress } from './learningPath';
 import { learningPathText } from './learningPathTranslations';
 
-const appIcon = require('../assets/christmas-app-icon.png');
+const appIcon = require('../assets/new-year-app-icon.png');
 
 type Tab = 'home' | 'theory-hub' | 'history' | 'settings';
 type Tool = 'capo' | 'tuner' | 'metronome' | 'map' | 'chords';

@@ -37,14 +37,14 @@
         "usesNonExemptEncryption": false
       }
     },
-    "icon": "./assets/christmas-app-icon.png",
+    "icon": "./assets/new-year-app-icon.png",
     "plugins": [
       "./plugins/with-async-storage-ios-resource-target.cjs",
       "./plugins/with-android-expo-module-registry.cjs",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/christmas-app-icon.png",
+          "image": "./assets/new-year-app-icon.png",
           "backgroundColor": "#0F3C2F",
           "imageWidth": 144,
           "resizeMode": "contain"
