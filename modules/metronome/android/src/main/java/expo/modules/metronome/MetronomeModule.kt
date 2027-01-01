@@ -23,9 +23,11 @@ private const val releaseFrames = sampleRate * 0.006
 private const val lookaheadFrames = 3840
 private const val positionMask = 0xffffffffL
 
+private fun beatsInBar(meter: String) = if (meter == "6/8") 2 else meter[0].digitToInt()
+
 private data class Rhythm(val bpm: Int, val meter: String, val divisions: Int, val sounds: List<Int>,
                           val subdivisionMask: Int, val exercise: Int) {
-  val beats = if (meter == "6/8") 2 else meter[0].digitToInt()
+  val beats = beatsInBar(meter)
 
   fun sound(beat: Int, subdivision: Int): Int {
     if (subdivision == 0) return sounds[beat]
@@ -39,9 +41,10 @@ private data class Rhythm(val bpm: Int, val meter: String, val divisions: Int, v
       val divisions = json.getInt("divisions")
       val sounds = json.getJSONArray("sounds")
       val mask = json.getInt("subdivisionMask")
-      require(bpm in 10..500 && meter in listOf("2/4", "3/4", "4/4", "6/8") && divisions in 1..4)
-      require(sounds.length() == 4 && mask in 0..14)
-      val clickSounds = List(4) { sounds.getInt(it).also { sound -> require(sound in 0..3) } }
+      require(bpm in 10..500 && meter in listOf("2/4", "3/4", "4/4", "6/8", "5/8", "5/4", "7/8", "7/4") && divisions in 1..4)
+      val soundCount = maxOf(4, beatsInBar(meter))
+      require(sounds.length() == soundCount && mask in 0..14)
+      val clickSounds = List(soundCount) { sounds.getInt(it).also { sound -> require(sound in 0..3) } }
       return Rhythm(bpm, meter, divisions, clickSounds, mask, json.getInt("exercise"))
     }
   }

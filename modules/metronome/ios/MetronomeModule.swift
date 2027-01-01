@@ -17,8 +17,8 @@ private struct Rhythm: Decodable {
   let exercise: Int
 
   var isValid: Bool {
-    (10...500).contains(bpm) && ["2/4", "3/4", "4/4", "6/8"].contains(meter)
-      && (1...4).contains(divisions) && sounds.count == 4 && sounds.allSatisfy { (0...3).contains($0) }
+    (10...500).contains(bpm) && ["2/4", "3/4", "4/4", "6/8", "5/8", "5/4", "7/8", "7/4"].contains(meter)
+      && (1...4).contains(divisions) && sounds.count == max(4, beats) && sounds.allSatisfy { (0...3).contains($0) }
       && (0...14).contains(subdivisionMask)
   }
 
@@ -31,6 +31,8 @@ private struct Rhythm: Decodable {
     switch meter {
     case "2/4", "6/8": return 2
     case "3/4": return 3
+    case "5/8", "5/4": return 5
+    case "7/8", "7/4": return 7
     default: return 4
     }
   }

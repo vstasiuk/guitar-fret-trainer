@@ -86,6 +86,18 @@ The command also updates the build numbers and version in existing local iOS and
 Не завантажуй AAB, створений звичайним `./gradlew :app:bundleRelease` без release-ключа.
 `pnpm android:prepare` відновлює конфігурацію підпису після Expo prebuild.
 
+## Хмарні збірки для магазинів
+
+Після мерджу в `main` GitHub Actions запускає EAS Build для Android та iOS з профілем `production`. EAS Submit надсилає Android AAB у Google Play Internal testing, а iOS IPA — в App Store Connect для TestFlight. Workflow **EAS Build Android and iOS** також можна запустити вручну з гілки `main`. Статус завантаження є в EAS Submissions.
+
+Перед першим запуском:
+
+1. У GitHub **Settings → Secrets and variables → Actions** додай секрет `EXPO_TOKEN` із доступом до EAS-проєкту.
+2. У EAS-проєкті через `eas credentials` перевір Android upload key, iOS distribution certificate та provisioning profile. Для EAS Submit налаштуй Google Play service account і ключ App Store Connect API.
+3. Порівняй лічильники EAS (`eas build:version:get`) з найбільшими номерами збірок у магазинах. Якщо лічильник відсутній або відстає, задай останній номер через `eas build:version:set` для відповідної платформи.
+
+EAS підвищує `android.versionCode` та `ios.buildNumber` для кожної хмарної збірки з профілем `production`. Видиму версію і номери локальних збірок оновлює `pnpm version:bump`.
+
 ## Нагадування про заняття
 
 Локальні нагадування Android та iOS увімкнені за замовчуванням щодня о 19:00 (потрібен системний дозвіл). Після першої завершеної вправи застосунок пропонує надати дозвіл. У налаштуваннях можна змінити час, дні тижня та пропуск дня після завершення вправи з історії занять (вимкнений за замовчуванням). Немає push-сервера, мережевих запитів чи реєстрації токена. Плануємо до 56 днів наперед, оновлюємо під час відкриття застосунку, зміни мови/налаштувань і завершення вправи. Android може затримувати доставку через енергозбереження; спеціальний дозвіл точних будильників не запитується.

@@ -200,7 +200,11 @@ function Choice({ label, selected, onPress, color, gridWidth, noteTile }: {
   );
 }
 
-function LanguageSettings({ settings, update }: { settings: Settings; update: (value: Settings) => void }) {
+function GeneralSettings({ settings, update, openPracticeSettings }: {
+  settings: Settings;
+  update: (value: Settings) => void;
+  openPracticeSettings: () => void;
+}) {
   const styles = useStyles();
   const ui = useSettingsStyles();
   const text = translations[settings.language];
@@ -217,6 +221,8 @@ function LanguageSettings({ settings, update }: { settings: Settings; update: (v
           <Text style={ui.label}>{label}</Text><Text style={styles.languageCheck}>{settings.language === value ? '✓' : '○'}</Text>
         </MotionPressable>
       ))}</View>}
+      <SettingsDivider />
+      <SettingsRow icon="♫" label={text.practiceSettingsTitle} onPress={openPracticeSettings} />
     </SettingsGroup>;
 }
 
@@ -289,7 +295,7 @@ function AutoAdvanceSettings({ settings, update, guitar = false }: {
     onChange={value => update({ ...settings, [key]: value })} />;
 }
 
-type PracticeSettingsSection = 'name' | 'find' | 'fretboard';
+type PracticeSettingsSection = 'overview' | 'name' | 'find' | 'fretboard';
 
 function PracticeSettings({ settings, update, section, activeGuitar }: {
   settings: Settings;
@@ -1652,11 +1658,8 @@ function Trainer() {
               stopReference={stopNotePlayback} />}
             {page === 'settings' && (
               <>
-                <LanguageSettings settings={settings} update={updateSettings} />
-                <CollapsibleSettingsGroup title={fretboardRouteText[settings.language].title} icon="☆" initiallyExpanded={false}>
-                  <FretboardRouteSettings language={settings.language} preferences={routePreferences} onChange={updateRoutePreferences} />
-                </CollapsibleSettingsGroup>
-                {routePreferencesError && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>{text.storageError}</Text>}
+                <GeneralSettings settings={settings} update={updateSettings}
+                  openPracticeSettings={() => setPracticeSettingsSection('overview')} />
                 {theme.ready && <ThemeSettings language={settings.language} />}
                 {theme.storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
                 <ReminderSettings language={settings.language} reminders={reminders} />
@@ -1753,6 +1756,10 @@ function Trainer() {
               </View>
               <PracticeSettings settings={settings} update={updatePracticeSettings} section={practiceSettingsSection}
                 activeGuitar={page === 'quiz' && session?.exercise !== 'name' ? session?.guitar : undefined} />
+              <CollapsibleSettingsGroup title={fretboardRouteText[settings.language].title} icon="☆" initiallyExpanded={false}>
+                <FretboardRouteSettings language={settings.language} preferences={routePreferences} onChange={updateRoutePreferences} />
+                {routePreferencesError && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>{text.storageError}</Text>}
+              </CollapsibleSettingsGroup>
               <Button onPress={() => setPracticeSettingsSection(undefined)}>{text.practiceSettingsDone}</Button>
             </View>
           </ScrollView>

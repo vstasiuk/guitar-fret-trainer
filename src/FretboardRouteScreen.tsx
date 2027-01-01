@@ -5,7 +5,7 @@ import { Fretboard } from './Fretboard';
 import { FretboardRouteSettings } from './FretboardRouteSettings';
 import { fretboardRoutes, routeFretSpan, routeTimeGoalMs, scoreFretboardRoute, suggestedFretboardRoute } from './fretboardRoutes';
 import type { FretboardRoute, RoutePreferences, RouteStars } from './fretboardRoutes';
-import { fretboardRouteText } from './fretboardRouteText';
+import { fretboardRouteLabel, fretboardRouteText } from './fretboardRouteText';
 import { loadFretboardRouteStars, saveFretboardRouteStar } from './fretboardRouteStorage';
 import { guitarPracticeTranslations } from './guitarPracticeTranslations';
 import { GuitarPracticeScreenAwake } from './GuitarPracticeScreenAwake';
@@ -74,10 +74,11 @@ export function FretboardRouteScreen({ settings, preferences, onPreferences, rou
         <Text style={styles.star}>{t.stars(totalStars, fretboardRoutes.length * 3)}</Text>
         {fretboardRoutes.map((item, index) => {
           const earned = stars[item.id]?.[preferences.input] ?? 0;
+          const label = fretboardRouteLabel(settings.language, item.id, index + 1);
           return <MotionPressable key={item.id} accessibilityRole="button"
-            accessibilityLabel={`${t.route(index + 1)}, ${t.stars(earned, 3)}`}
+            accessibilityLabel={`${label}, ${t.stars(earned, 3)}`}
             onPress={() => onSelect(index)} style={styles.routeCard}>
-            <Text style={styles.heading}>{t.route(index + 1)}</Text>
+            <Text style={[styles.heading, styles.routeLabel]}>{label}</Text>
             <Text accessible={false} style={earned ? styles.star : styles.muted}>
               {'★'.repeat(earned)}{'☆'.repeat(3 - earned)}
             </Text>
@@ -173,7 +174,9 @@ function RouteRound({ settings, preferences, route, index, paused, play, stopPla
 
   return <View style={styles.stack}>
     {guitar && !result && <GuitarPracticeScreenAwake />}
-    <Text accessibilityRole="header" style={styles.heading}>{t.route(index + 1)}</Text>
+    <Text accessibilityRole="header" style={styles.heading}>
+      {fretboardRouteLabel(settings.language, route.id, index + 1)}
+    </Text>
     <Text style={styles.body}>{guitar ? t.guitarGoal : t.goal(route.maxFrets)}</Text>
     <Text style={styles.muted}>{t.timeGoal(routeTimeGoalMs(route) / 1000)}</Text>
     {preferences.format === 'staff'
@@ -251,7 +254,8 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   error: { ...type.body, color: palette.error },
   star: { ...type.body, color: palette.warning, fontWeight: '700' },
   routeCard: { minHeight: 54, padding: space.md, borderRadius: radius.md, backgroundColor: palette.surface,
-    borderWidth: 1, borderColor: palette.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    borderWidth: 1, borderColor: palette.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
+  routeLabel: { flexShrink: 1 },
   steps: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   step: { borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface,
     paddingVertical: space.xs, paddingHorizontal: space.sm, borderRadius: radius.sm },

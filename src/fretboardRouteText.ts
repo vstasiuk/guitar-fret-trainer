@@ -74,3 +74,33 @@ export const fretboardRouteText: Record<Language, typeof en> = {
     replay: 'Jugar de nuevo', next: 'Siguiente ruta', routes: 'Todas las rutas',
   },
 };
+
+const routeNames: Partial<Record<string, Record<Language, string>>> = {
+  'first-route': { en: 'C, D, E', uk: 'До, ре, мі', de: 'C, D, E', fr: 'Do, ré, mi', es: 'Do, re, mi' },
+  'across-strings': {
+    en: 'Crossing strings', uk: 'Переходи між струнами', de: 'Saitenwechsel', fr: 'Changements de corde', es: 'Cambios de cuerda',
+  },
+  'lower-position': {
+    en: 'Low notes from C to G', uk: 'Низькі ноти від до до соль', de: 'Tiefe Töne von C bis G',
+    fr: 'Notes graves du do au sol', es: 'Notas graves de do a sol',
+  },
+  'middle-position': {
+    en: 'Open strings and first frets', uk: 'Відкриті струни й перші лади', de: 'Leersaiten und erste Bünde',
+    fr: 'Cordes à vide et premières frettes', es: 'Cuerdas al aire y primeros trastes',
+  },
+  'short-stretch': {
+    en: 'Six notes across three frets', uk: 'Шість нот у трьох ладах', de: 'Sechs Töne auf drei Bünden',
+    fr: 'Six notes sur trois frettes', es: 'Seis notas en tres trastes',
+  },
+  'bass-strings': { en: 'Bass strings', uk: 'Басові струни', de: 'Basssaiten', fr: 'Cordes graves', es: 'Cuerdas graves' },
+  'chromatic-steps': { en: 'Half steps', uk: 'Кроки на півтон', de: 'Halbtonschritte', fr: 'Demi-tons', es: 'Semitonos' },
+  'minor-arpeggio': { en: 'Am arpeggio', uk: 'Арпеджіо Am', de: 'Am-Arpeggio', fr: 'Arpège de la mineur', es: 'Arpegio de la menor' },
+  'octave-jumps': { en: 'Octave jumps', uk: 'Стрибки на октаву', de: 'Oktavsprünge', fr: 'Sauts d’octave', es: 'Saltos de octava' },
+  'upper-register': { en: 'Upper frets', uk: 'Верхні лади', de: 'Hohe Bünde', fr: 'Frettes aiguës', es: 'Trastes altos' },
+};
+
+export function fretboardRouteLabel(language: Language, routeId: string, number: number) {
+  const label = fretboardRouteText[language].route(number);
+  const name = routeNames[routeId]?.[language];
+  return name ? `${label} · ${name}` : label;
+}

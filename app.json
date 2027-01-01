@@ -5,7 +5,7 @@
     "orientation": "portrait",
     "android": {
       "package": "app.frettrainer.guitar",
-      "versionCode": 27,
+      "versionCode": 28,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.INTERNET",
@@ -22,7 +22,7 @@
     "ios": {
       "userInterfaceStyle": "automatic",
       "bundleIdentifier": "app.frettrainer.guitar",
-      "buildNumber": "27",
+      "buildNumber": "28",
       "supportsTablet": true,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Guitar Note Quest uses the microphone to tune your guitar. Audio is processed locally and is not recorded or transmitted.",
@@ -37,14 +37,14 @@
         "usesNonExemptEncryption": false
       }
     },
-    "icon": "./assets/christmas-app-icon.png",
+    "icon": "./assets/new-year-app-icon.png",
     "plugins": [
       "./plugins/with-async-storage-ios-resource-target.cjs",
       "./plugins/with-android-expo-module-registry.cjs",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/christmas-app-icon.png",
+          "image": "./assets/new-year-app-icon.png",
           "backgroundColor": "#0F3C2F",
           "imageWidth": 144,
           "resizeMode": "contain"

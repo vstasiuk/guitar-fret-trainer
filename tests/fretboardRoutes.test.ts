@@ -3,12 +3,16 @@ import { test } from 'node:test';
 import { positionAt } from '../src/music.ts';
 import { fretboardRoutes, routeEarnedStar, routeFretSpan, routeTimeGoalMs, scoreFretboardRoute, suggestedFretboardRoute } from '../src/fretboardRoutes.ts';
 
-test('all five routes offer a playable suggestion that earns the star', () => {
-  assert.equal(fretboardRoutes.length, 5);
+test('all ten routes offer a playable suggestion and can earn three stars on screen or with guitar', () => {
+  assert.equal(fretboardRoutes.length, 10);
+  assert.equal(new Set(fretboardRoutes.map(route => route.id)).size, fretboardRoutes.length);
   for (const route of fretboardRoutes) {
     const path = suggestedFretboardRoute(route);
     assert.ok(routeEarnedStar(route, path), route.id);
-    assert.ok(path.every(({ fret }) => fret >= 0 && fret <= 12));
+    assert.ok(path.every(({ fret }) => fret >= 0 && fret <= 12), route.id);
+    const goal = routeTimeGoalMs(route);
+    assert.equal(scoreFretboardRoute(route, 'touch', path, 0, goal), 3, route.id);
+    assert.equal(scoreFretboardRoute(route, 'guitar', [], 0, goal), 3, route.id);
   }
 });
 

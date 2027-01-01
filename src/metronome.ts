@@ -1,4 +1,4 @@
-export const meters = ['2/4', '3/4', '4/4', '6/8'] as const;
+export const meters = ['2/4', '3/4', '4/4', '6/8', '5/8', '5/4', '7/8', '7/4'] as const;
 export type Meter = typeof meters[number];
 export type Subdivision = 1 | 2 | 3 | 4;
 export const beatSounds = ['soft', 'normal', 'strong', 'mute'] as const;
@@ -28,7 +28,8 @@ export function beatSound(settings: MetronomeSettings, beat: number): BeatSound 
 }
 
 export function withBeatSound(settings: MetronomeSettings, beat: number, sound: BeatSound): MetronomeSettings {
-  const sounds = Array.from({ length: 4 }, (_, index) => index === beat ? sound : beatSound(settings, index));
+  const count = Math.max(4, beatsInBar(settings.meter), settings.beatSounds?.length ?? 0);
+  const sounds = Array.from({ length: count }, (_, index) => index === beat ? sound : beatSound(settings, index));
   return { ...settings, accent: sounds[0] === 'strong', beatSounds: sounds };
 }
 
@@ -42,7 +43,8 @@ export function normalizeMetronome(value: unknown): MetronomeSettings {
   };
   if (Array.isArray(v.beatSounds)) {
     const sounds = v.beatSounds;
-    settings.beatSounds = Array.from({ length: 4 }, (_, index) =>
+    const count = Math.max(4, beatsInBar(meter), Math.min(sounds.length, 7));
+    settings.beatSounds = Array.from({ length: count }, (_, index) =>
       beatSounds.includes(sounds[index]) ? sounds[index] : beatSound(settings, index));
     settings.accent = settings.beatSounds[0] === 'strong';
   }
@@ -107,7 +109,7 @@ export function rhythmExerciseSettings(index: number, bpm?: number) {
 export function nativeMetronomeSettings(settings: MetronomeSettings, exercise = -1) {
   return {
     bpm: settings.bpm, meter: settings.meter, divisions: settings.subdivision, exercise,
-    sounds: Array.from({ length: 4 }, (_, index) => beatSounds.indexOf(beatSound(settings, index))),
+    sounds: Array.from({ length: Math.max(4, beatsInBar(settings.meter)) }, (_, index) => beatSounds.indexOf(beatSound(settings, index))),
     subdivisionMask: settings.subdivisionMask ?? allSubdivisionClicks,
   };
 }

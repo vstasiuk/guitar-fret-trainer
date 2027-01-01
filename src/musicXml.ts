@@ -1,12 +1,12 @@
 import { DOMParser, onWarningStopParsing } from '@xmldom/xmldom';
 import type { Element } from '@xmldom/xmldom';
-import { meters } from './metronome.ts';
 import type { Meter } from './metronome.ts';
 import { positionAt, strings } from './music.ts';
 import type { SequenceNote, SequencePhrase } from './pathSequences.ts';
 
 export const maxMusicXmlBytes = 256 * 1024;
 const maxMeasures = 128;
+const scoreMeters: readonly Meter[] = ['2/4', '3/4', '4/4', '6/8'];
 const quarterDurations = [0.5, 0.75, 1, 1.5, 2, 3, 4];
 const pitchClasses: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -102,7 +102,7 @@ export function parseMusicXml(xml: string, filename?: string): ImportedMelody {
       const time = children(attributesNode, 'time')[0];
       if (time) {
         const next = `${value(time, 'beats')}/${value(time, 'beat-type')}` as Meter;
-        requireScore(meters.includes(next) && (!meter || meter === next), 'rhythm');
+        requireScore(scoreMeters.includes(next) && (!meter || meter === next), 'rhythm');
         meter = next;
       }
       divisions = numberValue(attributesNode, 'divisions', divisions);
