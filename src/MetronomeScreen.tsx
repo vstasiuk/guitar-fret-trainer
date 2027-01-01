@@ -4,14 +4,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { MotionPressable } from './MotionPressable';
 import type { Language } from './music';
-import { beatSound, beatsInBar, withBeatSound, rhythmExerciseSettings, initialMetronome, maxTapInterval, maxTempo, meters, minTapInterval, minTempo, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
+import { rhythmExerciseSettings, initialMetronome, maxTapInterval, maxTempo, meters, minTapInterval, minTempo, normalizeMetronome, rhythmPresets, tappedTempo, tempo } from './metronome';
 import type { MetronomeSettings, StrummingExerciseId, Subdivision } from './metronome';
-import { ThemedSwitch } from './settingsUI';
 import { MetronomePresets } from './MetronomePresets';
 import { metronomeExerciseText, metronomeTranslations } from './metronomeTranslations';
 import { useMetronomePlayback } from './useMetronomePlayback';
 import { TempoDial } from './TempoDial';
-import { MetronomeClicks } from './MetronomeClicks';
+import { MetronomeClicks, MetronomeSubdivisionClicks } from './MetronomeClicks';
 import { RhythmPattern } from './RhythmPattern';
 import { MetronomeTrackPanel } from './MetronomeTrackPanel';
 import { metronomeTrackTranslations } from './metronomeTrackTranslations';
@@ -142,9 +141,6 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
   }
 
   const audibleBeat = playing && beat.beat >= 0 ? beat : undefined;
-  const displayMeter = audibleBeat?.meter ?? settings.meter;
-  const displayDivisions = audibleBeat?.divisions ?? settings.subdivision;
-  const count = beatsInBar(displayMeter);
   const divisions: Subdivision[] = settings.meter === '6/8' ? [1,3] : [1,2,3,4];
 
   function playTrack(next: MetronomeTrack) {
@@ -236,17 +232,9 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
     </View>}
     <View style={[styles.content, tab !== 'regular' && styles.hidden]}>
       <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.big}>{previewBpm ?? settings.bpm}<Text style={styles.bpmUnit}> BPM</Text></Text>
-      <View style={styles.beatRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{Array.from({length:count},(_,i) => {
-        const current = audibleBeat?.beat === i;
-        const accented = current && (audibleBeat?.subdivision === 0 ? audibleBeat.sound === 2 : false);
-        return <View key={i} style={styles.beatGroup}>
-          <View style={[styles.beatCircle, current && (accented ? styles.accent : styles.selected)]}>
-            <Text style={[styles.buttonText, current && (accented ? styles.accentText : styles.selectedText)]}>{displayMeter === '6/8' ? i * 3 + 1 : i + 1}</Text>
-          </View>
-          <View style={styles.dots}>{Array.from({length:displayDivisions},(_,j) =>
-            <View key={j} style={[styles.dot, current && audibleBeat?.subdivision === j && styles.dotOn]}/>)}</View>
-        </View>;
-      })}</View>
+      {tab === 'regular' && <MetronomeClicks key={settings.meter} language={language} settings={settings}
+        position={audibleBeat?.meter === settings.meter ? audibleBeat : undefined}
+        disabled={locked} onChange={change} />}
       <TempoDial bpm={settings.bpm} preview={previewBpm} label={t.speed} hint={t.dialHint}
         disabled={tempoLocked} onPreview={setPreviewBpm} onCommit={commitTempo} onAdjustingChange={onDialAdjustingChange}
         transport={
@@ -275,9 +263,7 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
       <Text style={styles.label}>{t.division}</Text>
       <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
       <Text style={styles.muted}>{t.divisions[settings.subdivision-1]}</Text>
-      <View style={[styles.row,{alignItems:'center'}]}><Text style={[styles.label,{flex:1}]}>{t.accent}</Text><ThemedSwitch accessibilityLabel={t.accent} value={beatSound(settings, 0) === 'strong'} disabled={locked}
-        onValueChange={accent => change(withBeatSound(latestSettings.current, 0, accent ? 'strong' : 'normal'))}/></View>
-      <MetronomeClicks language={language} settings={settings} disabled={locked} onChange={change} />
+      <MetronomeSubdivisionClicks language={language} settings={settings} disabled={locked} onChange={change} />
       <View style={styles.tempoActions}>
         <Button label="−1" accessibilityLabel={`${t.speed} −1 BPM`}
           disabled={tempoLocked || adjusting || settings.bpm <= minTempo} onPress={() => commitTempo(latestSettings.current.bpm - 1)} />
@@ -310,15 +296,12 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   tapArea:{flexGrow:4,flexBasis:0,minHeight:56,justifyContent:'center',alignItems:'center',borderRadius:10,borderWidth:1,borderColor:palette.border,padding:6},
   tapPressed:{backgroundColor:palette.track},
   selected:{backgroundColor:palette.accent},selectedText:{color:palette.onAccent},
-  stopText:{color:palette.onError},accentText:{color:'#14271D'},disabled:{opacity:0.6},
+  stopText:{color:palette.onError},disabled:{opacity:0.6},
   buttonText:{color:palette.ink,fontSize:15,fontWeight:'700',textAlign:'center'},
   label:{color:palette.ink,fontSize:17,fontWeight:'700'},
   muted:{color:palette.secondary,fontSize:14,lineHeight:20},
   big:{color:palette.ink,fontSize:46,fontWeight:'800',textAlign:'center',fontVariant:['tabular-nums']},
   bpmUnit:{color:palette.secondary,fontSize:16,fontWeight:'700'},
-  beatRow:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:4},
-  beatGroup:{minWidth:34,alignItems:'center',gap:7},beatCircle:{width:34,height:34,borderRadius:17,backgroundColor:palette.tint,alignItems:'center',justifyContent:'center'},
-  accent:{backgroundColor:palette.gold},dots:{flexDirection:'row',gap:4},dot:{width:7,height:7,borderRadius:4,backgroundColor:palette.secondary},dotOn:{backgroundColor:palette.warning,transform:[{scale:1.45}]},
   exercise:{backgroundColor:palette.tint,borderRadius:12,padding:10,gap:8},
   exerciseTempo:{color:palette.ink,fontSize:26,fontWeight:'800',textAlign:'center',fontVariant:['tabular-nums']},
   tutorialLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
