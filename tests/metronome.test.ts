@@ -51,6 +51,21 @@ test('custom clicks survive preset normalization and preserve legacy accents', (
   assert.equal(nativeMetronomeSettings(restored).subdivisionMask, 4);
 });
 
+test('odd meters preserve custom clicks through settings, presets, and native playback', () => {
+  for (const [meter, count] of [['5/8', 5], ['5/4', 5], ['7/8', 7], ['7/4', 7]] as const) {
+    const legacy = normalizeMetronome({ ...initialMetronome, meter, beatSounds: ['strong', 'soft', 'normal', 'normal'] });
+    assert.equal(legacy.meter, meter);
+    assert.equal(beatsInBar(meter), count);
+    const custom = withBeatSound(legacy, count - 1, 'mute');
+    const restored = normalizeMetronome(JSON.parse(JSON.stringify(custom)));
+    assert.deepEqual(nativeMetronomeSettings(restored).sounds,
+      [2, 0, ...Array(count - 3).fill(1), 3]);
+    const inFour = normalizeMetronome({ ...restored, meter: '4/4' });
+    assert.deepEqual(nativeMetronomeSettings(inFour).sounds, [2, 0, 1, 1]);
+    assert.equal(beatSound(normalizeMetronome({ ...inFour, meter }), count - 1), 'mute');
+  }
+});
+
 test('six- and eight-stroke drills keep their count and reach the native metronome', () => {
   for (const [id, strokes, divisions] of [['strum-six', 6, 2], ['strum-eight', 8, 4]] as const) {
     const index = rhythmPresets.findIndex(preset => preset.id === id);

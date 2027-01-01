@@ -267,7 +267,10 @@ export function MetronomeScreen({ language, onDialAdjustingChange = ignoreDialAd
         }} />
       {!available && <Text style={styles.muted}>{t.unavailable}</Text>}
       <Text style={styles.label}>{t.meter}</Text>
-      <View style={styles.row}>{meters.map(meter=><Button key={meter} label={meter} selected={settings.meter===meter} disabled={locked} onPress={() => selectMeter(meter)}/>)}</View>
+      {[meters.slice(0, 4), meters.slice(4)].map(group => <View key={group[0]} style={styles.row}>
+        {group.map(meter => <Button key={meter} label={meter} selected={settings.meter === meter}
+          disabled={locked} onPress={() => selectMeter(meter)} />)}
+      </View>)}
       <Text style={styles.muted}>{t.meters[meters.indexOf(settings.meter)]}</Text>
       <Text style={styles.label}>{t.division}</Text>
       <View style={styles.row}>{divisions.map(n=><Button key={n} label={String(n)} selected={settings.subdivision===n} disabled={locked} onPress={()=>change({subdivision:n})}/>)}</View>
@@ -313,7 +316,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   muted:{color:palette.secondary,fontSize:14,lineHeight:20},
   big:{color:palette.ink,fontSize:46,fontWeight:'800',textAlign:'center',fontVariant:['tabular-nums']},
   bpmUnit:{color:palette.secondary,fontSize:16,fontWeight:'700'},
-  beatRow:{flexDirection:'row',alignSelf:'center',gap:12},
+  beatRow:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:4},
   beatGroup:{minWidth:34,alignItems:'center',gap:7},beatCircle:{width:34,height:34,borderRadius:17,backgroundColor:palette.tint,alignItems:'center',justifyContent:'center'},
   accent:{backgroundColor:palette.gold},dots:{flexDirection:'row',gap:4},dot:{width:7,height:7,borderRadius:4,backgroundColor:palette.secondary},dotOn:{backgroundColor:palette.warning,transform:[{scale:1.45}]},
   exercise:{backgroundColor:palette.tint,borderRadius:12,padding:10,gap:8},
