@@ -901,6 +901,7 @@ function Trainer() {
   const [ready, setReady] = useState(false);
   const [preferLandscape, setPreferLandscape] = useState(false);
   const [quizLandscape, setQuizLandscape] = useState(false);
+  const [routeLandscape, setRouteLandscape] = useState(false);
   const [orientationFailed, setOrientationFailed] = useState(false);
   const [orientationReady, setOrientationReady] = useState(false);
   const { width, height, fontScale } = useWindowDimensions();
@@ -931,8 +932,10 @@ function Trainer() {
     }).catch(() => undefined);
     return () => { active = false; };
   }, []);
-  const orientationPage = page === 'quiz' || page === 'map' || page === 'theory' || page === 'theory-practice';
-  const desiredLandscape = orientationPage && (page === 'quiz' ? quizLandscape : preferLandscape) && hasFretboardOrientation;
+  const onFretboardRoute = page === 'fretboard-route';
+  const orientationPage = page === 'quiz' || page === 'map' || page === 'theory' || page === 'theory-practice' || onFretboardRoute;
+  const landscapePreference = page === 'quiz' ? quizLandscape : onFretboardRoute ? routeLandscape : preferLandscape;
+  const desiredLandscape = orientationPage && landscapePreference && hasFretboardOrientation;
   const wide = orientationPage && width > height;
   useEffect(() => {
     let active = true;
@@ -964,6 +967,10 @@ function Trainer() {
       setQuizLandscape(next);
       return;
     }
+    if (onFretboardRoute) {
+      setRouteLandscape(next);
+      return;
+    }
     setPreferLandscape(next);
     void AsyncStorage.setItem('fretboard-landscape.v1', String(next)).catch(() => undefined);
   }
@@ -971,6 +978,7 @@ function Trainer() {
   const [practiceRevision, setPracticeRevision] = useState(0);
   const [learningStep, setLearningStep] = useState<LearningStep>();
   const [routeIndex, setRouteIndex] = useState<number>();
+  const [routeSettingsOpen, setRouteSettingsOpen] = useState(false);
   const [routePreferences, setRoutePreferences] = useState(defaultRoutePreferences);
   const [routePreferencesError, setRoutePreferencesError] = useState(false);
   const routePreferencesChanged = useRef(false);
@@ -1178,7 +1186,7 @@ function Trainer() {
   }, [goBack]);
 
   useEffect(() => {
-    if (!orientationPage && page !== 'learning-path' && page !== 'melody-library' && page !== 'fretboard-route') return;
+    if (!orientationPage && page !== 'learning-path' && page !== 'melody-library') return;
     return () => {
       void guitarAudio?.stop().catch((error) => console.warn('Could not stop guitar audio', error));
     };
@@ -1617,19 +1625,29 @@ function Trainer() {
           scrollEventThrottle={16}
           onContentSizeChange={page === 'melody-library' && !melodySelection ? restoreMelodyScroll : undefined}
           contentContainerStyle={page === 'home' ? styles.homeScroll : wide ? styles.wideScroll : (page === 'map' || page === 'theory') ? styles.exerciseScroll : page === 'settings' ? styles.settingsScroll : styles.scroll}>
-          <View style={[styles.content, page === 'home' && styles.homeContent, page === 'settings' && styles.settingsContent, wide && (page === 'theory' ? styles.theoryWideContent : styles.wideContent)]}>
+          <View style={[styles.content, page === 'home' && styles.homeContent, page === 'settings' && styles.settingsContent, wide && (page === 'theory' || onFretboardRoute ? styles.wideScrollableContent : styles.wideContent)]}>
             {page !== 'home' && !onPathMap && <View style={styles.toolHeader}>
               {screenBack}
               <Text accessibilityRole="header" style={styles.toolTitle}>{title}</Text>
-              {(page === 'map' || page === 'theory') && orientationButton}
+              {onFretboardRoute && <MotionPressable accessibilityRole="button" accessibilityLabel={text.practiceSettingsTitle}
+                onPress={() => setRouteSettingsOpen(true)}
+                style={({ pressed }) => [styles.rotateButton, pressed && styles.pressed]}>
+                <Text accessible={false} style={styles.findSettingsGlyph}>⚙︎</Text>
+              </MotionPressable>}
+              {(page === 'map' || page === 'theory' || onFretboardRoute) && orientationButton}
             </View>}
-            {(page === 'map' || page === 'theory') && <>{orientationHint}{orientationError}</>}
+            {(page === 'map' || page === 'theory') && orientationHint}
+            {(page === 'map' || page === 'theory' || onFretboardRoute) && orientationError}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
               findExercise={findExercise} path={learning.progress} routeInput={routePreferences.input} start={startNewExercise}
               open={destination => {
                 if (destination === 'chord-practice') setFifthsSequence(undefined);
-                if (destination === 'fretboard-route') setRouteIndex(undefined);
+                if (destination === 'fretboard-route') {
+                  setRouteIndex(undefined);
+                  setRouteLandscape(false);
+                  setRouteSettingsOpen(false);
+                }
                 if (destination === 'learning-path') openLearningStep();
                 if (destination === 'tuner' || destination === 'metronome') setTheoryTool(undefined);
                 if (destination === 'capo') setCapoOrigin('home');
@@ -1705,6 +1723,7 @@ function Trainer() {
             {page === 'fretboard-route' && <>
               {routePreferencesError && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>{text.storageError}</Text>}
               <FretboardRouteScreen settings={settings} routeIndex={routeIndex} preferences={routePreferences}
+                wide={wide} settingsOpen={routeSettingsOpen} onCloseSettings={() => setRouteSettingsOpen(false)}
                 onPreferences={updateRoutePreferences}
                 onSelect={index => { setRouteIndex(index); scrollPath(0, false); }}
                 play={pitch => playNote(pitch, settings.noteSound)} stopPlayback={stopNotePlayback} />
@@ -1821,7 +1840,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   theoryNavigation: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   theoryNavButton: { flex: 1 },
   pathMapHeader: { paddingHorizontal: space.xl, paddingTop: space.sm },
-  theoryWideContent: { maxWidth: '100%', gap: space.xs },
+  wideScrollableContent: { maxWidth: '100%', gap: space.xs },
   wideScroll: { flexGrow: 1, paddingHorizontal: 8, paddingVertical: 4 },
   wideContent: { flex: 1, maxWidth: '100%', gap: 4 },
   wideFindControls: { width: '38%', maxWidth: 230, gap: 4 },

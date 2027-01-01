@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fretboard } from './Fretboard';
+import { compactFretboardMinHeight } from './fretboardLayout';
 import { FretboardRouteSettings } from './FretboardRouteSettings';
 import { fretboardRoutes, routeFretSpan, routeTimeGoalMs, scoreFretboardRoute, suggestedFretboardRoute } from './fretboardRoutes';
 import type { FretboardRoute, RoutePreferences, RouteStars } from './fretboardRoutes';
@@ -20,11 +21,14 @@ import { translations } from './translations';
 import { useGuitarPractice } from './useGuitarPractice';
 import { useQuestionTimer } from './useQuestionTimer';
 
-export function FretboardRouteScreen({ settings, preferences, onPreferences, routeIndex, onSelect, play, stopPlayback }: {
+export function FretboardRouteScreen({ settings, preferences, onPreferences, routeIndex, onSelect, play, stopPlayback, wide, settingsOpen, onCloseSettings }: {
   settings: Settings;
   preferences: RoutePreferences;
   onPreferences: (value: RoutePreferences) => void;
   routeIndex?: number;
+  wide: boolean;
+  settingsOpen: boolean;
+  onCloseSettings: () => void;
   onSelect: (index?: number) => void;
   play: (pitch: number) => void;
   stopPlayback: () => Promise<void> | undefined;
@@ -34,7 +38,6 @@ export function FretboardRouteScreen({ settings, preferences, onPreferences, rou
   const common = translations[settings.language];
   const guitar = guitarPracticeTranslations[settings.language];
   const [stars, setStars] = useState<Awaited<ReturnType<typeof loadFretboardRouteStars>>>({});
-  const [openSettings, setOpenSettings] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const mounted = useRef(false);
   useEffect(() => {
@@ -54,20 +57,13 @@ export function FretboardRouteScreen({ settings, preferences, onPreferences, rou
 
   const route = routeIndex === undefined ? undefined : fretboardRoutes[routeIndex];
   const totalStars = fretboardRoutes.reduce((total, item) => total + (stars[item.id]?.[preferences.input] ?? 0), 0);
-  const closeSettings = () => setOpenSettings(false);
 
   return <View style={styles.stack}>
-    <View style={styles.toolbar}>
-      <Text style={styles.muted}>{guitar[preferences.input]}</Text>
-      <MotionPressable accessibilityRole="button" accessibilityLabel={common.practiceSettingsTitle}
-        onPress={() => setOpenSettings(true)} style={styles.settingsButton}>
-        <Text accessible={false} style={styles.settingsGlyph}>⚙︎</Text>
-      </MotionPressable>
-    </View>
+    <Text style={styles.muted}>{guitar[preferences.input]}</Text>
     {storageError && <Text accessibilityLiveRegion="polite" style={styles.error}>{common.storageError}</Text>}
     {route && routeIndex !== undefined
       ? <RouteRound key={route.id + preferences.input} settings={settings} preferences={preferences}
-        route={route} index={routeIndex} paused={openSettings} play={play} stopPlayback={stopPlayback}
+        route={route} index={routeIndex} paused={settingsOpen} wide={wide} play={play} stopPlayback={stopPlayback}
         onAward={score => award(route.id, score)} onSelect={onSelect} />
       : <>
         <Text style={styles.body}>{t.intro}</Text>
@@ -85,24 +81,26 @@ export function FretboardRouteScreen({ settings, preferences, onPreferences, rou
           </MotionPressable>;
         })}
       </>}
-    {openSettings && <Modal animationType="fade" presentationStyle="fullScreen" onRequestClose={closeSettings}>
+    {settingsOpen && <Modal animationType="fade" presentationStyle="fullScreen"
+      supportedOrientations={['portrait', 'landscape']} onRequestClose={onCloseSettings}>
       <SafeAreaView style={styles.modal}>
         <ScrollView contentContainerStyle={styles.modalContent}>
           <Text accessibilityRole="header" style={styles.heading}>{common.practiceSettingsTitle}</Text>
           <FretboardRouteSettings language={settings.language} preferences={preferences} onChange={onPreferences} />
-          <PathButton onPress={closeSettings}>{common.practiceSettingsDone}</PathButton>
+          <PathButton onPress={onCloseSettings}>{common.practiceSettingsDone}</PathButton>
         </ScrollView>
       </SafeAreaView>
     </Modal>}
   </View>;
 }
 
-function RouteRound({ settings, preferences, route, index, paused, play, stopPlayback, onAward, onSelect }: {
+function RouteRound({ settings, preferences, route, index, paused, wide, play, stopPlayback, onAward, onSelect }: {
   settings: Settings;
   preferences: RoutePreferences;
   route: FretboardRoute;
   index: number;
   paused: boolean;
+  wide: boolean;
   play: (pitch: number) => void;
   stopPlayback: () => Promise<void> | undefined;
   onAward: (score: RouteStars) => void;
@@ -208,8 +206,10 @@ function RouteRound({ settings, preferences, route, index, paused, play, stopPla
         <RouteChoice label={t.suggested} selected={suggested} onPress={() => setSuggested(true)} />
       </View>}
       <Text style={styles.muted}>{t.span(routeFretSpan(reviewed))}</Text>
-      <Fretboard settings={boardSettings} example={reviewed}
-        labelFor={position => reviewed.flatMap((item, stepIndex) => samePosition(item, position) ? [stepIndex + 1] : []).join('·')} />
+      <View style={wide ? styles.wideBoard : undefined}>
+        <Fretboard settings={boardSettings} wide={wide} compact={wide} example={reviewed}
+          labelFor={position => reviewed.flatMap((item, stepIndex) => samePosition(item, position) ? [stepIndex + 1] : []).join('·')} />
+      </View>
       <View style={styles.steps}>
         {reviewed.map((position, stepIndex) => <Text key={stepIndex} style={styles.position}>
           {stepIndex + 1}. {common.fretPosition(position.string, position.fret)}
@@ -226,7 +226,9 @@ function RouteRound({ settings, preferences, route, index, paused, play, stopPla
       {guitar ? <>
         <Text accessibilityLiveRegion="polite" style={styles.muted}>{guitarText[recording.status]}</Text>
         {recording.status === 'error' && <PathButton secondary onPress={recording.retry}>{guitarText.retry}</PathButton>}
-      </> : <Fretboard settings={boardSettings} found={path.current} tapped={mistake} onSelect={select} />}
+      </> : <View style={wide ? styles.wideBoard : undefined}>
+        <Fretboard settings={boardSettings} wide={wide} compact={wide} found={path.current} tapped={mistake} onSelect={select} />
+      </View>}
       {wrong && <Text accessibilityLiveRegion="polite" style={styles.error}>{guitar ? guitarText.wrong : t.wrong}</Text>}
     </>}
   </View>;
@@ -244,10 +246,7 @@ const useStyles = themedStyles(palette => StyleSheet.create({
   stack: { gap: space.md },
   modal: { flex: 1, backgroundColor: palette.background },
   modalContent: { padding: space.lg, gap: space.md, width: '100%', maxWidth: 690, alignSelf: 'center' },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  settingsButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
-    borderRadius: radius.pill, backgroundColor: palette.tint },
-  settingsGlyph: { color: palette.accent, fontSize: 23 },
+  wideBoard: { minHeight: compactFretboardMinHeight },
   body: { ...type.body, color: palette.ink },
   muted: { ...type.caption, color: palette.secondary },
   heading: { ...type.heading, color: palette.ink },
