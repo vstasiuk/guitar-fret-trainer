@@ -1,3 +1,5 @@
+import { advancedTheory } from './fullAccessContent';
+import { fullAccessText } from './fullAccessText';
 import { Fragment, useMemo } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { capoText } from './capoTranslations';
@@ -25,8 +27,8 @@ const quickTopics = [
   { topic: 'triads', icon: '♫' },
 ] as const;
 
-export function TheoryHome({ language, ready, recent, libraryLabel, query, onQueryChange, onTopic, onLibrary, onCapo, onMap }: {
-  language: Language; ready: boolean; recent?: TheoryTopic; libraryLabel: string; query: string;
+export function TheoryHome({ language, fullAccess, ready, recent, libraryLabel, query, onQueryChange, onTopic, onLibrary, onCapo, onMap }: {
+  language: Language; fullAccess: boolean; ready: boolean; recent?: TheoryTopic; libraryLabel: string; query: string;
   onQueryChange: (query: string) => void;
   onTopic: (topic: TheoryTopic) => void; onLibrary: () => void; onCapo: () => void; onMap: () => void;
 }) {
@@ -39,10 +41,11 @@ export function TheoryHome({ language, ready, recent, libraryLabel, query, onQue
     () => searchTheoryGroups(language, query, libraryLabel), [language, query, libraryLabel]);
   const hasTopics = matchesMap || groups.some(group => group.length > 0);
   const groupLabels = expandedLabels[language].groups;
+  const locked = fullAccessText[language].locked;
   function topicRow(topic: TheoryTopic, index: number, icon = '♪') {
     return <Fragment key={topic}>
       {index > 0 && <SettingsDivider />}
-      <SettingsRow icon={icon} label={theoryLesson(language, topic).title} onPress={() => onTopic(topic)} />
+      <SettingsRow icon={icon} label={theoryLesson(language, topic).title} value={!fullAccess && advancedTheory.has(topic) ? locked : undefined} onPress={() => onTopic(topic)} />
     </Fragment>;
   }
 
@@ -54,7 +57,7 @@ export function TheoryHome({ language, ready, recent, libraryLabel, query, onQue
       <SettingsRow icon="↻" label={t.recent} value={theoryLesson(language, recent).title} onPress={() => onTopic(recent)} />
     </View>}
     {(!searching || matchesLibrary) && <View style={settingsStyles.card}>
-      <SettingsRow icon="♬" label={libraryLabel} onPress={onLibrary} />
+      <SettingsRow icon="♬" label={libraryLabel} value={fullAccess ? undefined : locked} onPress={onLibrary} />
     </View>}
     {matchesCapo && <View style={settingsStyles.card}>
       <SettingsRow icon="♯" label={capoText[language].calculator} onPress={onCapo} />

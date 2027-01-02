@@ -1,3 +1,7 @@
+import { FullAccessInvitation, FullAccessOffer } from './FullAccessOffer';
+import { advancedTheory, practiceSettingsForAccess, starterLastFret, starterSteps } from './fullAccessContent';
+import { fullAccessText } from './fullAccessText';
+import { useFullAccess } from './useFullAccess';
 import { CapoScreen } from './CapoScreen';
 import { capoText } from './capoTranslations';
 import type { FifthsSelection, NamedChord } from './fifths';
@@ -297,26 +301,30 @@ function AutoAdvanceSettings({ settings, update, guitar = false }: {
 
 type PracticeSettingsSection = 'overview' | 'name' | 'find' | 'fretboard';
 
-function PracticeSettings({ settings, update, section, activeGuitar }: {
+function PracticeSettings({ settings, update, section, activeGuitar, fullAccess }: {
   settings: Settings;
   update: (value: Settings) => void;
   section: PracticeSettingsSection;
   activeGuitar?: boolean;
+  fullAccess: boolean;
 }) {
   const styles = useStyles();
   const text = translations[settings.language];
   const guitar = guitarPracticeTranslations[settings.language];
+  const practiceFrets = fullAccess ? frets : frets.filter(fret => fret <= starterLastFret);
   const useGuitarInput = activeGuitar ?? (settings.findMode === 'string' && settings.findInput === 'guitar');
   return <>
     <CollapsibleSettingsGroup title={text.settingsLearning} icon="♫" initiallyExpanded={false}>
-      <SettingsLabel icon="◇" label={text.mode} />
-      <SettingsSegments options={[{ value: 'basic', label: text.modes.basic }, { value: 'advanced', label: text.modes.advanced }]} value={settings.mode} onChange={mode => update({ ...settings, mode })} />
-      {settings.mode === 'advanced' && <>
+      {fullAccess && <>
+        <SettingsLabel icon="◇" label={text.mode} />
+        <SettingsSegments options={[{ value: 'basic', label: text.modes.basic }, { value: 'advanced', label: text.modes.advanced }]} value={settings.mode} onChange={mode => update({ ...settings, mode })} />
+        {settings.mode === 'advanced' && <>
+          <SettingsDivider />
+          <SettingsLabel icon="♯" label={text.notationHeading} />
+          <SettingsSegments options={notationChoices.map(value => ({ value, label: text.notation[value] }))} value={settings.notation} onChange={notation => update({ ...settings, notation })} />
+        </>}
         <SettingsDivider />
-        <SettingsLabel icon="♯" label={text.notationHeading} />
-        <SettingsSegments options={notationChoices.map(value => ({ value, label: text.notation[value] }))} value={settings.notation} onChange={notation => update({ ...settings, notation })} />
       </>}
-      <SettingsDivider />
       <SettingsSwitch icon="◉" label={text.noteColors} value={settings.noteColors} onChange={noteColors => update({ ...settings, noteColors })} />
       <SettingsDivider />
       <NoteSoundSettings settings={settings} update={update} />
@@ -360,12 +368,12 @@ function PracticeSettings({ settings, update, section, activeGuitar }: {
           );
         }} />
       <SettingsLabel icon="↦" label={text.firstFret} />
-      <PracticeChoiceGrid items={frets} kind="frets" render={(fret, width) => (
+      <PracticeChoiceGrid items={practiceFrets} kind="frets" render={(fret, width) => (
           <Choice key={fret} label={String(fret)} gridWidth={width} selected={settings.first === fret}
             onPress={() => update({ ...settings, first: fret, last: Math.max(fret, settings.last) })} />
         )} />
       <SettingsLabel icon="↤" label={text.lastFret} />
-      <PracticeChoiceGrid items={frets} kind="frets" render={(fret, width) => (
+      <PracticeChoiceGrid items={practiceFrets} kind="frets" render={(fret, width) => (
           <Choice key={fret} label={String(fret)} gridWidth={width} selected={settings.last === fret}
             onPress={() => update({ ...settings, first: Math.min(fret, settings.first), last: fret })} />
         )} />
@@ -652,8 +660,8 @@ function TheoryPractice({ settings, wide, topic, orientationButton, orientationE
   </>;
 }
 
-function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPractice, openTool, boardHeight, fifthsSelection, onFifthsSelect, openFifthsPractice, openPentatonicPractice }: {
-  settings: Settings; wide: boolean; topic: TheoryTopic; showIndex: boolean; onTopicChange: (topic: TheoryTopic) => void;
+function TheoryGuide({ settings, fullAccess, wide, topic, showIndex, onTopicChange, onPractice, openTool, boardHeight, fifthsSelection, onFifthsSelect, openFifthsPractice, openPentatonicPractice }: {
+  settings: Settings; fullAccess: boolean; wide: boolean; topic: TheoryTopic; showIndex: boolean; onTopicChange: (topic: TheoryTopic) => void;
   onPractice: () => void; openTool: (tool: 'tuner' | 'metronome' | 'capo') => void; boardHeight: number;
   fifthsSelection: FifthsSelection; onFifthsSelect: (selection: FifthsSelection) => void;
   openFifthsPractice: (chords: readonly NamedChord[]) => void;
@@ -697,7 +705,8 @@ function TheoryGuide({ settings, wide, topic, showIndex, onTopicChange, onPracti
         {group.map(item => <MotionPressable key={item} accessibilityRole="radio" accessibilityState={{ checked: topic === item }}
           onPress={() => changeTopic(item)} style={({ pressed }) => [styles.theoryOption, topic === item && styles.theoryOptionSelected, pressed && styles.pressed]}>
           <Text style={ui.label}>{theoryLesson(settings.language, item).title}</Text>
-          {topic === item && <Text style={styles.languageCheck}>✓</Text>}
+          {!fullAccess && advancedTheory.has(item) ? <Text style={styles.muted}>{fullAccessText[settings.language].locked}</Text>
+            : topic === item && <Text style={styles.languageCheck}>✓</Text>}
         </MotionPressable>)}
       </View>)}
     </>}
@@ -897,7 +906,11 @@ function Trainer() {
   const [guitarSetupSource, setGuitarSetupSource] = useState<'home' | 'quiz' | 'result' | 'history'>('home');
   const [deviceLanguage] = useState(() =>
     preferredLanguage(getLocales().map(({ languageCode, languageTag }) => languageCode ?? languageTag)));
-  const [settings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
+  const [storedSettings, setSettings] = useState(() => ({ ...defaults, language: deviceLanguage }));
+  const fullAccess = useFullAccess();
+  const settings = useMemo(() => practiceSettingsForAccess(storedSettings, fullAccess.full), [storedSettings, fullAccess.full]);
+  const [purchaseInvitation, setPurchaseInvitation] = useState(false);
+  const invitationDismissed = useRef(false);
   const [ready, setReady] = useState(false);
   const [preferLandscape, setPreferLandscape] = useState(false);
   const [quizLandscape, setQuizLandscape] = useState(false);
@@ -1016,15 +1029,45 @@ function Trainer() {
   const [capoOrigin, setCapoOrigin] = useState<'home' | 'theory-hub'>('home');
   const [mapOrigin, setMapOrigin] = useState<'home' | 'theory-hub'>('home');
   const learning = useLearningProgress(practiceRevision);
+  const firstLessonsCompleted = learning.progress?.completed.length ?? 0;
+  useEffect(() => {
+    if (!fullAccess.free || invitationDismissed.current) return;
+    let active = true;
+    void Promise.all([loadPractice(), AsyncStorage.getItem('full-access-invitation.v1')]).then(([entries, dismissed]) => {
+      if (active && !dismissed && !invitationDismissed.current) {
+        setPurchaseInvitation(entries.length + firstLessonsCompleted >= 3);
+      }
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [firstLessonsCompleted, fullAccess.free, practiceRevision]);
+
+  function dismissPurchaseInvitation() {
+    invitationDismissed.current = true;
+    setPurchaseInvitation(false);
+    void AsyncStorage.setItem('full-access-invitation.v1', '1').catch(() => undefined);
+  }
+
+  function requireFullAccess() {
+    if (fullAccess.full) return true;
+    fullAccess.setVisible(true);
+    return false;
+  }
+
+  const accessText = fullAccessText[settings.language];
+  const invitation = fullAccess.free && purchaseInvitation && <FullAccessInvitation language={settings.language}
+    open={() => { dismissPurchaseInvitation(); fullAccess.setVisible(true); }} dismiss={dismissPurchaseInvitation} />;
   const scrollPath = useCallback((y: number, animated: boolean) => {
     pageScroll.current?.scrollTo({ y, animated });
   }, []);
   function openLearningStep(step?: LearningStep, origin: typeof learningStepOrigin.current = 'learning-path') {
+    if (step && !starterSteps.has(step) && !requireFullAccess()) return;
     learningStepOrigin.current = origin;
     setLearningStep(step);
+    if (step) setPage('learning-path');
     scrollPath(0, false);
   }
   function openHarmony(origin: 'theory' | 'chords' | 'learning-path', chord?: string) {
+    if (!requireFullAccess()) return;
     setHarmonyOrigin(origin);
     setHarmonyOriginChord(chord);
     setHarmonyLookup(initialHarmonyLookup(chord, settings.notation === 'flat'));
@@ -1042,6 +1085,7 @@ function Trainer() {
     setReturnChord(undefined);
   }, [chordFromHarmony]);
   function selectTheoryTopic(topic: TheoryTopic) {
+    if (advancedTheory.has(topic) && !requireFullAccess()) return;
     theoryTopicChanged.current = true;
     setShowTheoryIndex(false);
     setTheoryTopic(topic);
@@ -1050,9 +1094,11 @@ function Trainer() {
     scrollPath(0, false);
   }
   function openTheory(topic: TheoryTopic | undefined, origin: 'theory-hub' | 'learning-path' | 'chords') {
+    if (topic && advancedTheory.has(topic) && !requireFullAccess()) return;
     setTheoryOrigin(origin);
     setShowTheoryIndex(topic === undefined);
     if (topic) selectTheoryTopic(topic);
+    else if (!fullAccess.full && advancedTheory.has(theoryTopic)) setTheoryTopic(theoryTopics[0]);
     setPage('theory');
   }
   const backFromTheory = useCallback(() => {
@@ -1061,6 +1107,7 @@ function Trainer() {
     setShowTheoryIndex(false);
   }, [theoryOrigin]);
   function openMelodyLibrary(origin: 'theory-hub' | 'theory') {
+    if (!requireFullAccess()) return;
     melodyListOffset.current = 0;
     melodyReturnOffset.current = undefined;
     setMelodyOrigin(origin);
@@ -1098,6 +1145,17 @@ function Trainer() {
   }, []);
   const [session, setSession] = useState<Session | null>(null);
   const [practiceSettingsSection, setPracticeSettingsSection] = useState<PracticeSettingsSection>();
+  useEffect(() => {
+    if (fullAccess.full) return;
+    if (page === 'fretboard-route' || page === 'chord-practice' || page === 'harmony' || page === 'melody-library') {
+      setPage('home');
+    }
+    if (page === 'learning-path' && learningStep && !starterSteps.has(learningStep)) setLearningStep(undefined);
+    if ((page === 'theory' || page === 'theory-practice') && advancedTheory.has(theoryTopic)) {
+      setTheoryTopic(theoryTopics[0]);
+      setPage('theory-hub');
+    }
+  }, [fullAccess.full, learningStep, page, theoryTopic]);
   const exerciseSettingsOpen = practiceSettingsSection !== undefined;
   const sessionDisplay = exerciseAnswerDisplay(settings, session?.exercise ?? 'name');
   const automaticAnswer = page === 'quiz' && session ? autoAdvanceAnswer(session, settings) : undefined;
@@ -1193,9 +1251,17 @@ function Trainer() {
   }, [learningStep, melodySelection, orientationPage, page]);
 
   function updateSettings(next: Settings) {
-    setSettings(next);
+    // Updating a free setting must not overwrite a saved premium preference.
+    const rangeChanged = next.first !== settings.first || next.last !== settings.last;
+    const saved = fullAccess.full ? next : {
+      ...next,
+      mode: storedSettings.mode,
+      first: rangeChanged ? next.first : storedSettings.first,
+      last: rangeChanged ? next.last : storedSettings.last,
+    };
+    setSettings(saved);
     writes.current = writes.current
-      .then(() => AsyncStorage.setItem(settingsKey, JSON.stringify(next)))
+      .then(() => AsyncStorage.setItem(settingsKey, JSON.stringify(saved)))
       .then(() => setStorageError(false))
       .catch(() => setStorageError(true));
   }
@@ -1221,6 +1287,11 @@ function Trainer() {
 
   function start(exercise: Exercise, questions?: Position[], guitar = false,
     origin = page === 'history' ? 'history' : page === 'result' ? exerciseOrigin.current : 'home') {
+    if (questions && !fullAccess.full && questions.some(position =>
+      position.fret > starterLastFret || !naturalNotes.includes(position.note))) {
+      requireFullAccess();
+      return;
+    }
     const items = questions ?? makeQuestions({ ...settings, findInput: guitar ? 'guitar' : 'touch' }, exercise);
     if (items.length === 0) return;
     exerciseOrigin.current = origin;
@@ -1390,6 +1461,7 @@ function Trainer() {
             <Button onPress={() => start(exercise, wrong, guitar)}>{text.repeatMistakes(wrong.length)}</Button>
           )}
           <Button secondary onPress={() => startNewExercise(exercise)}>{text.newExercise}</Button>
+          {invitation}
           <ReminderInvitation language={settings.language} reminders={reminders} />
         </>
       );
@@ -1640,8 +1712,9 @@ function Trainer() {
             {(page === 'map' || page === 'theory' || onFretboardRoute) && orientationError}
             {storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
             {page === 'home' && <PracticeHome settings={settings} ready={ready} playable={playable}
-              findExercise={findExercise} path={learning.progress} routeInput={routePreferences.input} start={startNewExercise}
+              findExercise={findExercise} fullAccess={fullAccess.full} path={learning.progress} routeInput={routePreferences.input} start={startNewExercise}
               open={destination => {
+                if ((destination === 'fretboard-route' || destination === 'chord-practice') && !requireFullAccess()) return;
                 if (destination === 'chord-practice') setFifthsSequence(undefined);
                 if (destination === 'fretboard-route') {
                   setRouteIndex(undefined);
@@ -1654,12 +1727,13 @@ function Trainer() {
                 if (destination === 'map') setMapOrigin('home');
                 setPage(destination);
               }} tapTitle={reminders.tapTitle} />}
-            {page === 'theory-hub' && <TheoryHome language={settings.language} ready={ready} recent={recentTheoryTopic} libraryLabel={melodyText.title}
+            {page === 'theory-hub' && <TheoryHome fullAccess={fullAccess.full} language={settings.language} ready={ready} recent={recentTheoryTopic} libraryLabel={melodyText.title}
               query={theoryQuery} onQueryChange={setTheoryQuery}
               onTopic={topic => openTheory(topic, 'theory-hub')} onLibrary={() => openMelodyLibrary('theory-hub')}
               onCapo={() => { setCapoOrigin('theory-hub'); setPage('capo'); }}
               onMap={() => { setMapOrigin('theory-hub'); setPage('map'); }} />}
-            {page === 'learning-path' && <LearningPathScreen settings={settings} step={learningStep}
+            {onPathMap && invitation}
+            {page === 'learning-path' && <LearningPathScreen settings={settings} fullAccess={fullAccess.full} step={learningStep}
               progress={learning.progress} readError={learning.error} retry={learning.retry} save={learning.save}
               open={openLearningStep} scrollTo={scrollPath} play={playLearningNote}
               openTheory={topic => openTheory(topic, 'learning-path')}
@@ -1680,6 +1754,10 @@ function Trainer() {
                   openPracticeSettings={() => setPracticeSettingsSection('overview')} />
                 {theme.ready && <ThemeSettings language={settings.language} />}
                 {theme.storageError && <Text style={styles.incorrect}>{text.storageError}</Text>}
+                {fullAccess.enabled && <SettingsGroup title={accessText.title}>
+                  <SettingsRow icon="☆" label={fullAccess.full ? accessText.unlocked : accessText.unlock}
+                    onPress={() => fullAccess.setVisible(true)} />
+                </SettingsGroup>}
                 <ReminderSettings language={settings.language} reminders={reminders} />
                 {(Platform.OS === 'android' || Platform.OS === 'ios') && (
                   <ProgressBackupSettings language={settings.language} onRestored={onProgressRestored} />
@@ -1717,7 +1795,7 @@ function Trainer() {
                 setChordFromHarmony(true);
                 setPage('chords');
               }}
-              openPractice={step => { openLearningStep(step, 'harmony'); setPage('learning-path'); }} />}
+              openPractice={step => openLearningStep(step, 'harmony')} />}
             {page === 'capo' && <CapoScreen settings={settings} audio={theoryAudio} />}
             {page === 'chord-practice' && <ChordPracticeScreen settings={settings} sequence={fifthsSequence} />}
             {page === 'fretboard-route' && <>
@@ -1742,15 +1820,14 @@ function Trainer() {
             {page === 'theory' && <>
               {(theoryTopic === 'intervals' || theoryTopic === 'triads') &&
                 <Button secondary onPress={() => openHarmony('theory')}>{harmonyText[settings.language].title}</Button>}
-              <TheoryGuide settings={settings} wide={wide} topic={theoryTopic} showIndex={showTheoryIndex}
+              <TheoryGuide settings={settings} fullAccess={fullAccess.full} wide={wide} topic={theoryTopic} showIndex={showTheoryIndex}
                 fifthsSelection={fifthsSelection} onFifthsSelect={setFifthsSelection}
                 openFifthsPractice={chords => { setFifthsSequence(chords); setPage('chord-practice'); }}
-                openPentatonicPractice={() => { openLearningStep('pentatonic', 'theory'); setPage('learning-path'); }}
+                openPentatonicPractice={() => openLearningStep('pentatonic', 'theory')}
                 boardHeight={Math.max(208, height - insets.top - insets.bottom - 126)}
                 onPractice={() => {
                   if (theoryTopic === 'sevenths') {
                     openLearningStep('sevenths', 'theory');
-                    setPage('learning-path');
                   } else setPage('theory-practice');
                 }}
                 openTool={tool => { setTheoryTool(tool); setPage(tool); }}
@@ -1773,12 +1850,12 @@ function Trainer() {
                 <ScreenBackButton label={screenBackLabels[settings.language]} onPress={() => setPracticeSettingsSection(undefined)} />
                 <Text accessibilityRole="header" style={styles.toolTitle}>{text.practiceSettingsTitle}</Text>
               </View>
-              <PracticeSettings settings={settings} update={updatePracticeSettings} section={practiceSettingsSection}
+              <PracticeSettings settings={settings} fullAccess={fullAccess.full} update={updatePracticeSettings} section={practiceSettingsSection}
                 activeGuitar={page === 'quiz' && session?.exercise !== 'name' ? session?.guitar : undefined} />
-              <CollapsibleSettingsGroup title={fretboardRouteText[settings.language].title} icon="☆" initiallyExpanded={false}>
+              {fullAccess.full && <CollapsibleSettingsGroup title={fretboardRouteText[settings.language].title} icon="☆" initiallyExpanded={false}>
                 <FretboardRouteSettings language={settings.language} preferences={routePreferences} onChange={updateRoutePreferences} />
                 {routePreferencesError && <Text accessibilityLiveRegion="polite" style={styles.incorrect}>{text.storageError}</Text>}
-              </CollapsibleSettingsGroup>
+              </CollapsibleSettingsGroup>}
               <Button onPress={() => setPracticeSettingsSection(undefined)}>{text.practiceSettingsDone}</Button>
             </View>
           </ScrollView>
@@ -1786,6 +1863,7 @@ function Trainer() {
       </Modal>}
       {(page === 'home' || page === 'theory-hub' || page === 'history' || page === 'settings') &&
         <PracticeTabs active={page} language={settings.language} ready={ready} onSelect={setPage} />}
+      {fullAccess.visible && <FullAccessOffer language={settings.language} access={fullAccess} />}
     </SafeAreaView>
   );
 }

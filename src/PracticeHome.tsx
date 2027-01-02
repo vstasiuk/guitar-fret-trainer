@@ -1,3 +1,4 @@
+import { fullAccessText } from './fullAccessText';
 import { useEffect, useState } from 'react';
 import { capoText } from './capoTranslations';
 import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -26,7 +27,7 @@ type Tab = 'home' | 'theory-hub' | 'history' | 'settings';
 type Tool = 'capo' | 'tuner' | 'metronome' | 'map' | 'chords';
 type Destination = Tool | 'chord-practice' | 'learning-path' | 'fretboard-route';
 type Props = {
-  settings: Settings; ready: boolean; playable: boolean; findExercise: Exercise;
+  settings: Settings; fullAccess: boolean; ready: boolean; playable: boolean; findExercise: Exercise;
   path?: LearningProgress; routeInput: RouteInput;
   start: (exercise: Exercise) => void; open: (destination: Destination) => void; tapTitle: () => void;
 };
@@ -49,7 +50,7 @@ function ExerciseTile({ label, guide, symbol, compact, accented, disabled, onPre
   </MotionPressable>;
 }
 
-export function PracticeHome({ settings, ready, playable, findExercise, path, routeInput, start, open, tapTitle }: Props) {
+export function PracticeHome({ settings, fullAccess, ready, playable, findExercise, path, routeInput, start, open, tapTitle }: Props) {
   const styles = useStyles();
   const { palette } = useTheme();
   const t = translations[settings.language];
@@ -63,6 +64,7 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
     loadFretboardRouteStars().then(stars => { if (active) setRouteStars(stars); }).catch(() => {});
     return () => { active = false; };
   }, []);
+  const locked = fullAccessText[settings.language].locked;
   const routeText = fretboardRouteText[settings.language];
   const totalStars = fretboardRoutes.reduce((total, route) => total + (routeStars[route.id]?.[routeInput] ?? 0), 0);
   const completed = path?.completed.length ?? 0;
@@ -107,10 +109,10 @@ export function PracticeHome({ settings, ready, playable, findExercise, path, ro
         <ExerciseTile label={t.exercises[findExercise]} guide={learning.practiceGuides[findExercise === 'find-all' ? 2 : 1]} symbol="◎" disabled={!ready} onPress={() => start(findExercise)} />
       </View>
       {ready && !playable && <Text style={styles.error}>{t.emptyRange}</Text>}
-      <ExerciseTile label={chordPracticeTranslations[settings.language].title} symbol="⇄" compact disabled={!ready}
+      <ExerciseTile label={chordPracticeTranslations[settings.language].title} symbol="⇄" guide={fullAccess ? undefined : locked} compact disabled={!ready}
         onPress={() => open('chord-practice')} />
       <ExerciseTile label={routeText.title} symbol={totalStars ? '★' : '☆'}
-        guide={totalStars ? routeText.stars(totalStars, fretboardRoutes.length * 3) : routeText.routeCount(fretboardRoutes.length)}
+        guide={!fullAccess ? locked : totalStars ? routeText.stars(totalStars, fretboardRoutes.length * 3) : routeText.routeCount(fretboardRoutes.length)}
         compact accented disabled={!ready}
         onPress={() => open('fretboard-route')} />
     </View>

@@ -1,3 +1,5 @@
+import { starterSteps } from './fullAccessContent';
+import { fullAccessText } from './fullAccessText';
 import { pentatonicPhrases } from './pentatonic';
 import { cagedText } from './cagedTranslations';
 import { HarmonyExercise } from './HarmonyExercise';
@@ -41,8 +43,9 @@ const stepTheory: Partial<Record<LearningStep, readonly TheoryTopic[]>> = {
   etudes: ['fingers', 'tablature'],
 };
 
-export function LearningPathScreen({ settings, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference, openTheory, openCagedTheory, onRestartOnMistakeChange }: {
+export function LearningPathScreen({ settings, fullAccess, step, progress, readError, retry, save, open, scrollTo, play, playReference, stopReference, openTheory, openCagedTheory, onRestartOnMistakeChange }: {
   settings: Settings;
+  fullAccess: boolean;
   step?: LearningStep;
   progress?: LearningProgress;
   readError: boolean;
@@ -107,15 +110,15 @@ export function LearningPathScreen({ settings, step, progress, readError, retry,
       />
     </View>
     {error && <Text accessibilityLiveRegion="polite" style={styles.body}>{t.storageError}</Text>}
-    <PathTrail key={current ?? 'finished'} settings={settings} progress={progress} current={current} saving={saving}
+    <PathTrail key={current ?? 'finished'} settings={settings} fullAccess={fullAccess} progress={progress} current={current} saving={saving}
       scrollTo={scrollTo} open={selected => void changeStep(async () => {
         if (!progress.started) await save();
       }, selected)} />
   </>;
 }
 
-function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
-  settings: Settings; progress: LearningProgress; current?: LearningStep; saving: boolean;
+function PathTrail({ settings, fullAccess, progress, current, saving, scrollTo, open }: {
+  settings: Settings; fullAccess: boolean; progress: LearningProgress; current?: LearningStep; saving: boolean;
   scrollTo: (y: number, animated: boolean) => void; open: (step: LearningStep) => void;
 }) {
   const t = learningPathText[settings.language];
@@ -134,6 +137,7 @@ function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
     focusCurrent();
   }}>
     {learningSteps.map((step, index) => {
+      const locked = !fullAccess && !starterSteps.has(step);
       const done = progress.completed.includes(step);
       const next = step === current;
       const bend = index % 2 === 0;
@@ -157,7 +161,7 @@ function PathTrail({ settings, progress, current, saving, scrollTo, open }: {
             {done ? t.completed : next ? t.steps[step][1] : t.notCompleted}
           </Text>
           <PathButton secondary={!next} disabled={saving} onPress={() => open(step)}>
-            {done ? t.review : t.begin}
+            {locked ? fullAccessText[settings.language].unlock : done ? t.review : t.begin}
           </PathButton>
         </View>
       </View>;

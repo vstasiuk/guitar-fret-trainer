@@ -1,0 +1,42 @@
+export const fullAccessText = {
+  uk: {
+    title: 'Повна версія', unlocked: 'Відкрито', unlock: 'Відкрити повну версію', locked: 'Повна версія',
+    details: 'Увесь Шлях гітариста, маршрути по грифу, розширені вправи та повна теорія.',
+    purchase: 'Разова покупка', restore: 'Відновити покупки', close: 'Закрити', later: 'Пізніше',
+    progress: 'Наступний крок після перших тренувань',
+    checking: 'Перевіряємо доступ…', unavailable: 'Магазин тимчасово недоступний. Спробуй ще раз.',
+    pending: 'Покупка очікує підтвердження.', none: 'Покупку повної версії не знайдено.', retry: 'Спробувати ще раз',
+  },
+  en: {
+    title: 'Full version', unlocked: 'Unlocked', unlock: 'Unlock full version', locked: 'Full version',
+    details: 'The complete Guitarist’s Path, fretboard routes, advanced exercises, and all theory lessons.',
+    purchase: 'One-time purchase', restore: 'Restore purchases', close: 'Close', later: 'Maybe later',
+    progress: 'Take the next step after your first practice sessions',
+    checking: 'Checking access…', unavailable: 'The store is temporarily unavailable. Try again.',
+    pending: 'The purchase is awaiting approval.', none: 'No full version purchase was found.', retry: 'Try again',
+  },
+  de: {
+    title: 'Vollversion', unlocked: 'Freigeschaltet', unlock: 'Vollversion freischalten', locked: 'Vollversion',
+    details: 'Der gesamte Gitarren-Lernpfad, Griffbrett-Routen, fortgeschrittene Übungen und alle Theorielektionen.',
+    purchase: 'Einmaliger Kauf', restore: 'Käufe wiederherstellen', close: 'Schließen', later: 'Vielleicht später',
+    progress: 'Der nächste Schritt nach deinen ersten Übungen',
+    checking: 'Zugriff wird geprüft…', unavailable: 'Der Store ist vorübergehend nicht verfügbar. Versuche es erneut.',
+    pending: 'Der Kauf wartet auf Bestätigung.', none: 'Es wurde kein Kauf der Vollversion gefunden.', retry: 'Erneut versuchen',
+  },
+  fr: {
+    title: 'Version complète', unlocked: 'Débloquée', unlock: 'Débloquer la version complète', locked: 'Version complète',
+    details: 'Le parcours complet du guitariste, les parcours sur le manche, les exercices avancés et toute la théorie.',
+    purchase: 'Achat unique', restore: 'Restaurer les achats', close: 'Fermer', later: 'Plus tard',
+    progress: 'Passe à l’étape suivante après tes premières séances',
+    checking: 'Vérification de l’accès…', unavailable: 'La boutique est temporairement indisponible. Réessaie.',
+    pending: 'L’achat est en attente de confirmation.', none: 'Aucun achat de la version complète trouvé.', retry: 'Réessayer',
+  },
+  es: {
+    title: 'Versión completa', unlocked: 'Desbloqueada', unlock: 'Desbloquear la versión completa', locked: 'Versión completa',
+    details: 'El camino completo del guitarrista, recorridos por el mástil, ejercicios avanzados y toda la teoría.',
+    purchase: 'Compra única', restore: 'Restaurar compras', close: 'Cerrar', later: 'Más tarde',
+    progress: 'Da el siguiente paso tras tus primeras sesiones',
+    checking: 'Comprobando el acceso…', unavailable: 'La tienda no está disponible temporalmente. Inténtalo de nuevo.',
+    pending: 'La compra está pendiente de confirmación.', none: 'No se ha encontrado la compra de la versión completa.', retry: 'Volver a intentar',
+  },
+} as const;
